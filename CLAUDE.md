@@ -47,7 +47,7 @@ Les deux associés travaillent surtout depuis claude.ai/code, sans terminal : c'
 
 ## Où on en est (v0.1)
 
-Fait : moteur complet, 3 héros, 17 cartes, bot 3 niveaux, interface arcade jouable, tests, CI, déploiement automatique.
+Fait : moteur complet, 3 héros, 14 cartes, bot 3 niveaux, interface arcade jouable, tests, CI, déploiement automatique.
 Prochaines étapes, dans l'ordre :
 1. Faire jouer des humains, ajuster les chiffres (le Druide est un peu fort contre l'Assassin).
 2. 1v1 en ligne entre amis : serveur Node autoritaire qui exécute `resolveRound`, lien d'invitation.

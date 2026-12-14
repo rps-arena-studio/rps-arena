@@ -43,9 +43,42 @@ describe('duel', () => {
     g.players[1].hand = ['sentinelle'];
     resolveRound(g, [{ sym: 'P', target: hero }, { sym: 'P', target: hero, card: 0 }], 0);
     startRound(g);
-    resolveRound(g, [{ sym: 'R', target: hero }, { sym: 'S', target: hero }], 0);
+    resolveRound(g, [{ sym: 'S', target: hero }, { sym: 'P', target: hero }], 0);
     expect(g.players[1].hp).toBe(22);
-    expect(g.players[1].units.length).toBe(0); // 5 PV, 7 dégâts
+    expect(g.players[1].units.length).toBe(0); // 5 PV, 5 dégâts
+  });
+
+  it('la Sentinelle ne bloque pas les sorts (Éclair)', () => {
+    const g = game();
+    g.players[1].hand = ['sentinelle'];
+    resolveRound(g, [{ sym: 'P', target: hero }, { sym: 'P', target: hero, card: 0 }], 0);
+    startRound(g);
+    g.players[0].hand = ['eclair'];
+    resolveRound(g, [{ sym: 'P', target: hero, card: 0 }, { sym: 'P', target: hero }], 0);
+    expect(g.players[1].hp).toBe(22 - 2);
+  });
+
+  it('Écrasement : le surplus d\'une victoire Pierre du Colosse passe au héros', () => {
+    const g = game();
+    g.players[1].hand = ['sentinelle'];
+    resolveRound(g, [{ sym: 'P', target: hero }, { sym: 'P', target: hero, card: 0 }], 0);
+    startRound(g);
+    // 7 dégâts (5 + affinité) sur la Sentinelle à 5 PV : 2 de surplus au héros.
+    resolveRound(g, [{ sym: 'R', target: hero }, { sym: 'S', target: hero }], 0);
+    expect(g.players[1].units.length).toBe(0);
+    expect(g.players[1].hp).toBe(22 - 2);
+  });
+
+  it('Écrasement : pas de surplus sans Pierre ni pour un autre héros', () => {
+    const g = newGame(['assassin', 'colosse'], 42);
+    g.players[0].hand = [];
+    g.players[1].hand = ['sentinelle'];
+    resolveRound(g, [{ sym: 'P', target: hero }, { sym: 'P', target: hero, card: 0 }], 0);
+    startRound(g);
+    // L'Assassin gagne avec Pierre : 5 dégâts sur 5 PV, rien ne passe.
+    resolveRound(g, [{ sym: 'R', target: hero }, { sym: 'S', target: hero }], 0);
+    expect(g.players[1].units.length).toBe(0);
+    expect(g.players[1].hp).toBe(22);
   });
 
   it('Embuscade posée se déclenche plus tard', () => {

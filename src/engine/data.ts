@@ -21,7 +21,7 @@ export const CARDS: Record<string, CardDef> = {
   },
   sentinelle: {
     id: 'sentinelle', name: 'Sentinelle', kind: 'unit', cost: 2,
-    text: 'Garde : les attaques qui visent ton héros la frappent d’abord.',
+    text: 'Garde : les attaques du duel qui visent ton héros la frappent d’abord (pas les sorts ni les pièges).',
     unit: { sym: null, hp: 5, ability: 'sentinelle' },
   },
   eclair: {
@@ -30,7 +30,7 @@ export const CARDS: Record<string, CardDef> = {
   },
   bouclier: {
     id: 'bouclier', name: 'Bouclier', kind: 'spell', cost: 1,
-    text: 'Ton héros subit 3 dégâts de moins cette manche.',
+    text: 'Ton héros subit 3 dégâts de moins du duel de cette manche.',
   },
   feinte: {
     id: 'feinte', name: 'Feinte', kind: 'spell', cost: 2,
@@ -74,7 +74,7 @@ const UNIVERSAL = ['golem', 'dryade', 'faucheur', 'sentinelle', 'eclair', 'boucl
 export const HEROES: Record<HeroId, HeroDef> = {
   colosse: {
     id: 'colosse', name: 'Le Colosse', sym: 'R', hp: 22,
-    passive: 'Granit : +2 dégâts quand tu gagnes avec Pierre.',
+    passive: 'Granit : +2 dégâts avec Pierre. Écrasement : si ta victoire avec Pierre tue une unité, le surplus de dégâts touche le héros adverse.',
     ultName: 'Séisme',
     ultText: '3 dégâts à toutes les unités adverses et 2 au héros adverse.',
     deck: [...UNIVERSAL, 'charge', 'charge', 'carapace', 'golem'],

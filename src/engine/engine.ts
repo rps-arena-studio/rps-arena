@@ -236,7 +236,15 @@ export function resolveRound(g: GameState, rawChoices: [Choice, Choice], elapsed
       }
     }
     if (target.type === 'hero' && !flags[w].exec) dmg = Math.max(0, dmg - flags[l].shield / dmgMult);
+    const victim = target.type === 'unit' ? findUnit(l, target.uid) : undefined;
     hit(l, target, dmg, `Duel (${SYM_NAME[wsym]})`);
+
+    // Écrasement (passif du Colosse) : le surplus d'une victoire avec Pierre qui tue une unité
+    // passe au héros adverse. La Garde ne s'applique pas une 2e fois, le Bouclier si.
+    if (victim && victim.hp < 0 && pw.hero === 'colosse' && wsym === 'R') {
+      const surplus = Math.max(0, -victim.hp - flags[l].shield);
+      if (surplus > 0) hit(l, { type: 'hero' }, surplus, 'Écrasement', false);
+    }
 
     if (target.type === 'unit' && pw.relics.includes('jumelles')) hit(l, { type: 'hero' }, 1, 'Lames jumelles');
 
