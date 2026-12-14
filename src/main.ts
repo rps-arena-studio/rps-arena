@@ -64,6 +64,7 @@ function rules() {
   overlay.innerHTML = `<div class="panel rules">
     <h2>Les règles en 30 secondes</h2>
     <ol>
+      <li><b>Avant le combat</b> : tu vois le héros adverse, puis tu peux remplacer les cartes de ta main de départ (elles repartent dans le deck). Ensuite 3, 2, 1, Fight!</li>
       <li><b>Une partie = 3:00 = 15 manches de 12 s.</b> Pendant 9 s, choisis en secret un symbole (1, 2, 3), une cible (clique un ennemi) et au plus une carte. Pas de bouton Valider : tu peux changer d'avis jusqu'au bout, puis tout est révélé des deux côtés.</li>
       <li><b>Pierre bat Ciseaux, Ciseaux bat Feuille, Feuille bat Pierre.</b> Le gagnant inflige 5 dégâts à sa cible, +2 si c'est le symbole de son héros.</li>
       <li><b>Égalité</b> : pas de dégâts, mais l'ultime se charge plus vite et certaines cartes en profitent (Feinte, Sève du Druide).</li>
@@ -89,7 +90,7 @@ function start() {
   const others = HERO_IDS.filter(h => h !== hero);
   const foe = Math.random() < 0.25 ? hero : others[Math.floor(Math.random() * others.length)];
   view = new GameView(stage, hero, foe, diff, h => bg.setHeat(h), end);
-  view.start();
+  void view.start();
 }
 
 function end(r: MatchResult) {

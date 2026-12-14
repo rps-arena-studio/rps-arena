@@ -67,6 +67,8 @@ export interface PlayerState {
   streak: number;
   /** Sorts et pièges déjà joués : remélangés dans le deck quand il est vide. */
   discard: string[];
+  /** Le mulligan de début de partie a été fait (une seule fois). */
+  mulliganDone: boolean;
 }
 
 export type Target = { type: 'hero' } | { type: 'unit'; uid: number };
@@ -134,6 +136,8 @@ export const RULES = {
   maxUnits: 3,
   maxHand: 5,
   startHand: 3,
+  /** Secondes pour choisir les cartes à remplacer avant la 1re manche. */
+  mulliganSeconds: 15,
   startEnergy: 2,
   maxEnergy: 5,
   ultMax: 100,

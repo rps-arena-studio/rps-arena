@@ -1,6 +1,6 @@
 // Simulation d'équilibrage : `npx vite-node scripts/simulate.ts` ou via vitest.
-import { aiChoose, type Difficulty } from '../src/engine/ai';
-import { newGame, resolveRound, startRound } from '../src/engine/engine';
+import { aiChoose, aiMulligan, type Difficulty } from '../src/engine/ai';
+import { mulligan, newGame, resolveRound, startRound } from '../src/engine/engine';
 import { nextRandom } from '../src/engine/rng';
 import { ROUND_SECONDS, SYMS, TIMING, type HeroId, type Side } from '../src/engine/types';
 
@@ -9,6 +9,7 @@ type Bot = Difficulty | 'aleatoire';
 export function play(h: [HeroId, HeroId], bots: [Bot, Bot], seed: number) {
   const g = newGame(h, seed);
   const rng = { seed: seed * 31 + 7 };
+  for (const s of [0, 1] as Side[]) if (bots[s] !== 'aleatoire') mulligan(g, s, aiMulligan(g, s));
   while (g.winner === null) {
     const cs = ([0, 1] as Side[]).map(s =>
       bots[s] === 'aleatoire'

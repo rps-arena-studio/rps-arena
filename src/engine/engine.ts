@@ -12,7 +12,7 @@ function makePlayer(hero: HeroId, rngState: { seed: number }): PlayerState {
   return {
     hero, hp: def.hp, maxHp: def.hp, energy: RULES.startEnergy, ult: 0,
     deck: deck.slice(RULES.startHand), hand: deck.slice(0, RULES.startHand),
-    units: [], relics: [], trap: null, history: [], streak: 0, discard: [],
+    units: [], relics: [], trap: null, history: [], streak: 0, discard: [], mulliganDone: false,
   };
 }
 
@@ -21,6 +21,26 @@ export function newGame(heroes: [HeroId, HeroId], seed = Date.now() >>> 0): Game
   const p0 = makePlayer(heroes[0], rng);
   const p1 = makePlayer(heroes[1], rng);
   return { round: 1, players: [p0, p1], winner: null, nextUid: 1, seed: rng.seed, sdRounds: 0 };
+}
+
+/**
+ * Mulligan, avant la 1re manche : les cartes de la main aux index `replace` sont remplacées
+ * par de nouvelles cartes du deck, puis remélangées dans le deck (on ne peut pas les repiocher
+ * tout de suite). Une seule fois par joueur ; renvoie les index réellement remplacés.
+ */
+export function mulligan(g: GameState, side: Side, replace: number[]): number[] {
+  const p = g.players[side];
+  if (p.mulliganDone || g.round !== 1 || p.history.length > 0) return [];
+  p.mulliganDone = true;
+  const idx = [...new Set(replace)].filter(i => Number.isInteger(i) && i >= 0 && i < p.hand.length)
+    .slice(0, p.deck.length).sort((a, b) => a - b);
+  if (idx.length === 0) return [];
+  const back = idx.map(i => p.hand[i]);
+  for (const i of idx) p.hand[i] = p.deck.shift()!;
+  const rng = { seed: g.seed };
+  p.deck = shuffle([...p.deck, ...back], rng);
+  g.seed = rng.seed;
+  return idx;
 }
 
 /** Début de manche (à partir de la 2e) : pioche, énergie, régénération. */
