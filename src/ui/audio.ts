@@ -1,5 +1,7 @@
-// Petits sons synthétisés en WebAudio : pas de fichiers, juste du feedback arcade.
+// Sons synthétisés en WebAudio, sans fichiers. Choix : des notes rondes (sinus, triangle),
+// une attaque douce, un filtre passe-bas et un léger écho, pour un retour agréable et pas agressif.
 let ctx: AudioContext | null = null;
+let bus: GainNode | null = null;
 let muted = false;
 
 export function setMuted(m: boolean) { muted = m; }
@@ -8,54 +10,110 @@ export function isMuted() { return muted; }
 function ac(): AudioContext | null {
   if (muted) return null;
   try {
-    ctx ??= new AudioContext();
+    if (!ctx) {
+      ctx = new AudioContext();
+      // Chaîne commune : filtre doux + petit écho, puis un compresseur pour éviter les pics.
+      bus = ctx.createGain();
+      bus.gain.value = 0.9;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 3200;
+      const comp = ctx.createDynamicsCompressor();
+      const delay = ctx.createDelay();
+      delay.delayTime.value = 0.11;
+      const fb = ctx.createGain();
+      fb.gain.value = 0.18;
+      bus.connect(lp).connect(comp).connect(ctx.destination);
+      lp.connect(delay).connect(fb).connect(delay);
+      fb.connect(comp);
+    }
     if (ctx.state === 'suspended') void ctx.resume();
     return ctx;
   } catch { return null; }
 }
 
-function tone(freq: number, dur: number, type: OscillatorType = 'square', vol = 0.08, slide = 0, delay = 0) {
+/** Une note avec attaque douce et extinction naturelle. */
+function note(freq: number, dur: number, opts: { type?: OscillatorType; vol?: number; delay?: number; slide?: number; attack?: number } = {}) {
   const a = ac();
-  if (!a) return;
+  if (!a || !bus) return;
+  const { type = 'sine', vol = 0.12, delay = 0, slide = 0, attack = 0.012 } = opts;
   const t = a.currentTime + delay;
   const o = a.createOscillator();
   const g = a.createGain();
   o.type = type;
   o.frequency.setValueAtTime(freq, t);
-  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
-  g.gain.setValueAtTime(vol, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(a.destination);
+  o.connect(g).connect(bus);
   o.start(t);
-  o.stop(t + dur + 0.02);
+  o.stop(t + dur + 0.05);
 }
 
-function noise(dur: number, vol = 0.1) {
+/** Souffle filtré (pour les impacts) : bien plus doux qu'un bruit blanc brut. */
+function thump(dur: number, vol = 0.12, freq = 500) {
   const a = ac();
-  if (!a) return;
+  if (!a || !bus) return;
   const buf = a.createBuffer(1, Math.floor(a.sampleRate * dur), a.sampleRate);
   const d = buf.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
   const s = a.createBufferSource();
+  const f = a.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.value = freq;
   const g = a.createGain();
   g.gain.value = vol;
   s.buffer = buf;
-  s.connect(g).connect(a.destination);
+  s.connect(f).connect(g).connect(bus);
   s.start();
 }
 
+/**
+ * Annonce vocale façon jeu de combat, avec la synthèse vocale du navigateur (aucun échantillon
+ * enregistré) : voix anglaise, grave et lente. Silencieux si le navigateur n'en a pas.
+ */
+export function announce(text: string) {
+  if (muted) return;
+  try {
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    const voices = synth.getVoices().filter(v => v.lang.startsWith('en'));
+    u.voice = voices.find(v => /male|daniel|fred|alex|george|guy|david|mark/i.test(v.name)) ?? voices[0] ?? null;
+    u.lang = 'en-US';
+    u.rate = 0.85;
+    u.pitch = 0.4;
+    u.volume = 1;
+    synth.speak(u);
+  } catch { /* synthèse vocale indisponible */ }
+}
+
+/** Les voix se chargent parfois en retard : on les demande tôt. */
+export function warmVoices() {
+  try { window.speechSynthesis?.getVoices(); } catch { /* rien */ }
+}
+
+const chord = (fs: number[], dur: number, vol: number, step = 0) =>
+  fs.forEach((f, i) => note(f, dur, { type: 'triangle', vol, delay: i * step }));
+
 export const sfx = {
-  click: () => tone(660, 0.05, 'square', 0.04),
-  select: () => tone(880, 0.07, 'triangle', 0.06, 220),
-  lock: () => { tone(330, 0.08, 'square', 0.06); tone(495, 0.1, 'square', 0.05, 0, 0.06); },
-  tick: () => tone(1200, 0.03, 'square', 0.03),
-  reveal: () => { noise(0.18, 0.12); tone(220, 0.25, 'sawtooth', 0.05, 440); },
-  win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.12, 'square', 0.05, 0, i * 0.06)),
-  lose: () => [392, 330, 262].forEach((f, i) => tone(f, 0.16, 'sawtooth', 0.05, 0, i * 0.08)),
-  tie: () => { tone(440, 0.12, 'triangle', 0.06); tone(440, 0.12, 'triangle', 0.06, 0, 0.12); },
-  hit: (big: boolean) => { noise(big ? 0.25 : 0.12, big ? 0.22 : 0.12); tone(big ? 110 : 180, 0.15, 'square', 0.07, -80); },
-  heal: () => tone(660, 0.2, 'sine', 0.07, 440),
-  summon: () => tone(200, 0.2, 'triangle', 0.08, 400),
-  ult: () => { noise(0.5, 0.2); [262, 392, 523, 784].forEach((f, i) => tone(f, 0.2, 'sawtooth', 0.05, 0, i * 0.05)); },
-  trap: () => { tone(900, 0.06, 'square', 0.06); noise(0.2, 0.15); },
+  click: () => note(880, 0.08, { vol: 0.05 }),
+  select: () => { note(660, 0.12, { vol: 0.07 }); note(990, 0.14, { vol: 0.04, delay: 0.03 }); },
+  lock: () => { note(523, 0.16, { vol: 0.07 }); note(784, 0.2, { vol: 0.05, delay: 0.05 }); },
+  tick: () => note(1320, 0.06, { vol: 0.025 }),
+  reveal: () => { thump(0.25, 0.14, 380); note(330, 0.35, { type: 'triangle', vol: 0.06, slide: 110 }); },
+  win: () => chord([523, 659, 784, 1046], 0.45, 0.06, 0.07),
+  lose: () => chord([392, 330, 262], 0.5, 0.05, 0.09),
+  tie: () => { note(587, 0.25, { vol: 0.06 }); note(587, 0.25, { vol: 0.05, delay: 0.14 }); },
+  hit: (big: boolean) => { thump(big ? 0.3 : 0.16, big ? 0.22 : 0.13, big ? 300 : 450); note(big ? 110 : 160, 0.2, { vol: 0.08, slide: -40 }); },
+  heal: () => { note(784, 0.3, { vol: 0.05 }); note(1046, 0.35, { vol: 0.04, delay: 0.08 }); },
+  summon: () => note(294, 0.3, { type: 'triangle', vol: 0.08, slide: 294 }),
+  ult: () => { thump(0.5, 0.18, 260); chord([262, 392, 523, 784], 0.7, 0.05, 0.05); },
+  /** Impact grave du décompte (3, 2, 1). */
+  count: () => { thump(0.35, 0.22, 220); note(98, 0.45, { vol: 0.14, slide: -30 }); note(196, 0.3, { type: 'triangle', vol: 0.05 }); },
+  /** Le gros coup du « Fight! ». */
+  fight: () => { thump(0.7, 0.3, 320); note(73, 0.8, { vol: 0.16, slide: -20 }); chord([392, 523, 659, 784, 1046], 0.9, 0.05, 0.03); },
+  trap: () => { note(740, 0.12, { vol: 0.06 }); note(554, 0.2, { vol: 0.06, delay: 0.08 }); },
 };
