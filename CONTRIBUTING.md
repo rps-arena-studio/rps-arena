@@ -1,6 +1,6 @@
 # Travailler sur RPS Arena
 
-**Jouer** : https://rps-arena-studio.github.io/rps-arena/ (mis à jour automatiquement à chaque fusion dans `main`).
+**Jouer** : https://rps-arena.vercel.app (mis à jour automatiquement à chaque fusion dans `main`).
 
 ## La façon simple : tout depuis Claude (rien à installer)
 

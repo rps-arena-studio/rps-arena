@@ -39,7 +39,7 @@ Les deux associés travaillent surtout depuis claude.ai/code, sans terminal : c'
 
 - Toujours une branche (`feat/...`, `fix/...`, `balance/...`) + une Pull Request, jamais de push sur `main`.
 - Avant d'ouvrir la PR : `npm run typecheck` et `npm test` doivent passer. Explique la PR simplement, en français, avec « comment tester ».
-- Quand l'utilisateur dit « fusionne » et que la CI est verte : squash-merge. Le workflow `deploy.yml` publie alors le jeu sur https://rps-arena-studio.github.io/rps-arena/.
+- Quand l'utilisateur dit « fusionne » et que la CI est verte : squash-merge. Le workflow `deploy.yml` publie alors le jeu sur Vercel : https://rps-arena.vercel.app.
 - Pour un aperçu jouable d'une branche : `npm run build:single` puis publier `dist-single/index.html` comme artifact.
 - Toute nouvelle règle : un test dans `tests/engine.test.ts`. Tout changement de chiffres : `npm test -- balance`, avant / après dans la PR.
 - Nouvelle mécanique : expliquer fonctionnement, intérêt stratégique, interactions, risques d'équilibrage, priorité (convention de `docs/concept.md`). Faire grandir le jeu par étapes.

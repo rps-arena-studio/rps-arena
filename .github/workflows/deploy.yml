@@ -1,38 +1,34 @@
 name: Déploiement du jeu
 
-# À chaque fusion dans main, le jeu est publié sur GitHub Pages :
-# https://rps-arena-studio.github.io/rps-arena/
+# À chaque fusion dans main, le jeu est publié sur Vercel.
+# Nécessite le secret VERCEL_TOKEN (Settings > Secrets and variables > Actions).
+# Sans ce secret, l'étape est simplement sautée.
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
 concurrency:
-  group: pages
+  group: deploy
   cancel-in-progress: true
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      SCOPE: lirvenlabs-projects
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Publier sur Vercel
+        if: env.VERCEL_TOKEN != ''
+        run: |
+          npx --yes vercel@latest link --yes --project rps-arena --scope "$SCOPE" --token "$VERCEL_TOKEN"
+          url=$(npx --yes vercel@latest deploy --prod --yes --scope "$SCOPE" --token "$VERCEL_TOKEN")
+          echo "Jeu en ligne : $url" >> "$GITHUB_STEP_SUMMARY"
+      - name: Secret manquant
+        if: env.VERCEL_TOKEN == ''
+        run: echo "VERCEL_TOKEN absent, déploiement sauté." >> "$GITHUB_STEP_SUMMARY"
