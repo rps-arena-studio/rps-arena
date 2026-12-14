@@ -1,0 +1,295 @@
+import { CARDS, HEROES } from './data';
+import { shuffle } from './rng';
+import {
+  BEATS, RULES, SYM_NAME, TIMING, other,
+  type Choice, type GameEvent, type GameState, type HeroId, type PlayerState,
+  type Side, type Step, type Target, type Unit,
+} from './types';
+
+function makePlayer(hero: HeroId, rngState: { seed: number }): PlayerState {
+  const def = HEROES[hero];
+  const deck = shuffle(def.deck, rngState);
+  return {
+    hero, hp: def.hp, maxHp: def.hp, energy: RULES.startEnergy, ult: 0,
+    deck: deck.slice(RULES.startHand), hand: deck.slice(0, RULES.startHand),
+    units: [], relics: [], trap: null, history: [], streak: 0,
+  };
+}
+
+export function newGame(heroes: [HeroId, HeroId], seed = Date.now() >>> 0): GameState {
+  const rng = { seed };
+  const p0 = makePlayer(heroes[0], rng);
+  const p1 = makePlayer(heroes[1], rng);
+  return { round: 1, players: [p0, p1], winner: null, nextUid: 1, seed: rng.seed, sdRounds: 0 };
+}
+
+/** Début de manche (à partir de la 2e) : pioche, énergie, régénération. */
+export function startRound(g: GameState): void {
+  g.round++;
+  for (const p of g.players) {
+    if (p.deck.length > 0 && p.hand.length < RULES.maxHand) p.hand.push(p.deck.shift()!);
+    p.energy = Math.min(RULES.maxEnergy, p.energy + 1);
+    if (p.relics.includes('bosquet')) for (const u of p.units) u.hp = Math.min(u.maxHp, u.hp + 1);
+  }
+}
+
+/** Pourquoi une carte n'est pas jouable (null si elle l'est). */
+export function cardBlockReason(g: GameState, side: Side, handIdx: number, target: Target): string | null {
+  const p = g.players[side];
+  const id = p.hand[handIdx];
+  if (!id) return 'Carte absente';
+  const def = CARDS[id];
+  if (def.cost > p.energy) return 'Pas assez d’énergie';
+  if (def.kind === 'unit' && p.units.length >= RULES.maxUnits) return 'Plateau plein (3 unités)';
+  if (def.needsUnitTarget) {
+    if (target.type !== 'unit') return 'Cible une unité adverse';
+    if (!g.players[other(side)].units.some(u => u.uid === target.uid)) return 'Cible invalide';
+  }
+  if (def.kind === 'relic' && p.relics.includes(id)) return 'Relique déjà active';
+  return null;
+}
+
+export function sanitizeChoice(g: GameState, side: Side, c: Choice): Choice {
+  const out: Choice = { sym: c.sym, target: c.target };
+  const foe = g.players[other(side)];
+  if (out.target.type === 'unit') {
+    const uid = out.target.uid;
+    if (!foe.units.some(u => u.uid === uid)) out.target = { type: 'hero' };
+  }
+  if (c.card !== undefined && cardBlockReason(g, side, c.card, out.target) === null) {
+    out.card = c.card;
+    if (CARDS[g.players[side].hand[c.card]].needsSym) out.trapSym = c.trapSym ?? c.sym;
+  }
+  if (c.ult && g.players[side].ult >= RULES.ultMax) out.ult = true;
+  return out;
+}
+
+interface RoundFlags { shield: number; feint: boolean; charge: number; ronces: boolean; exec: boolean }
+
+/**
+ * Résout une manche. `elapsed` = temps de jeu écoulé en secondes (mort subite).
+ * Mute l'état et renvoie la liste des étapes à animer.
+ */
+export function resolveRound(g: GameState, rawChoices: [Choice, Choice], elapsed: number): Step[] {
+  const steps: Step[] = [];
+  const P = g.players;
+  const choices: [Choice, Choice] = [sanitizeChoice(g, 0, rawChoices[0]), sanitizeChoice(g, 1, rawChoices[1])];
+  const emit = (ev: GameEvent) => steps.push({ ev, snap: structuredClone(P) as [PlayerState, PlayerState] });
+
+  const sudden = elapsed >= TIMING.suddenDeathAt;
+  const decisive = elapsed >= TIMING.decisiveAt;
+  const dmgMult = sudden ? 1.5 + 0.1 * g.sdRounds : 1;
+  const healMult = sudden ? 0.5 : 1;
+  if (sudden) g.sdRounds++;
+
+  const flags: [RoundFlags, RoundFlags] = [0, 1].map(() => ({
+    shield: 0, feint: false, charge: 0, ronces: false, exec: false,
+  })) as [RoundFlags, RoundFlags];
+
+  const findUnit = (side: Side, uid: number) => P[side].units.find(u => u.uid === uid);
+
+  const heal = (side: Side, amount: number, source: string) => {
+    const p = P[side];
+    const a = Math.min(p.maxHp - p.hp, Math.round(amount * healMult));
+    if (a <= 0) return;
+    p.hp += a;
+    emit({ t: 'heal', side, target: { type: 'hero' }, amount: a, source });
+  };
+
+  /** Inflige des dégâts au côté `side`. Pas de Garde ni réduction ici : c'est l'appelant qui décide. */
+  const hit = (side: Side, target: Target, amount: number, source: string, scale = true) => {
+    let a = Math.max(0, Math.round(scale ? amount * dmgMult : amount));
+    if (target.type === 'hero') {
+      if (P[side].relics.includes('carapace')) a = Math.max(0, a - 1);
+      P[side].hp -= a;
+      emit({ t: 'damage', side, target, amount: a, source });
+    } else {
+      const u = findUnit(side, target.uid);
+      if (!u) return;
+      u.hp -= a;
+      emit({ t: 'damage', side, target, amount: a, source });
+    }
+  };
+
+  const summon = (side: Side, cardId: string) => {
+    const def = CARDS[cardId];
+    if (!def.unit || P[side].units.length >= RULES.maxUnits) return;
+    const u: Unit = {
+      uid: g.nextUid++, defId: def.id, name: def.name, sym: def.unit.sym,
+      hp: def.unit.hp, maxHp: def.unit.hp, ability: def.unit.ability,
+    };
+    P[side].units.push(u);
+    emit({ t: 'summon', side, uid: u.uid });
+  };
+
+  const cleanupDeaths = () => {
+    for (const s of [0, 1] as Side[]) {
+      const dead = P[s].units.filter(u => u.hp <= 0);
+      for (const u of dead) {
+        P[s].units = P[s].units.filter(x => x.uid !== u.uid);
+        const killer = P[other(s)];
+        killer.ult = Math.min(RULES.ultMax, killer.ult + RULES.ultKill);
+        emit({ t: 'death', side: s, uid: u.uid });
+      }
+    }
+  };
+
+  // 1. Paiement et retrait des cartes (avant tout effet, pour que l'état soit cohérent).
+  const played: [string | null, string | null] = [null, null];
+  for (const s of [0, 1] as Side[]) {
+    const c = choices[s];
+    const p = P[s];
+    if (c.card !== undefined) {
+      const id = p.hand[c.card];
+      p.energy -= CARDS[id].cost;
+      p.hand.splice(c.card, 1);
+      played[s] = id;
+    }
+    if (c.ult) p.ult = 0;
+    p.history.push(c.sym);
+  }
+
+  // 2. Révélation.
+  emit({ t: 'reveal', syms: [choices[0].sym, choices[1].sym] });
+
+  // 3. Pièges posés lors des manches précédentes.
+  for (const s of [0, 1] as Side[]) {
+    const trap = P[s].trap;
+    if (trap && choices[other(s)].sym === trap) {
+      P[s].trap = null;
+      emit({ t: 'trap', side: s, sym: trap });
+      hit(other(s), { type: 'hero' }, 3, 'Embuscade');
+    }
+  }
+
+  // 4. Cartes jouées.
+  for (const s of [0, 1] as Side[]) {
+    const id = played[s];
+    if (!id) continue;
+    const def = CARDS[id];
+    const c = choices[s];
+    emit({ t: 'card', side: s, cardId: id });
+    if (def.kind === 'unit') summon(s, id);
+    else if (def.kind === 'relic') P[s].relics.push(id);
+    else if (id === 'embuscade') {
+      // Le piège posé cette manche se déclenche aussi tout de suite si la lecture était juste.
+      const sym = c.trapSym ?? c.sym;
+      if (choices[other(s)].sym === sym) {
+        emit({ t: 'trap', side: s, sym });
+        hit(other(s), { type: 'hero' }, 3, 'Embuscade');
+      } else P[s].trap = sym;
+    } else if (id === 'eclair') hit(other(s), c.target, 2, 'Éclair');
+    else if (id === 'dague') hit(other(s), c.target, 3, 'Dague');
+    else if (id === 'bouclier') flags[s].shield += 3;
+    else if (id === 'feinte') flags[s].feint = true;
+    else if (id === 'charge') flags[s].charge += 4;
+    else if (id === 'ronces') flags[s].ronces = true;
+  }
+
+  // 5. Ultimes.
+  for (const s of [0, 1] as Side[]) {
+    if (!choices[s].ult) continue;
+    const hero = P[s].hero;
+    emit({ t: 'ult', side: s, hero });
+    if (hero === 'colosse') {
+      for (const u of [...P[other(s)].units]) hit(other(s), { type: 'unit', uid: u.uid }, 3, 'Séisme');
+      hit(other(s), { type: 'hero' }, 2, 'Séisme');
+    } else if (hero === 'assassin') flags[s].exec = true;
+    else if (hero === 'druide') {
+      heal(s, 8, 'Floraison');
+      summon(s, 'dryade');
+    }
+  }
+  cleanupDeaths();
+
+  // 6. Duel.
+  const [a, b] = [choices[0].sym, choices[1].sym];
+  let winner: Side | null = a === b ? null : BEATS[a] === b ? 0 : 1;
+  let feint: Side | undefined;
+  if (winner === null && flags[0].feint !== flags[1].feint) {
+    winner = flags[0].feint ? 0 : 1;
+    feint = winner;
+  }
+  emit({ t: 'duel', winner, feint });
+
+  if (winner !== null) {
+    const w = winner;
+    const l = other(w);
+    const pw = P[w];
+    const wsym = choices[w].sym;
+    const hdef = HEROES[pw.hero];
+    let dmg = RULES.baseDamage;
+    if (hdef.sym === wsym) dmg += RULES.affinityBonus;
+    const golems = pw.units.filter(u => u.ability === 'golem' && wsym === 'R').length;
+    dmg += 2 * golems;
+    if (pw.hero === 'assassin') dmg += Math.min(3, pw.streak);
+    dmg += flags[w].charge;
+    if (flags[w].exec) dmg *= 2;
+
+    let target = choices[w].target;
+    if (target.type === 'unit' && !findUnit(l, target.uid)) target = { type: 'hero' };
+    if (target.type === 'hero' && !flags[w].exec) {
+      const guard = P[l].units.find(u => u.ability === 'sentinelle');
+      if (guard) {
+        target = { type: 'unit', uid: guard.uid };
+        emit({ t: 'info', side: l, text: 'La Sentinelle intercepte !' });
+      }
+    }
+    if (target.type === 'hero' && !flags[w].exec) dmg = Math.max(0, dmg - flags[l].shield / dmgMult);
+    hit(l, target, dmg, `Duel (${SYM_NAME[wsym]})`);
+
+    if (target.type === 'unit' && pw.relics.includes('jumelles')) hit(l, { type: 'hero' }, 1, 'Lames jumelles');
+
+    // Résonances du gagnant.
+    for (const u of [...pw.units]) {
+      if (u.sym !== wsym) continue;
+      if (u.ability === 'dryade') heal(w, 3, 'Dryade');
+      if (u.ability === 'faucheur') {
+        const foes = P[l].units.filter(x => x.hp > 0).sort((x, y) => x.hp - y.hp);
+        hit(l, foes[0] ? { type: 'unit', uid: foes[0].uid } : { type: 'hero' }, 2, 'Faucheur');
+      }
+    }
+
+    if (flags[l].ronces) hit(w, { type: 'hero' }, 2, 'Ronces');
+
+    pw.streak++;
+    P[l].streak = 0;
+    pw.ult = Math.min(RULES.ultMax, pw.ult + RULES.ultWin);
+    P[l].ult = Math.min(RULES.ultMax, P[l].ult + RULES.ultLoss);
+
+    if (decisive && P[l].hp > 0) {
+      P[l].hp = 0;
+      emit({ t: 'info', side: l, text: 'Duel décisif !' });
+    }
+  } else {
+    for (const s of [0, 1] as Side[]) {
+      P[s].ult = Math.min(RULES.ultMax, P[s].ult + RULES.ultTie);
+      if (P[s].hero === 'druide') {
+        heal(s, 1, 'Sève');
+        P[s].energy = Math.min(RULES.maxEnergy, P[s].energy + 1);
+      }
+    }
+  }
+  cleanupDeaths();
+
+  // 7. Fin de partie.
+  const dead0 = P[0].hp <= 0;
+  const dead1 = P[1].hp <= 0;
+  if (dead0 && dead1) g.winner = 'draw';
+  else if (dead0) g.winner = 1;
+  else if (dead1) g.winner = 0;
+  if (g.winner !== null) emit({ t: 'info', side: null, text: 'Fin de partie' });
+  return steps;
+}
+
+/** Dégâts qu'infligerait `side` en gagnant avec `sym` contre le héros (estimation, sans cartes). */
+export function estimateWinDamage(g: GameState, side: Side, sym: 'R' | 'P' | 'S'): number {
+  const p = g.players[side];
+  let d = RULES.baseDamage;
+  if (HEROES[p.hero].sym === sym) d += RULES.affinityBonus;
+  if (sym === 'R') d += 2 * p.units.filter(u => u.ability === 'golem').length;
+  if (p.hero === 'assassin') d += Math.min(3, p.streak);
+  if (sym === 'P') d += 3 * p.units.filter(u => u.ability === 'dryade').length; // soin ≈ valeur
+  if (sym === 'S') d += 2 * p.units.filter(u => u.ability === 'faucheur').length;
+  return d;
+}

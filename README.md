@@ -1,3 +1,55 @@
 # RPS Arena
 
-Duel Pierre-Feuille-Ciseaux stratégique (héros, unités, cartes). Le prototype arrive par pull request.
+Duel 1v1 de Pierre-Feuille-Ciseaux stratégique : héros, unités, cartes, choix simultanés, parties de 3 à 4 minutes.
+Prototype v0.1 jouable contre un bot (3 niveaux).
+
+**Jouer** : https://rps-arena-studio.github.io/rps-arena/
+
+**Contribuer sans rien installer** : ouvrir le dépôt dans https://claude.ai/code et demander ce que vous voulez. Voir [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Lancer le jeu
+
+```bash
+npm install
+npm run dev          # http://localhost:5173
+npm test             # tests du moteur + rapport d'équilibrage
+npm run build        # build web dans dist/
+npm run build:single # un seul fichier HTML autonome dans dist-single/
+```
+
+Contrôles : `1` `2` `3` (ou `A` `Z` `E`) pour le symbole, clic sur un ennemi pour la cible, clic sur une carte pour la jouer, `U` pour l'ultime, `Espace` pour valider.
+
+## Organisation du code
+
+```
+src/
+  engine/        Règles pures en TypeScript, sans rendu (réutilisables côté serveur)
+    types.ts     Types, constantes de règles (dégâts, énergie, timings)
+    data.ts      Héros et cartes : c'est ici qu'on équilibre
+    engine.ts    newGame / startRound / resolveRound (déterministe, renvoie les étapes à animer)
+    ai.ts        Bot : prédit l'adversaire à partir de l'historique public
+    rng.ts       Aléatoire à graine (replays, tests, arbitrage serveur)
+  ui/            Rendu DOM + CSS 3D, fond WebGL, particules, sons synthétisés
+  main.ts        Menus, sélection du héros, écran de fin
+tests/           Vitest : règles + simulation d'équilibrage bot contre bot
+scripts/         Outils de simulation
+```
+
+Principe : le moteur ne connaît pas l'affichage. Pour le jeu en ligne, le serveur fera tourner `resolveRound` et les clients ne feront qu'afficher les étapes.
+
+## Équilibrage
+
+`npm test -- balance` simule des milliers de parties bot contre bot et affiche les taux de victoire par héros et par niveau de bot.
+Les valeurs à modifier sont dans `src/engine/data.ts` (cartes, PV des héros) et `RULES` dans `src/engine/types.ts`.
+
+## Feuille de route
+
+1. Jouer au proto, noter ce qui est fun ou frustrant, ajuster les chiffres.
+2. 1v1 en ligne entre amis (serveur Node autoritaire, lien d'invitation).
+3. Deckbuilding, nouvelles cartes, sons et animations.
+4. Ranked (Glicko-2, placements, saisons).
+5. Version Steam via Electron ou Tauri autour du même build web.
+
+## Travailler à deux
+
+Voir [CONTRIBUTING.md](CONTRIBUTING.md). Le document de conception d'origine est dans [docs/concept.md](docs/concept.md), les consignes pour Claude dans [CLAUDE.md](CLAUDE.md).
