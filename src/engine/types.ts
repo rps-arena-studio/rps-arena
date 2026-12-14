@@ -65,6 +65,8 @@ export interface PlayerState {
   trap: Sym | null;
   history: Sym[];
   streak: number;
+  /** Sorts et pièges déjà joués : remélangés dans le deck quand il est vide. */
+  discard: string[];
 }
 
 export type Target = { type: 'hero' } | { type: 'unit'; uid: number };
@@ -88,7 +90,9 @@ export type GameEvent =
   | { t: 'heal'; side: Side; target: Target; amount: number; source: string }
   | { t: 'summon'; side: Side; uid: number }
   | { t: 'death'; side: Side; uid: number }
-  | { t: 'info'; side: Side | null; text: string };
+  | { t: 'info'; side: Side | null; text: string }
+  /** Fin du chrono sans KO : le héros avec le moins de PV perd (égalité parfaite si autant). */
+  | { t: 'timeout'; hp: [number, number] };
 
 /** Un événement + l'état des joueurs juste après, pour que l'UI puisse l'animer pas à pas. */
 export interface Step {
@@ -106,12 +110,23 @@ export interface GameState {
   sdRounds: number;
 }
 
-/** Durées du proto (secondes). */
+/**
+ * Rythme fixe : chaque manche dure exactement `choose + reveal` secondes, il n'y a pas
+ * de bouton Valider. Le temps de jeu se déduit donc du numéro de manche : c'est ce que
+ * le serveur en ligne comptera, sans dépendre de l'horloge du navigateur.
+ */
 export const TIMING = {
-  decision: 10,
-  suddenDeathAt: 180,
-  decisiveAt: 240,
+  /** Secondes pour choisir (on peut changer d'avis jusqu'à la fin). */
+  choose: 9,
+  /** Secondes de révélation et de résolution, animations comprises. */
+  reveal: 3,
+  /** Nombre de manches d'une partie : 15 × 12 s = 3:00. */
+  rounds: 15,
+  /** Les dernières manches se jouent en mort subite. */
+  suddenDeathRounds: 3,
 };
+export const ROUND_SECONDS = TIMING.choose + TIMING.reveal;
+export const MATCH_SECONDS = ROUND_SECONDS * TIMING.rounds;
 
 export const RULES = {
   baseDamage: 5,
