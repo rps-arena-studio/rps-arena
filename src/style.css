@@ -187,8 +187,8 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 #stage:not(.deciding) .clock .pick { opacity: .3; }
 .clock .sd { margin-top: 4px; font-size: 12.5px; font-weight: 700; color: #ff8a9a; min-height: 16px; }
 .clock.sudden .time { color: #ff6b7f; animation: pulse .6s infinite alternate; }
-.preview { flex: 1; display: grid; place-items: center; }
-.preview .phint { color: var(--dim); font-size: 13px; }
+.peek { flex: 1; display: grid; place-items: center; }
+.peek .phint { color: var(--dim); font-size: 13px; }
 .card.big { width: 132px; height: 184px; transform: scale(1.35); }
 
 /* Ta main : en bas à droite, elle ne monte jamais sur le plateau. Le texte se lit dans l'aperçu. */

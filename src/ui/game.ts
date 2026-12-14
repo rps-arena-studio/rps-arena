@@ -142,7 +142,7 @@ export class GameView {
         <div class="pick"><i id="pickBar"></i></div>
         <div class="sd" id="sd"></div>
       </div>
-      <div class="preview" id="preview"></div>
+      <div class="peek" id="preview"></div>
     </section>
     <section class="hand" id="hand"></section>
     <div class="toast" id="toast"></div>
