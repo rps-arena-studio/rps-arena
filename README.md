@@ -3,6 +3,10 @@
 Duel 1v1 de Pierre-Feuille-Ciseaux stratégique : héros, unités, cartes, choix simultanés, parties de 3 à 4 minutes.
 Prototype v0.1 jouable contre un bot (3 niveaux).
 
+**Jouer** : https://rps-arena-studio.github.io/rps-arena/
+
+**Contribuer sans rien installer** : ouvrir le dépôt dans https://claude.ai/code et demander ce que vous voulez. Voir [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Lancer le jeu
 
 ```bash

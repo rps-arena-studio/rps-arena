@@ -35,15 +35,19 @@ npm run build:single  # un seul fichier HTML jouable (dist-single/)
 
 ## Règles de travail
 
-- Toujours une branche + une PR, jamais de push sur `main`. Voir `CONTRIBUTING.md`.
-- Toute nouvelle règle : un test dans `tests/engine.test.ts`.
-- Tout changement de chiffres : lancer `npm test -- balance` et mettre l'avant / après dans la PR.
-- Nouvelle mécanique : expliquer fonctionnement, intérêt stratégique, interactions, risques d'équilibrage, priorité (convention du document de conception).
-- Le document de conception d'origine est `docs/concept.md` ; ne pas développer toutes les fonctionnalités d'un coup, faire grandir le jeu par étapes.
+Les deux associés travaillent surtout depuis claude.ai/code, sans terminal : c'est toi qui fais tout le travail Git.
+
+- Toujours une branche (`feat/...`, `fix/...`, `balance/...`) + une Pull Request, jamais de push sur `main`.
+- Avant d'ouvrir la PR : `npm run typecheck` et `npm test` doivent passer. Explique la PR simplement, en français, avec « comment tester ».
+- Quand l'utilisateur dit « fusionne » et que la CI est verte : squash-merge. Le workflow `deploy.yml` publie alors le jeu sur https://rps-arena-studio.github.io/rps-arena/.
+- Pour un aperçu jouable d'une branche : `npm run build:single` puis publier `dist-single/index.html` comme artifact.
+- Toute nouvelle règle : un test dans `tests/engine.test.ts`. Tout changement de chiffres : `npm test -- balance`, avant / après dans la PR.
+- Nouvelle mécanique : expliquer fonctionnement, intérêt stratégique, interactions, risques d'équilibrage, priorité (convention de `docs/concept.md`). Faire grandir le jeu par étapes.
+- Les utilisateurs ne sont pas forcément développeurs : évite le jargon, propose la prochaine étape.
 
 ## Où on en est (v0.1)
 
-Fait : moteur complet, 3 héros, 17 cartes, bot 3 niveaux, interface arcade jouable, tests, CI.
+Fait : moteur complet, 3 héros, 17 cartes, bot 3 niveaux, interface arcade jouable, tests, CI, déploiement automatique.
 Prochaines étapes, dans l'ordre :
 1. Faire jouer des humains, ajuster les chiffres (le Druide est un peu fort contre l'Assassin).
 2. 1v1 en ligne entre amis : serveur Node autoritaire qui exécute `resolveRound`, lien d'invitation.
