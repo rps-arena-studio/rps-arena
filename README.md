@@ -48,5 +48,4 @@ Les valeurs à modifier sont dans `src/engine/data.ts` (cartes, PV des héros) e
 
 ## Travailler à deux
 
-- Personne ne pousse directement sur `main` : une branche par fonctionnalité (`feat/online-lobby`), puis une pull request relue par l'autre.
-- `npm test` doit passer avant de fusionner.
+Voir [CONTRIBUTING.md](CONTRIBUTING.md). Le document de conception d'origine est dans [docs/concept.md](docs/concept.md), les consignes pour Claude dans [CLAUDE.md](CLAUDE.md).
