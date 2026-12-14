@@ -117,11 +117,11 @@ export class GameView {
     <section class="foe-info" id="foeInfo"></section>
     <section class="units foe" id="foeUnits"></section>
     <section class="arena">
-      <div class="play me" id="myPlay"></div>
+      <div class="act me" id="myPlay"></div>
       ${slot('mySlot')}
       <div class="vs">VS</div>
       ${slot('foeSlot')}
-      <div class="play foe" id="foePlay"></div>
+      <div class="act foe" id="foePlay"></div>
       <div class="banner" id="banner"></div>
     </section>
     <section class="clock" id="clock">

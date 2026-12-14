@@ -133,9 +133,9 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .slot.winner .flip { transform: rotateY(180deg) scale(1.12); }
 .slot.winner .front { box-shadow: 0 6px 0 var(--ink), 0 0 30px var(--gold); }
 .slot.loser .front { filter: grayscale(.8) brightness(.6); }
-.play { width: 130px; height: 190px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; flex: none; }
-.play small { font-weight: 700; font-size: 13px; color: var(--gold); text-shadow: 0 2px 0 var(--ink); white-space: nowrap; }
-.play.pop .card { animation: pop .3s cubic-bezier(.3, 1.6, .5, 1); }
+.act { width: 130px; height: 190px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; flex: none; }
+.act small { font-weight: 700; font-size: 13px; color: var(--gold); text-shadow: 0 2px 0 var(--ink); white-space: nowrap; }
+.act.pop .card { animation: pop .3s cubic-bezier(.3, 1.6, .5, 1); }
 .card.mini { width: 104px; height: 140px; }
 .card.mini .ctext { display: none; }
 .card.mini .art { height: 64px; padding: 4px 14px 0; }
