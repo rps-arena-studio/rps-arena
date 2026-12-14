@@ -116,6 +116,17 @@ describe('duel', () => {
     expect(steps.map(x => x.ev)).toContainEqual({ t: 'timeout', hp: [10, 20] });
   });
 
+  it('KO à la dernière manche : le KO compte, pas le chrono', () => {
+    const g = game();
+    g.round = 15;
+    g.players[0].hp = 30;
+    g.players[1].hp = 5;
+    g.players[0].maxHp = 30;
+    const steps = resolveRound(g, [{ sym: 'R', target: hero }, { sym: 'S', target: hero }]);
+    expect(g.winner).toBe(0);
+    expect(steps.some(x => x.ev.t === 'timeout')).toBe(false);
+  });
+
   it('fin du chrono à PV égaux : match nul', () => {
     const g = game();
     g.round = 15;

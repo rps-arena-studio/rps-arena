@@ -73,6 +73,7 @@ export class GameView {
   private rng = { seed: 1 };
   private fx: Fx;
   private speed = 1;
+  private bannerTimer: ReturnType<typeof setTimeout> | undefined;
   private stats: MatchResult['stats'] = { wins: 0, losses: 0, ties: 0, dealt: 0, syms: { R: 0, P: 0, S: 0 } };
   private lastTick = -1;
   private keyHandler = (e: KeyboardEvent) => this.onKey(e);
@@ -159,7 +160,10 @@ export class GameView {
       else if (foeT) {
         const uid = foeT.dataset.uid;
         this.sel.target = uid ? { type: 'unit', uid: Number(uid) } : { type: 'hero' };
-        if (this.sel.card !== undefined && cardBlockReason(this.g, this.me, this.sel.card, this.sel.target)) this.sel.card = undefined;
+        if (this.sel.card !== undefined && cardBlockReason(this.g, this.me, this.sel.card, this.sel.target)) {
+          this.sel.card = undefined;
+          this.sel.trapSym = undefined;
+        }
         sfx.click();
         this.renderDecision();
       } else if (el.closest('#myHero .portrait')) this.toggleUlt();
@@ -332,7 +336,8 @@ export class GameView {
     b.textContent = text;
     void b.offsetWidth;
     b.classList.add('show');
-    setTimeout(() => b.classList.remove('show'), ms);
+    clearTimeout(this.bannerTimer);
+    this.bannerTimer = setTimeout(() => b.classList.remove('show'), ms);
   }
 
   // ---------------------------------------------------------------- flow
@@ -360,7 +365,8 @@ export class GameView {
     const round = this.g.round;
     const left = timeLeft(round, this.phase === 'decide' ? into : TIMING.choose + Math.min(into - TIMING.choose, TIMING.reveal));
     const st = this.stage;
-    $('#time', st).textContent = `${Math.floor(left / 60)}:${String(Math.ceil(left % 60) === 60 ? 59 : Math.floor(left % 60)).padStart(2, '0')}`;
+    const secs = Math.ceil(left);
+    $('#time', st).textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
     $('#roundNo', st).textContent = `Manche ${Math.min(round, TIMING.rounds)} / ${TIMING.rounds}`;
     const sd = isSuddenDeath(round);
     $('#clock', st).classList.toggle('sudden', sd);
@@ -394,6 +400,7 @@ export class GameView {
     const total = steps.reduce((acc, s) => acc + baseDuration(s.ev), 0);
     this.speed = Math.min(1, ANIM_BUDGET / Math.max(1, total));
     await this.play(steps);
+    if ((this.phase as string) === 'over') return; // partie quittée pendant la révélation
     if (this.g.winner !== null) return this.finish();
     const next = this.roundStart + (TIMING.choose + TIMING.reveal) * 1000;
     await wait(Math.max(0, next - performance.now()));
@@ -550,6 +557,7 @@ export class GameView {
   }
 
   private finish() {
+    if (this.phase === 'over') return;
     this.phase = 'over';
     cancelAnimationFrame(this.raf);
     this.onHeat(0);
