@@ -137,7 +137,7 @@ export class Coach {
       stage.addEventListener(type, e => {
         if (!this.step) return;
         const t = e.target as HTMLElement;
-        if (t.closest('.tuto-bubble, #forfeitBtn') || this.allowed().some(s => t.closest(s))) return;
+        if (t.closest('.tuto-bubble, #forfeitBtn, #gameSetBtn') || this.allowed().some(s => t.closest(s))) return;
         e.stopPropagation();
         e.preventDefault();
       }, true);

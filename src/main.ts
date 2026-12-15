@@ -111,7 +111,6 @@ function title() {
 
 function menu() {
   clearGame();
-  const record = JSON.parse(store.get('record') || '{"w":0,"l":0}');
   show('menu', `<div class="mainmenu">
     <h1 class="logo"><span class="l-R">Pierre</span><span class="l-P">Feuille</span><span class="l-S">Ciseaux</span><small>ARENA</small></h1>
     <div class="blades">
@@ -125,7 +124,6 @@ function menu() {
       <button class="btn ghost iconbtn" id="mute" title="${isMuted() ? 'Activer le son' : 'Couper le son'}" aria-label="${isMuted() ? 'Activer le son' : 'Couper le son'}">${isMuted() ? ICON_SOUND_OFF : ICON_SOUND_ON}</button>
       <button class="btn ghost" data-go="title">Écran titre</button>
     </div>
-    <p class="record">Bilan contre l'IA : ${record.w} victoires · ${record.l} défaites</p>
   </div>`);
 }
 
@@ -319,9 +317,11 @@ function shop() {
     <p>Ici tu ouvriras des paquets de cartes. Rien n'est à vendre pour l'instant : toutes les cartes sont débloquées.</p></div></div>`);
 }
 
+const volSlider = (id: string, label: string, v: number) => `<label class="set-row"><span>${label}</span>
+  <input type="range" id="${id}" min="0" max="100" step="5" value="${v}"><b id="${id}-v">${v} %</b></label>`;
+
 function settings() {
-  const slider = (id: string, label: string, v: number) => `<label class="set-row"><span>${label}</span>
-    <input type="range" id="${id}" min="0" max="100" step="5" value="${v}"><b id="${id}-v">${v} %</b></label>`;
+  const slider = volSlider;
   show('settings', `<div class="panel settings">
     <h2>Paramètres</h2>
     ${slider('vol-sfx', 'Effets sonores', sfxPct)}
@@ -390,7 +390,24 @@ function closeForfeit() {
   overlay.innerHTML = '';
 }
 
-stage.addEventListener('click', e => { if ((e.target as HTMLElement).closest('#forfeitBtn')) askForfeit(); });
+stage.addEventListener('click', e => {
+  const t = e.target as HTMLElement;
+  if (t.closest('#forfeitBtn')) askForfeit();
+  else if (t.closest('#gameSetBtn')) gameSettings();
+});
+
+/** Réglages du son pendant la partie (le chrono continue). */
+function gameSettings() {
+  if (screen !== 'game' || !view || !overlay.hidden) return;
+  sfx.click();
+  overlay.hidden = false;
+  overlay.innerHTML = `<div class="panel settings">
+    <h2>Paramètres</h2>
+    ${volSlider('vol-sfx', 'Effets sonores', sfxPct)}
+    ${volSlider('vol-music', 'Musique', musicPct)}
+    <p class="hint">Le chrono continue pendant ce temps.</p>
+    <button class="btn play" id="setClose">Reprendre</button></div>`;
+}
 
 // ------------------------------------------------------------ entrées
 
@@ -416,7 +433,7 @@ overlay.addEventListener('click', e => {
   if (q('.zoom')) { if (!q('.zoom .card')) closeZoom(); return; }
   const zc = q('[data-zoom]');
   if (zc) { openZoom(zc.dataset.zoom!); return; }
-  if (q('#ffNo')) { sfx.click(); closeForfeit(); return; }
+  if (q('#ffNo') || q('#setClose')) { sfx.click(); closeForfeit(); return; }
   if (q('#ffYes')) { if (!(q('#ffYes') as HTMLButtonElement).disabled) { closeForfeit(); view?.forfeit(); } return; }
   if (btn) go(btn.dataset.go!);
   else if (pick) { deckId = pick.dataset.pick!; store.set('deck', deckId); sfx.select(); play(); }
