@@ -306,6 +306,7 @@ export class GameView {
     <canvas id="fx"></canvas>
     <section class="hpanel foe" id="foeHero"></section>
     <section class="hpanel me" id="myHero"></section>
+    <section class="decks" id="decks"></section>
     <section class="board">
       <div class="row foe" id="foeUnits"></div>
       <div class="arena">
@@ -570,6 +571,11 @@ export class GameView {
     $('#foeUnits', st).innerHTML = units(this.foe);
     const fp = players[this.foe];
     const mp = players[this.me];
+    const pile = (label: string, n: number, side: string, tip: string) => `<div class="pile ${side}" title="${tip}">
+      <div class="stack">${Array.from({ length: Math.min(4, Math.max(1, Math.ceil(n / 3))) }, (_, k) => `<i style="--k:${k}"></i>`).join('')}<b style="--top:${Math.min(4, Math.max(1, Math.ceil(n / 3))) - 1}">${n}</b></div>
+      <span>${label}</span></div>`;
+    $('#decks', st).innerHTML = pile('Deck adverse', fp.deck.length, 'foe', `Adversaire : ${fp.deck.length} cartes dans son deck`)
+      + pile('Ton deck', mp.deck.length, 'me', `Toi : ${mp.deck.length} cartes dans ton deck · ${mp.discard.length} à remélanger`);
     const fh = $('#foeHand', st);
     fh.title = `Adversaire : ${fp.hand.length} en main · ${fp.deck.length} au deck\nToi : ${mp.deck.length} au deck · ${mp.discard.length} à remélanger`;
     fh.innerHTML = `<div class="backs">${fp.hand.map(() => '<i></i>').join('')}</div><b>${fp.hand.length}</b>`;

@@ -728,3 +728,15 @@ body[data-screen=title] #sympat { opacity: .5; }
 .tuto-bubble .btn.play { margin-top: 10px; font-size: 18px; padding: 6px 18px; }
 .trap-pick .tp-txt { font-size: 15px; line-height: 1.15; color: var(--dim); padding: 0 4px; }
 .trap-pick .tp-txt .kw { color: var(--txt); text-shadow: 1px 0 0 var(--txt); }
+
+/* Piles de deck des deux joueurs, entre les deux profils. */
+.decks { position: absolute; left: 14px; top: 300px; width: 290px; display: flex; justify-content: center; gap: 44px; pointer-events: auto; }
+.pile { display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: help; }
+.pile .stack { position: relative; width: 78px; height: 108px; }
+.pile .stack i { position: absolute; left: calc(var(--k) * 4px); top: calc(var(--k) * -4px); width: 70px; height: 100px;
+  border: 3px solid var(--ink); box-shadow: 3px 3px 0 #000; background: repeating-linear-gradient(45deg, #5a3aa8 0 6px, #3a2470 6px 12px); }
+.pile.foe .stack i { background: repeating-linear-gradient(45deg, #e0559e 0 6px, #9a2a6a 6px 12px); }
+.pile .stack b { position: absolute; left: 0; top: 0; width: 70px; height: 100px; display: grid; place-items: center; z-index: 2;
+  translate: calc(var(--top, 3) * 4px) calc(var(--top, 3) * -4px); font: 400 44px/1 'Jersey 10', sans-serif; color: #fff; text-shadow: 3px 3px 0 var(--ink), -1px -1px 0 var(--ink); }
+.pile span { font: 400 16px/1 'Jersey 10', sans-serif; color: var(--dim); text-shadow: 2px 2px 0 var(--ink); }
+.pregame .decks { opacity: 0; }
