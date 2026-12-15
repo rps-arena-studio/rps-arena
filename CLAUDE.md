@@ -5,7 +5,7 @@ Jeu vidéo développé par deux amis (Lilian et son associé), en français. Ré
 ## Le jeu
 
 Duel 1v1 de Pierre-Feuille-Ciseaux stratégique, parties de 3 à 4 minutes, navigateur d'abord puis Steam.
-Chaque manche : les deux joueurs choisissent en secret un symbole, une cible (héros ou unité adverse) au plus une unité (posée sur l’emplacement de leur choix) et au plus une autre carte (sort, piège ou relique), dans la limite de leur énergie, puis tout est révélé et résolu.
+Chaque manche : les deux joueurs choisissent en secret un symbole, une cible (héros ou unité adverse), au plus une unité (posée sur l’emplacement de leur choix) et au plus une autre carte (sort, piège ou relique), dans la limite de leur énergie, puis tout est révélé et résolu.
 Héros (Colosse/Pierre, Assassin/Ciseaux, Druide/Feuille), 3 unités max par joueur, deck de 12 cartes (unités, sorts, pièges, reliques), ultime, mort subite à 3:00.
 
 Principe absolu : **le Pierre-Feuille-Ciseaux reste le cœur du jeu**. Une carte ne doit jamais rendre le choix du symbole secondaire. Le skill vient de la lecture de l'adversaire, pas de la collection. Cible : un bien meilleur joueur gagne ~65 à 75 % du temps, pas 95 %.
