@@ -16,6 +16,7 @@ import { cleanName, favoriteHero, FRAMES, isUnlocked, loadProfile, NAME_MAX, new
 import { CASH, credit, dayKey, leftToday, loadWallet, rewardWin, saveWallet, spend } from './ui/wallet';
 import { addFinish, addPack, canBeFull, has as hasFinish, loadCollection, PACKS, PITY, progress, REFUND, rollPack, saveCollection, shownFinish, type PackId } from './ui/packs';
 import { playOpening } from './ui/opening';
+import { DEV_CASH_AMOUNT, devCashButton } from './ui/devcash'; // DEV_CASH
 import { RANK_IDS, RANKED, RANK_MIN, rankOf, type RankId } from './engine/ranks';
 import { CARD_ICON, HERO_ICON, ICON_BOOK, ICON_CASH, ICON_EXIT, ICON_FRIENDS, ICON_GEAR, ICON_TROPHY, RANK_ICON, ICON_SOUND_OFF, ICON_SOUND_ON, SYM_ICON } from './ui/icons';
 import { createProfile, initAccount, isOnline, myEmail, myId, myProfile, needsUsername, onAccountChange, pushCosmetics, signIn, signOut, signUp } from './net/account';
@@ -105,6 +106,7 @@ function show(s: Screen, html: string) {
   overlay.innerHTML = html;
   updateBadges();
   showIncoming();
+  tweenCash();
 }
 
 function clearGame() {
@@ -119,7 +121,7 @@ function clearGame() {
 
 const back = (to = 'menu') => `<button class="btn ghost backbtn" data-go="${to}">${t('back')}</button>`;
 /** Solde de billets, affiché dans le menu et la boutique. */
-const cashBadge = () => `<div class="cash-badge" title="${t('cash.today', { n: CASH.dailyCap - leftToday(wallet), max: CASH.dailyCap })}">${ICON_CASH}<b>${wallet.cash}</b></div>`;
+const cashBadge = () => `<div class="cash-badge" title="${t('cash.today', { n: CASH.dailyCap - leftToday(wallet), max: CASH.dailyCap })}">${ICON_CASH}<b>${cashShown}</b></div>`;
 /** Photo de profil avec son contour. */
 const avatar = (cls = '') => `<i class="dt-pic av ${cls} fr-${shownFrame(profile) || 'none'}">${heroPic(profile.avatar.hero, profile.avatar.skin)}</i>`;
 const myName = () => profile.name || t('pf.defaultName');
@@ -448,33 +450,68 @@ function dailyOffers(): { id: string; finish: Finish; price: number }[] {
   return out;
 }
 
+type ShopTab = 'store' | 'skins' | 'odds';
+let shopTab: ShopTab = 'store';
+let shopTimer = 0;
+
+/** Temps restant avant les offres de demain (minuit, heure locale), en HH:MM:SS. */
+function untilMidnight() {
+  const now = new Date(), next = new Date(now);
+  next.setHours(24, 0, 0, 0);
+  const s = Math.max(0, Math.floor((next.getTime() - now.getTime()) / 1000));
+  return [s / 3600, (s % 3600) / 60, s % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':');
+}
+
+/**
+ * Bouton d'achat avec son prix. Trop cher : il reste cliquable (pour pouvoir réagir), mais refuse
+ * avec une secousse et un buzzer au lieu d'acheter (voir `denyBuy`).
+ */
+function buyBtn(n: number, attr: string, cls = '') {
+  const ok = wallet.cash >= n;
+  return `<button class="sh-buy ${cls} ${ok ? 'ok' : 'poor'}" ${ok ? attr : `data-poor="${n}" aria-disabled="true"`}
+    aria-label="${ok ? t('shop.buy') : t('shop.poor', { n: n - wallet.cash })}"><span>${t('shop.buy')}</span><span class="price">${ICON_CASH}<b>${n}</b></span></button>`;
+}
+
 function shop() {
   const earned = CASH.dailyCap - leftToday(wallet);
-  const price = (n: number) => `<span class="price">${ICON_CASH}<b>${n}</b></span>`;
-  const buy = (n: number, attr: string) => `<button class="btn ${wallet.cash >= n ? 'play' : 'ghost'}" ${wallet.cash >= n ? attr : `disabled title="${t('shop.poor', { n: n - wallet.cash })}"`}>${t('shop.buy')} ${price(n)}</button>`;
   const packs: { id: PackId; sym: Sym; best?: boolean }[] = [{ id: 'basic', sym: 'P' }, { id: 'hero', sym: 'R' }, { id: 'mega', sym: 'S', best: true }];
   const ph = packHero ?? currentDeck()?.hero ?? 'colosse';
   const left = PITY - collectionState.sinceHolo;
   const prog = progress(collectionState);
-  show('shop', `<div class="screen shop-screen"><header>${back()}<h2>${t('shop.title')}</h2>${cashBadge()}</header>
-    <div class="shop-earn"><span>${t('cash.today', { n: earned, max: CASH.dailyCap })}</span>
-      <div class="earnbar"><i style="width:${(earned / CASH.dailyCap) * 100}%"></i></div><em>${t('cash.rule', { n: CASH.perWin, max: CASH.dailyCap })}</em></div>
-    <div class="shop-body">
-      <section><h3>${t('shop.packs')}</h3><div class="packs">${packs.map(p => `<div class="pack sym-${p.sym}">
-        ${p.best ? `<span class="soon">${t('shop.best')}</span>` : ''}
-        <div class="crate"><i>${SYM_ICON[p.sym]}</i><b>×${PACKS[p.id].size}</b></div>
+  const tab = (id: ShopTab, label: string) => `<button class="${shopTab === id ? 'on' : ''}" data-stab="${id}">${label}</button>`;
+  const sachet = (sym: Sym, n: number) => `<div class="sh-sachet sym-${sym}"><div class="pk-top"><i></i></div>
+    <div class="pk-body"><span class="pk-ico">${SYM_ICON[sym]}</span><em>×${n}</em></div><i class="sh-glare"></i></div>`;
+
+  const store = `<div class="sh-store">
+    <section class="sh-packs">
+      <div class="sh-label"><h3>${t('shop.packs')}</h3>
+        <div class="sh-pity" title="${t('odds.pity', { n: PITY })}"><span>${t('shop.pity', { n: left })}</span>
+          <div class="sh-segs">${Array.from({ length: PITY }, (_, i) => `<i class="${i < collectionState.sinceHolo ? 'on' : ''}"></i>`).join('')}</div></div></div>
+      <div class="sh-shelf">${packs.map((p, i) => `<article class="sh-pack sym-${p.sym} ${p.best ? 'best' : ''}" style="--d:${i}">
+        ${p.best ? `<span class="sh-ribbon">${t('shop.best')}</span>` : ''}
+        <div class="sh-show">${sachet(p.sym, PACKS[p.id].size)}<i class="sh-floor"></i></div>
         <h4>${t(`shop.pack.${p.id}`)}</h4><p>${t(`shop.pack.${p.id}.sub`)}</p>
         ${p.id === 'hero' ? `<div class="ph-pick">${HERO_IDS.map(h => `<button class="${h === ph ? 'on' : ''}" data-packhero="${h}" title="${heroTxt(h).name}">${HERO_ICON[h]}</button>`).join('')}</div>` : ''}
-        ${buy(PACKS[p.id].cost, `data-buypack="${p.id}"`)}</div>`).join('')}</div>
-        <p class="pity">${t('shop.pity', { n: left })} · ${t('shop.progress', { got: prog.got, total: prog.total })}</p></section>
-      <section class="daily"><h3>${t('shop.daily')}</h3><div class="dailies">${dailyOffers().map(o => `<div class="offer">${cardHTML(o.id, `f-${o.finish}`, `data-zoom="${o.id}"`)}
-        <b class="fin-${o.finish}">${t(`fin.${o.finish}`)}</b>
-        ${hasFinish(collectionState, o.id, o.finish) ? `<span class="tag">${t('shop.owned')}</span>` : buy(o.price, `data-buyfin="${o.id}:${o.finish}"`)}</div>`).join('')}</div></section>
-    </div>
-    <section><h3>${t('shop.skins')}</h3><p class="sub">${t('shop.skins.sub')}</p><div class="skins">${SKINS.map(k => `<div class="skin sym-${HEROES[k.hero].sym}" style="--skin-bg:${k.bg}">
+        ${buyBtn(PACKS[p.id].cost, `data-buypack="${p.id}"`, 'big')}</article>`).join('')}</div>
+    </section>
+    <aside class="sh-daily">
+      <div class="sh-label"><h3>${t('shop.daily')}</h3></div>
+      <div class="sh-offers">${dailyOffers().map(o => `<div class="sh-offer fin-${o.finish}">
+        <div class="sh-plinth">${cardHTML(o.id, `f-${o.finish}`, `data-zoom="${o.id}"`)}</div>
+        <b class="sh-fin">${t(`fin.${o.finish}`)}</b>
+        ${hasFinish(collectionState, o.id, o.finish) ? `<span class="sh-owned">${t('shop.owned')}</span>` : buyBtn(o.price, `data-buyfin="${o.id}:${o.finish}"`)}</div>`).join('')}</div>
+      <div class="sh-timer"><span>${t('shop.refresh')}</span><b id="shTimer">${untilMidnight()}</b></div>
+      <div class="sh-earn"><div><span>${t('cash.today', { n: earned, max: CASH.dailyCap })}</span><em>${t('cash.rule', { n: CASH.perWin, max: CASH.dailyCap })}</em></div>
+        <div class="sh-segs cash">${Array.from({ length: CASH.dailyCap / CASH.perWin }, (_, i) => `<i class="${i < earned / CASH.perWin ? 'on' : ''}"></i>`).join('')}</div>
+        <span class="sh-prog">${t('shop.progress', { got: prog.got, total: prog.total })}</span></div>
+    </aside>
+  </div>`;
+
+  const skins = `<section class="sh-pane"><p class="sub">${t('shop.skins.sub')}</p><div class="skins">${SKINS.map(k => `<div class="skin sym-${HEROES[k.hero].sym}" style="--skin-bg:${k.bg}">
       <div class="skin-pics"><i class="before">${HERO_ICON[k.hero]}</i><span>→</span><i>${heroPic(k.hero, k.id)}</i></div>
-      <h4>${t(`skin.${k.id}`)}</h4><p>${heroTxt(k.hero).name}</p><span class="tag">${t('shop.skinFree')}</span></div>`).join('')}</div></section>
-    <div class="shop-body">
+      <h4>${t(`skin.${k.id}`)}</h4><p>${heroTxt(k.hero).name}</p><span class="tag">${t('shop.skinFree')}</span></div>`).join('')}</div></section>`;
+
+  const odds = `<div class="shop-body sh-pane">
       <section><h3>${t('shop.finishes')}</h3><p class="sub">${t('shop.finishes.sub')}</p><div class="finishes">${FINISHES.map(f => `<div class="offer">
         ${cardHTML('golem', `f-${f.id}`)}<b>${t(`fin.${f.id}`)}</b>
         ${f.id === 'full' ? `<em>${t('fin.fullHint')}</em>` : ''}<span class="tag">${t(f.id === 'normal' ? 'shop.base' : f.id === 'full' ? 'shop.packOnly' : 'shop.packOrDaily')}</span></div>`).join('')}</div></section>
@@ -483,15 +520,78 @@ function shop() {
           <strong>${(f.chance * 100).toLocaleString(getLang(), { maximumFractionDigits: 1 })} %</strong>
           <span>${f.chance < .5 ? t('odds.oneIn', { n: Math.round(1 / f.chance) }) : ''} · ${t(f.units ? 'odds.units' : 'odds.all')}</span></div>`).join('')}
         <p class="sub">${t('odds.mega')}<br>${t('odds.pity', { n: PITY })}<br>${t('odds.refund', { a: REFUND.normal, b: REFUND.stripe, c: REFUND.holo, d: REFUND.full })}<br>${t('odds.note')}</p></section>
-    </div>
-    <p class="hint">${t('shop.cosmetic')}</p></div>`);
+    </div>`;
+
+  show('shop', `<div class="screen shop-screen tab-${shopTab}"><header>${back()}<h2 class="sh-title">${t('shop.title')}</h2>
+      <nav class="tabs sh-tabs">${tab('store', t('shop.tab.store'))}${tab('skins', t('shop.skins'))}${tab('odds', t('shop.tab.odds'))}</nav>${cashBadge()}</header>
+    ${shopTab === 'store' ? store : shopTab === 'skins' ? skins : odds}
+    <p class="hint">${t('shop.cosmetic')}</p>
+    ${devCashButton() /* DEV_CASH */}</div>`);
+  // Compte à rebours des offres du jour ; à minuit, la vitrine se renouvelle d'elle-même.
+  clearInterval(shopTimer);
+  const day = dayKey();
+  shopTimer = window.setInterval(() => {
+    const el = document.getElementById('shTimer');
+    if (screen !== 'shop') { clearInterval(shopTimer); return; }
+    if (dayKey() !== day) { if (!opening) shop(); return; }
+    if (el) el.textContent = untilMidnight();
+  }, 1000);
+}
+
+/** Achat refusé (pas assez de billets) : le bouton secoue la tête, buzzer, et le solde clignote en rouge. */
+function denyBuy(btn: HTMLElement) {
+  sfx.deny();
+  for (const el of [btn, overlay.querySelector<HTMLElement>('.cash-badge')]) {
+    if (!el) continue;
+    el.classList.remove('denied');
+    void el.offsetWidth;
+    el.classList.add('denied');
+  }
+}
+
+/** DEV_CASH — temporaire : +1000 billets à chaque clic (voir src/ui/devcash.ts). */
+function devCash() {
+  wallet = credit(wallet, DEV_CASH_AMOUNT);
+  saveWallet(wallet);
+  sfx.cash();
+  shop();
+}
+
+/** Le solde affiché rejoint le vrai solde en comptant (en montant ou en descendant). */
+let cashShown = wallet.cash;
+let cashRaf = 0;
+function tweenCash() {
+  cancelAnimationFrame(cashRaf);
+  const from = cashShown, to = wallet.cash;
+  const el = overlay.querySelector<HTMLElement>('.cash-badge b');
+  if (!el || from === to) { cashShown = to; return; }
+  el.textContent = String(from);
+  const badge = el.closest<HTMLElement>('.cash-badge')!;
+  badge.classList.add(to > from ? 'gain' : 'spend');
+  if (to > from) {
+    // Le gain s'envole au-dessus du solde.
+    const pop = document.createElement('span');
+    pop.className = 'cash-pop';
+    pop.textContent = `+${to - from}`;
+    badge.appendChild(pop);
+    setTimeout(() => pop.remove(), 1100);
+  }
+  const t0 = performance.now(), dur = Math.min(900, 300 + Math.abs(to - from) * 0.6);
+  const step = (now: number) => {
+    const k = Math.min(1, (now - t0) / dur), e = 1 - (1 - k) ** 3;
+    cashShown = Math.round(from + (to - from) * e);
+    el.textContent = String(cashShown);
+    if (k < 1) cashRaf = requestAnimationFrame(step);
+    else badge.classList.remove('gain', 'spend');
+  };
+  cashRaf = requestAnimationFrame(step);
 }
 
 /** Achète et ouvre un paquet (avec l'animation). */
 async function buyPack(id: PackId) {
   if (opening) return;
   const paid = spend(wallet, PACKS[id].cost);
-  if (!paid) { toastMsg(t('shop.poor', { n: PACKS[id].cost - wallet.cash })); return; }
+  if (!paid) { sfx.deny(); return; }
   const hero = packHero ?? currentDeck()?.hero ?? 'colosse';
   const pulls = rollPack(id, Math.random, collectionState.sinceHolo, hero);
   const res = addPack(collectionState, pulls);
@@ -516,12 +616,12 @@ function buyFinish(id: string, f: Finish) {
   const offer = dailyOffers().find(o => o.id === id && o.finish === f);
   if (!offer || hasFinish(collectionState, id, f)) return;
   const paid = spend(wallet, offer.price);
-  if (!paid) { toastMsg(t('shop.poor', { n: offer.price - wallet.cash })); return; }
+  if (!paid) { sfx.deny(); return; }
   wallet = paid;
   collectionState = addFinish(collectionState, id, f);
   saveCollection(collectionState);
   saveWallet(wallet);
-  sfx.win();
+  sfx.cash();
   toastMsg(t('shop.gotFinish', { card: esc(cardName(id)), fin: t(`fin.${f}`) }));
   shop();
 }
@@ -1215,6 +1315,14 @@ function go(to: string) {
   else if (to === 'builder-back') leaveBuilder();
 }
 
+// Survol d'un achat trop cher : petit son de refus (la secousse est en CSS), pas plus d'un par bouton survolé.
+let poorHover: Element | null = null;
+overlay.addEventListener('pointerover', e => {
+  const b = (e.target as HTMLElement).closest('[data-poor]');
+  if (b && b !== poorHover) sfx.nope();
+  poorHover = b;
+});
+
 overlay.addEventListener('click', e => {
   const el = e.target as HTMLElement;
   const q = (s: string) => el.closest<HTMLElement>(s);
@@ -1235,6 +1343,9 @@ overlay.addEventListener('click', e => {
   if (q('.zoom')) { if (!q('.zoom .card') && !q('.fin-pick')) closeZoom(); return; }
   const zc = q('[data-zoom]');
   if (zc) { openZoom(zc.dataset.zoom!, zc.dataset.fin === '1'); return; }
+  if (q('[data-poor]')) { denyBuy(q('[data-poor]')!); return; }
+  if (q('[data-stab]')) { shopTab = q('[data-stab]')!.dataset.stab as ShopTab; sfx.click(); shop(); return; }
+  if (q('#devCash')) { devCash(); return; } // DEV_CASH
   if (q('[data-buypack]')) { sfx.lock(); void buyPack(q('[data-buypack]')!.dataset.buypack as PackId); return; }
   if (q('[data-packhero]')) { packHero = q('[data-packhero]')!.dataset.packhero as HeroId; sfx.click(); shop(); return; }
   if (q('[data-buyfin]')) { const [id, f] = q('[data-buyfin]')!.dataset.buyfin!.split(':'); buyFinish(id, f as Finish); return; }

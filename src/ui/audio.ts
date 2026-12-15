@@ -167,5 +167,11 @@ export const sfx = {
   fight: () => { thump(0.7, 0.3, 320); note(73, 0.8, { vol: 0.16, slide: -20 }); chord([392, 523, 659, 784, 1046], 0.9, 0.05, 0.03); },
   /** Petit jingle provisoire de l'écran titre, en attendant le vrai. */
   jingle: () => { thump(0.3, 0.2, 260); chord([392, 523, 659, 784], 0.5, 0.06, 0.09); note(1046, 0.6, { vol: 0.05, delay: 0.42 }); },
+  /** Survol d'un achat trop cher : petit « hum-hum » grave et discret. */
+  nope: () => { note(233, 0.07, { type: 'square', vol: 0.03 }); note(185, 0.1, { type: 'square', vol: 0.03, delay: 0.08 }); },
+  /** Clic sur un achat trop cher : buzzer d'arcade. */
+  deny: () => { thump(0.14, 0.12, 320); note(147, 0.26, { type: 'sawtooth', vol: 0.05, slide: -45 }); note(139, 0.26, { type: 'square', vol: 0.035 }); },
+  /** Billets qui tombent dans la caisse. */
+  cash: () => { note(1568, 0.07, { type: 'square', vol: 0.025 }); note(2093, 0.28, { type: 'square', vol: 0.025, delay: 0.07 }); note(2637, 0.3, { vol: 0.03, delay: 0.11 }); },
   trap: () => { note(740, 0.12, { vol: 0.06 }); note(554, 0.2, { vol: 0.06, delay: 0.08 }); },
 };
