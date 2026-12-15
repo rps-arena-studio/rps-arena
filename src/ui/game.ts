@@ -528,7 +528,7 @@ export class GameView {
         <div class="ueff">${t(`g.unit.${u.ability}`)}</div>
       </div>
       ${u.sym ? `<div class="res" title="${t('g.resonance', { sym: symName(u.sym) })}">${SYM_ICON[u.sym]}</div>` : `<div class="res guard" title="${t('g.guard')}">${t('g.guardLetter')}</div>`}
-      <div class="uhp">${Math.max(0, u.hp)}</div>
+      <div class="uhp">${ICON_HEART}<b>${Math.max(0, u.hp)}</b></div>
       ${targeted ? '<div class="reticle"></div>' : ''}</div>`;
   }
 
