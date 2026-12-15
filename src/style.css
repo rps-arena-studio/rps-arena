@@ -900,3 +900,64 @@ html, body { cursor: var(--cur); }
 .rk-cell { color: var(--rc); font-weight: 700; }
 .rk-table tr.gap td { height: 12px; padding: 0; text-align: center; color: var(--dim); background: none; border: 0; box-shadow: none; font: 14px/1 sans-serif; }
 .rk-board .hint { margin-top: 8px; }
+
+/* ------------------------------------------------------------ profil */
+.menu-foot { display: flex; align-items: center; gap: 22px; margin-top: 22px; }
+.menu-foot .row { margin-top: 0; flex: 1; justify-content: flex-end; }
+.pf-chip { display: flex; align-items: center; gap: 10px; padding: 6px 16px 6px 6px; min-width: 230px; text-align: left; color: var(--txt);
+  background: var(--dither, none), #2a1c4c; border: 4px solid var(--ink); box-shadow: var(--shine, none), 5px 5px 0 #000; transition: translate .1s; }
+.pf-chip:hover { translate: 0 -3px; outline: 3px solid var(--gold); }
+.pf-chip .dt-pic { width: 56px; height: 56px; background: #0b0712; border: 3px solid var(--ink); }
+.pf-chip b { display: block; font: 400 24px/1 'Jersey 10', sans-serif; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-chip small { color: var(--dim); font-weight: 700; }
+.pf-body { flex: 1; display: grid; grid-template-columns: 330px 1fr; gap: 26px; min-height: 0; }
+.pf-id, .pf-stats { border: 4px solid var(--ink); background: var(--dither, none), #1a1030; box-shadow: var(--drop, 0 5px 0 var(--ink)); padding: 16px 20px; }
+.pf-id { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.pf-id small { color: var(--dim); text-transform: uppercase; letter-spacing: 1px; font-size: 12px; }
+.pf-pic { width: 150px; height: 150px; background: #0b0712; border: 4px solid var(--ink); box-shadow: 6px 6px 0 #000; }
+.pf-name { display: flex; flex-direction: column; gap: 4px; width: 100%; margin-top: 6px; }
+.pf-name input { font: 400 28px 'Jersey 10', sans-serif; color: var(--gold); background: #0b0712; border: 4px solid var(--ink); padding: 4px 10px; outline: none; width: 100%; }
+.pf-name input:focus { border-color: var(--gold); }
+.pf-avatars { display: grid; grid-template-columns: repeat(4, 60px); gap: 8px; }
+.pf-avatars button { width: 60px; height: 60px; padding: 4px; background: #0b0712; border: 3px solid var(--ink); }
+.pf-avatars button.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+.pf-avatars button:hover { translate: 0 -2px; }
+.pf-avatars i, .pf-avatars i svg { display: block; width: 100%; height: 100%; }
+.pf-stats { display: flex; flex-direction: column; gap: 14px; overflow: auto; }
+.pf-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.pf-tile { background: #241640; border: 3px solid var(--ink); padding: 6px 10px; display: flex; flex-direction: column; }
+.pf-tile b { font: 400 34px/1 'Jersey 10', sans-serif; color: var(--gold); text-shadow: 2px 2px 0 var(--ink); }
+.pf-tile span { font-size: 12px; color: var(--dim); font-weight: 700; }
+.pf-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.pf-cols h3 { margin: 4px 0 6px; font-size: 18px; color: var(--gold); }
+.pf-bot { display: flex; gap: 14px; margin: 0; } .pf-bot b { color: var(--gold); font-size: 18px; }
+.pf-hero { display: grid; grid-template-columns: 44px 1fr auto; grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 4px 8px; margin-bottom: 6px;
+  background: #241640; border: 3px solid var(--ink); }
+.pf-hero .dt-pic { width: 44px; height: 44px; grid-row: span 2; }
+.pf-hero b, .pf-hero span { grid-column: 2; }
+.pf-hero span { font-size: 12px; color: var(--dim); }
+.pf-hero em { grid-row: 1 / span 2; grid-column: 3; font: 400 14px 'Jersey 10', sans-serif; font-style: normal; background: var(--gold); color: var(--ink); padding: 2px 8px; border: 2px solid var(--ink); text-transform: uppercase; }
+.pf-hero.fav { border-color: var(--gold); }
+
+/* contours de photo de profil (débloqués par les stats) */
+.av.fr-bronze { --fc: #d0814a; } .av.fr-argent { --fc: #d8e0f0; } .av.fr-or { --fc: #ffcc33; } .av.fr-braise { --fc: #ff6a2a; } .av.fr-prisme { --fc: #9f7bff; }
+.av:not(.fr-none) { border-color: var(--fc) !important; box-shadow: 0 0 0 3px var(--ink), 0 0 16px var(--fc) !important; }
+.av.fr-or { background-image: linear-gradient(135deg, #ffcc3333, #0000 50%) !important; }
+.av.fr-braise { animation: ember 1.2s ease-in-out infinite alternate; }
+.av.fr-prisme { border-image: linear-gradient(135deg, #ff4d6d, #ffd166, #3fd6c0, #4aa8ff, #b35cff) 1 !important; }
+@keyframes ember { to { box-shadow: 0 0 0 3px var(--ink), 0 0 30px #ffb020 !important; } }
+.vs-pic.av:not(.fr-none) { border-width: 8px; box-shadow: 0 0 0 6px var(--ink), 0 0 70px var(--fc) !important; }
+.pf-frames { display: flex; gap: 4px; }
+.pf-frames button { width: 42px; height: 42px; padding: 0; background: none; border: 0; display: grid; place-items: center; }
+.pf-frames i { width: 34px; height: 34px; background: #0b0712; border: 4px solid #3a2a64; }
+.pf-frames button.on { outline: 3px solid var(--gold); outline-offset: 2px; }
+.pf-frames .locked, .pf-titles .locked { opacity: .4; filter: grayscale(1); cursor: var(--cur); }
+.pf-title { font: 400 22px/1 'Jersey 10', sans-serif; color: var(--gold); min-height: 22px; }
+.pf-chip em { display: block; font: 400 16px/1.1 'Jersey 10', sans-serif; font-style: normal; color: #ffe9a8; }
+.pf-titles { display: flex; flex-wrap: wrap; gap: 6px; }
+.pf-titles button { display: flex; align-items: baseline; gap: 6px; padding: 3px 10px; background: #241640; border: 3px solid var(--ink); color: var(--txt); font-size: 13px; }
+.pf-titles button b { font-weight: 700; }
+.pf-titles button span { font-size: 11px; color: var(--dim); }
+.pf-titles button.on { border-color: var(--gold); color: var(--gold); }
+.end-unlock { margin: 0 auto 8px; width: fit-content; padding: 4px 14px; background: var(--gold); color: var(--ink); border: 3px solid var(--ink); font: 400 20px 'Jersey 10', sans-serif; }
+.vs-side.ident .vs-who { margin-top: -4px; font: 400 26px 'Jersey 10', sans-serif; color: var(--gold); }
