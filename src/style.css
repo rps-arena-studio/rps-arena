@@ -304,7 +304,7 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .haff .ico { width: 26px; height: 26px; }
 .herocard p { margin: 0 0 6px; font-size: 14px; color: #e6e0ff; }
 .hult b { color: var(--gold); }
-.row { display: flex; gap: 12px; justify-content: center; align-items: center; margin-top: 22px; flex-wrap: wrap; }
+.row:not(.foe):not(.me) { display: flex; gap: 12px; justify-content: center; align-items: center; margin-top: 22px; flex-wrap: wrap; }
 .diff { display: flex; border: 4px solid var(--ink); border-radius: 0; overflow: hidden; box-shadow: 0 5px 0 var(--ink); }
 .diff button { border: 0; padding: 10px 14px; background: #2a2050; font-weight: 700; text-transform: capitalize; }
 .diff button.on { background: var(--gold); color: var(--ink); }
@@ -331,7 +331,7 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .logo.big { font-size: 74px; gap: 18px; position: relative; }
 .logo.big span { animation: titleIn .7s cubic-bezier(.2, 1.6, .4, 1) both, bob 1.2s .7s infinite alternate; }
 .logo.big .l-P { animation-delay: .15s, .85s !important; } .logo.big .l-S { animation-delay: .3s, 1s !important; }
-.arena { position: relative; font: 400 120px/1 'Silkscreen', sans-serif; color: var(--gold); letter-spacing: 18px; margin-top: 4px;
+.title-screen .arena { position: relative; font: 400 120px/1 'Silkscreen', sans-serif; color: var(--gold); letter-spacing: 18px; margin-top: 4px;
   text-shadow: 0 8px 0 var(--ink), 0 0 40px #ffd16688; transform: rotate(-2deg) skewX(-8deg); animation: slam .5s .5s cubic-bezier(.2, 1.6, .4, 1) both; }
 .press { position: relative; margin-top: 46px; font: 400 26px 'Silkscreen', sans-serif; letter-spacing: 3px; animation: blink 1.1s 1s infinite alternate both; }
 .ver { position: absolute; bottom: 18px; right: 24px; color: var(--dim); margin: 0; }
@@ -593,7 +593,7 @@ html, body { font: 500 16px/1.3 'Pixelify Sans', system-ui, sans-serif; -webkit-
 /* --- écran titre : le logo saute, le tapis tourne --- */
 .logo span { text-shadow: 5px 5px 0 var(--ink), -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink); }
 .logo.big { font-size: 78px; letter-spacing: 2px; }
-.arena { font-family: 'Silkscreen', sans-serif; font-weight: 700; color: var(--gold);
+.title-screen .arena { font-family: 'Silkscreen', sans-serif; font-weight: 700; color: var(--gold);
   text-shadow: 6px 6px 0 #c4146a, 12px 12px 0 var(--ink); }
 .title-screen .arena { animation: wobble 2.4s ease-in-out infinite; }
 @keyframes wobble { 0%, 100% { rotate: -2deg; scale: 1; } 50% { rotate: 2deg; scale: 1.04; } }
@@ -622,3 +622,4 @@ html, body { font: 500 16px/1.3 'Pixelify Sans', system-ui, sans-serif; -webkit-
 .vs-pic { border-radius: 0 !important; box-shadow: var(--shine), 10px 10px 0 #000; }
 .vs-name, .vs-mid { text-shadow: 5px 5px 0 var(--ink); }
 .diff button { border-radius: 0 !important; }
+.passive { font-size: 12px; line-height: 1.15; }
