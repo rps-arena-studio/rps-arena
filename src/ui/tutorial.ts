@@ -139,7 +139,7 @@ export class Coach {
       stage.addEventListener(type, e => {
         if (!this.step) return;
         const t = e.target as HTMLElement;
-        if (t.closest('.tuto-bubble, #forfeitBtn, #gameSetBtn') || this.allowed().some(s => t.closest(s))) return;
+        if (t.closest('.tuto-bubble, #forfeitBtn, #gameSetBtn, #gearBtn') || this.allowed().some(s => t.closest(s))) return;
         e.stopPropagation();
         e.preventDefault();
       }, true);
@@ -151,7 +151,7 @@ export class Coach {
 
   /** L'élément peut-il réagir pendant l'étape en cours ? (sert au glisser-déposer, qui ne passe pas par les clics) */
   allows(el: Element) {
-    return !this.step || !!el.closest('.tuto-bubble, #forfeitBtn, #gameSetBtn') || this.allowed().some(s => el.closest(s));
+    return !this.step || !!el.closest('.tuto-bubble, #forfeitBtn, #gameSetBtn, #gearBtn') || this.allowed().some(s => el.closest(s));
   }
 
   private allowed() { return this.step?.allow ?? (this.step?.done ? this.step.at ?? [] : []); }

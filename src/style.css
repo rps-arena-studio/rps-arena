@@ -1096,7 +1096,7 @@ i.dot.menu { background: #41e08a; box-shadow: 0 0 10px #41e08a; }
   border: 4px solid #ffffff1c; box-shadow: 0 0 0 4px #0002, inset 0 0 0 10px #ffffff07; background: #ffffff05; }
 
 /* Cadres des héros : en haut, de chaque côté. */
-#stage .hpanel { width: 330px; top: 12px; bottom: auto; padding: 8px 10px; gap: 6px; z-index: 6; }
+#stage .hpanel { width: 490px; top: 12px; bottom: auto; padding: 8px 10px; gap: 6px; z-index: 6; }
 #stage .hpanel.me { left: 14px; }
 #stage .hpanel.foe { left: auto; right: 14px; }
 .hpanel.foe .htop { flex-direction: row-reverse; }
@@ -1122,7 +1122,7 @@ i.dot.menu { background: #41e08a; box-shadow: 0 0 10px #41e08a; }
 #stage .clock .rt-seg i { height: 12px; }
 #stage .clock .sd { min-height: 0; }
 #stage .side-bar { position: absolute; left: 360px; top: 14px; flex-direction: column; align-items: stretch; gap: 6px; z-index: 6; }
-#stage .foe-hand { position: absolute; right: 100px; top: 534px; flex: none; z-index: 6; }
+#stage .foe-hand { position: absolute; left: 1110px; translate: -50% 0; top: 534px; flex: none; z-index: 6; }
 #stage .foe-hand .backs { height: 30px; } #stage .foe-hand .backs i { width: 21px; height: 30px; }
 #stage .decks { inset: 0; width: auto; pointer-events: none; z-index: 6; }
 #stage .decks .pile { position: absolute; flex-direction: row; gap: 6px; pointer-events: auto; }
@@ -1197,7 +1197,7 @@ i.dot.menu { background: #41e08a; box-shadow: 0 0 10px #41e08a; }
 
 /* Ta main : en bas, du centre vers la droite. */
 #stage .hand { left: 452px; top: 572px; width: 600px; height: 130px; z-index: 8; }
-#stage .hand .card { left: calc(var(--i) * min(112px, 480px / max(1, var(--n) - 1))); }
+#stage .hand .card { left: calc(var(--i) * min(112px, 400px / max(1, var(--n) - 1))); }
 
 /* Aperçu de la carte survolée : en bas à droite, net (pas d'agrandissement flou). */
 #stage .peek { position: absolute; left: 640px; top: 300px; translate: -50% 0; width: 300px; display: grid; justify-items: center; pointer-events: none; z-index: 12; }
@@ -1241,3 +1241,30 @@ i.dot.menu { background: #41e08a; box-shadow: 0 0 10px #41e08a; }
 #stage .hpanel .hname, #stage .hpanel .ultbar span, #stage .hpanel .hist em { text-shadow: 2px 2px 0 var(--ink), -1px -1px 0 var(--ink); }
 #stage .hpanel .portrait { box-shadow: 3px 3px 0 #000; }
 #stage .hpanel .reticle { display: none; }
+
+/* Engrenage en haut à droite du chrono : son et abandon. */
+.gear-btn { position: absolute; right: -16px; top: -12px; width: 38px; height: 38px; padding: 5px; z-index: 2;
+  background: var(--gold); border: 3px solid var(--ink); box-shadow: 3px 3px 0 #000; color: var(--ink); cursor: var(--cur-hot); }
+.gear-btn .ico { width: 100%; height: 100%; }
+.gear-btn:hover, .clock.menu-open .gear-btn { background: #fff0a8; }
+.gear-menu { display: none; position: absolute; right: -16px; top: 30px; z-index: 3; flex-direction: column; gap: 6px; padding: 8px;
+  background: var(--panel); border: 4px solid var(--ink); box-shadow: 4px 4px 0 #000; }
+.clock.menu-open .gear-menu { display: flex; }
+.gear-menu .side-btn { color: var(--txt); }
+#stage.pregame .gear-btn { visibility: hidden; }
+
+/* Ultime : rond entre la main et les paquets. */
+.ult-orb { position: absolute; left: 968px; top: 600px; width: 104px; height: 104px; padding: 0; border: 4px solid var(--ink); border-radius: 50%;
+  z-index: 8; cursor: var(--cur); box-shadow: 4px 4px 0 #000;
+  background: conic-gradient(#8a5cff calc(var(--p, 0) * 1%), #1a1430 0); }
+.ult-orb .orb { position: absolute; inset: 9px; border-radius: 50%; border: 3px solid var(--ink); background: var(--dither), #2a1e4e;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.ult-orb b { font: 400 13px/1 'Jersey 10', sans-serif; color: var(--dim); text-transform: uppercase; text-align: center; padding: 0 4px; }
+.ult-orb em { font: 400 24px/1 'Jersey 10', sans-serif; font-style: normal; color: #fff; text-shadow: 2px 2px 0 var(--ink); }
+.ult-orb.ready { cursor: var(--cur-hot); background: conic-gradient(#ffcc33 0 100%); animation: ultglow .6s steps(2) infinite alternate; }
+.ult-orb.ready .orb { background: var(--dither), #ff8a2a; }
+.ult-orb.ready b, .ult-orb.ready em { color: var(--ink); text-shadow: none; }
+.ult-orb.ready:hover { scale: 1.06; }
+.ult-orb.armed { animation: none; box-shadow: 4px 4px 0 #000, 0 0 0 4px #fff, 0 0 34px 8px var(--gold); }
+@keyframes ultglow { from { box-shadow: 4px 4px 0 #000, 0 0 10px 2px #ffcc3388; } to { box-shadow: 4px 4px 0 #000, 0 0 30px 10px #ffcc33; } }
+#stage.pregame .ult-orb { opacity: 0; }

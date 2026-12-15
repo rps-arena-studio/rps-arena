@@ -7,7 +7,7 @@ import {
 } from '../engine/types';
 import { announce, loadVoices, playVoice, sfx, warmVoices, type VoiceLine } from './audio';
 import { Fx } from './fx';
-import { CARD_ICON, HERO_ICON, ICON_BOLT, ICON_HEART, ICON_SOUND_ON, SYM_ICON } from './icons';
+import { CARD_ICON, HERO_ICON, ICON_BOLT, ICON_GEAR, ICON_HEART, ICON_SOUND_ON, SYM_ICON } from './icons';
 import { Coach, type TutoCtx, type TutoScript } from './tutorial';
 import { cardName, cardText, diffName, fromEngine, hero as heroTxt, keywords, symName, t } from '../i18n';
 import type { OnlineLink } from '../net/match';
@@ -413,11 +413,13 @@ export class GameView {
         <div class="rt-seg" id="rtSeg">${Array.from({ length: TIMING.choose + TIMING.reveal }, (_, i) => `<i class="${i < TIMING.choose ? 'c' : 'r'}"></i>`).join('')}</div>
       </div>
       <div class="sd" id="sd"></div>
+      <button class="gear-btn" id="gearBtn" title="${t('g.soundSet')}">${ICON_GEAR}</button>
+      <div class="gear-menu">
+        <button class="side-btn" id="gameSetBtn" title="${t('g.soundSet')}">${ICON_SOUND_ON}</button>
+        <button class="side-btn forfeit-btn" id="forfeitBtn" title="${t('g.forfeitTip')}">${t('g.forfeit')}</button>
+      </div>
     </section>
-    <div class="side-bar">
-      <button class="side-btn forfeit-btn" id="forfeitBtn" title="${t('g.forfeitTip')}">${t('g.forfeit')}</button>
-      <button class="side-btn" id="gameSetBtn" title="${t('g.soundSet')}">${ICON_SOUND_ON}</button>
-    </div>
+    <button class="ult-orb" id="ultBtn"></button>
     <div class="foe-hand" id="foeHand"></div>
     <section class="decks" id="decks"></section>
     <section class="syms" id="syms"></section>
@@ -431,6 +433,12 @@ export class GameView {
 
   private bind() {
     const st = this.stage;
+    // Engrenage : ouvre le petit menu (son, abandon) ; un choix dedans le referme.
+    st.addEventListener('click', e => {
+      const el = e.target as HTMLElement, clock = $('#clock', st);
+      if (el.closest('#gearBtn')) { clock.classList.toggle('menu-open'); sfx.click(); }
+      else if (!el.closest('.gear-menu') || el.closest('button')) clock.classList.remove('menu-open');
+    });
     st.addEventListener('click', e => {
       const el = e.target as HTMLElement;
       if (this.phase !== 'decide') return;
@@ -659,7 +667,6 @@ export class GameView {
     const h = HEROES[p.hero], ht = heroTxt(p.hero);
     const pct = Math.max(0, p.hp / p.maxHp) * 100;
     const isMe = side === this.me;
-    const ready = p.ult >= RULES.ultMax;
     const targeted = !isMe && this.phase === 'decide' && this.sel.target.type === 'hero';
     el.classList.toggle('targeted', targeted);
     el.classList.toggle('low', p.hp <= p.maxHp * 0.3);
@@ -676,10 +683,6 @@ export class GameView {
             ${p.hero === 'assassin' && p.streak > 0 ? `<span class="tagx">${t('g.momentum', { n: Math.min(3, p.streak) })}</span>` : ''}</div>
         </div>
       </div>
-      <button class="ultbar ${ready ? 'ready' : ''} ${isMe && this.sel.ult ? 'armed' : ''} ${isMe ? 'mine' : ''}" ${isMe ? 'id="ultBtn"' : 'tabindex="-1"'} title="${esc(ht.ultText)}">
-        <i style="width:${(p.ult / RULES.ultMax) * 100}%"></i>
-        <span><b>${esc(ht.ultName)}</b>${ready ? (isMe ? (this.sel.ult ? t('g.ult.armed') : t('g.ult.readyKey')) : t('g.ult.ready')) : ` · ${p.ult} %`}</span>
-      </button>
       ${extras ? `<div class="pips">${extras}</div>` : ''}
       <div class="hist" title="${t('g.lastMoves')}">${hist.map(s => `<span class="chip sym-${s}" title="${symName(s)}">${SYM_ICON[s]}</span>`).join('') || `<em>${t('g.none')}</em>`}</div>
       ${targeted ? '<div class="reticle"></div>' : ''}`;
@@ -696,6 +699,16 @@ export class GameView {
       <div class="utip">${cardHTML(u.defId, 'tip')}</div>
       <div class="uhp">${ICON_HEART}<b>${Math.max(0, u.hp)}</b></div>
       ${targeted ? '<div class="reticle"></div>' : ''}</div>`;
+  }
+
+  /** Ultime : un rond qui se remplit, qui brille quand il est prêt, et qu'on touche pour l'activer. */
+  private renderUlt(p: PlayerState) {
+    const ht = heroTxt(p.hero), pct = Math.round((p.ult / RULES.ultMax) * 100), ready = p.ult >= RULES.ultMax;
+    const b = $('#ultBtn', this.stage);
+    b.className = `ult-orb ${ready ? 'ready' : ''} ${ready && this.sel.ult ? 'armed' : ''}`;
+    b.style.setProperty('--p', String(Math.min(100, pct)));
+    b.title = `${ht.ultName}${t('colon')}${ht.ultText}`;
+    b.innerHTML = `<span class="orb"><b>${esc(ht.ultName)}</b><em>${ready ? (this.sel.ult ? '✓' : 'U') : `${pct} %`}</em></span>`;
   }
 
   /** Le héros en pied dans l'arène (cible cliquable du côté adverse). */
@@ -726,6 +739,7 @@ export class GameView {
     this.renderHero($('#foeHero', st), players[this.foe], this.foe);
     this.renderBody($('#myBody', st), players[this.me], this.me);
     this.renderBody($('#foeBody', st), players[this.foe], this.foe);
+    this.renderUlt(players[this.me]);
     // Plateau : toujours 3 emplacements par joueur, les vides en pointillés.
     const units = (side: Side) => {
       const us: string[] = Array.from({ length: RULES.maxUnits }, (_, i) => `<div class="unit empty" data-slot="${i}"></div>`);
