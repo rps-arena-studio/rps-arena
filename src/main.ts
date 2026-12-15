@@ -244,11 +244,11 @@ function ranked(tab: 'board' | 'ladder' = 'board') {
         <p class="hint">${t('rk.mock')}</p></div>`
     : `<div class="rk-ladder">
         <div class="stairs">${RANK_IDS.map((id, i) => `<div class="step rank-${id}" style="--i:${i}">
-          ${RANK_ICON[id]}<b>${rankName(id)}</b><span>${id === 'challenger' ? t('rk.top', { n: RANKED.challengerSpots }) : t('rk.from', { n: RANK_MIN[id] })}</span><i></i></div>`).join('')}</div>
+          ${RANK_ICON[id]}<b>${rankName(id)}</b><span>${id === 'gladiator' ? t('rk.top', { n: RANKED.gladiatorSpots }) : t('rk.from', { n: RANK_MIN[id] })}</span><i></i></div>`).join('')}</div>
         <div class="rk-arrow"><span>${t('rk.low')}</span><i></i><span>${t('rk.high')}</span></div>
         <div class="rk-rules"><h3>${t('rk.how')}</h3><ul>
           <li>${t('rk.r1', { n: RANKED.placements })}</li><li>${t('rk.r2')}</li><li>${t('rk.r3')}</li>
-          <li>${t('rk.r4')}</li><li>${t('rk.r5', { n: RANKED.challengerSpots })}</li><li>${t('rk.r6')}</li></ul>
+          <li>${t('rk.r4')}</li><li>${t('rk.r5', { n: RANKED.gladiatorSpots })}</li><li>${t('rk.r6')}</li></ul>
           <p class="rk-skill">${t('rk.skill')}</p></div></div>`;
   show('ranked', `<div class="screen ranked-screen">
     <header>${back()}<h2>${t('rk.title')}</h2><span class="rk-season">${t('rk.season')}</span>

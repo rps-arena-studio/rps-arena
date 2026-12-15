@@ -539,7 +539,7 @@ const RANK_PAL: Record<RankId, Record<string, string>> = {
   diamond: { a: '#d8f2ff', A: '#4aa8ff', z: '#1f4aa8' },
   master: { a: '#f2d6ff', A: '#b35cff', z: '#561c98', c: '#f2d6ff', C: '#9a4ae8' },
   grandmaster: { a: '#ffc4cc', A: '#ff3d5a', z: '#8a1028', c: '#ffd0d6', C: '#e0284a' },
-  challenger: { a: '#eaffff', A: '#6ff0ff', z: '#1a86b0', c: '#fff3a8', C: '#ffc83a' },
+  gladiator: { a: '#eaffff', A: '#6ff0ff', z: '#1a86b0', c: '#fff3a8', C: '#ffc83a' },
 };
 const RANK_LAYERS: Record<RankId, Layer[]> = {
   bronze: [{ rows: SHIELD }],
@@ -549,7 +549,7 @@ const RANK_LAYERS: Record<RankId, Layer[]> = {
   diamond: [{ rows: GEM, dy: 1 }],
   master: [{ rows: WINGS }, { rows: GEM, dy: 1 }],
   grandmaster: [{ rows: WINGS, dy: 1 }, { rows: GEM, dy: 2 }, { rows: CROWN }],
-  challenger: [{ rows: SPARK }, { rows: WINGS, dy: 1 }, { rows: GEM, dy: 2 }, { rows: CROWN }],
+  gladiator: [{ rows: SPARK }, { rows: WINGS, dy: 1 }, { rows: GEM, dy: 2 }, { rows: CROWN }],
 };
 export const RANK_ICON = Object.fromEntries(Object.entries(RANK_LAYERS).map(([id, ls]) =>
   [id, sprite(compose(ls), `rank rank-${id}`, { ...PAL, ...RANK_PAL[id as RankId] })])) as Record<RankId, string>;

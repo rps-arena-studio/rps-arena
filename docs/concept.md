@@ -305,7 +305,7 @@ Le système de classement envisagé comprend :
 - Diamond.
 - Master.
 - Grandmaster.
-- Challenger.
+- Gladiateur.
 
 Le classement pourrait s'appuyer sur un système de MMR, avec :
 - Matchs de placement.

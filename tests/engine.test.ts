@@ -289,8 +289,8 @@ describe('une unité et une autre carte par manche', () => {
 });
 
 describe('rangs du mode Classé', () => {
-  it('8 rangs dans l’ordre, du Bronze au Challenger, à seuils croissants', () => {
-    expect(RANK_IDS).toEqual(['bronze', 'silver', 'gold', 'platinum', 'diamond', 'master', 'grandmaster', 'challenger']);
+  it('8 rangs dans l’ordre, du Bronze au Gladiateur, à seuils croissants', () => {
+    expect(RANK_IDS).toEqual(['bronze', 'silver', 'gold', 'platinum', 'diamond', 'master', 'grandmaster', 'gladiator']);
     for (let i = 1; i < RANK_IDS.length; i++) expect(RANK_MIN[RANK_IDS[i]]).toBeGreaterThanOrEqual(RANK_MIN[RANK_IDS[i - 1]]);
   });
   it('Bronze à Diamant ont 3 divisions, de III à I', () => {
@@ -301,11 +301,11 @@ describe('rangs du mode Classé', () => {
     expect(rankOf(RANKED.startRating).id).toBe('silver');
     expect(rankOf(1699)).toEqual({ id: 'diamond', division: 1 });
   });
-  it('Maître et Grand Maître sans division ; Challenger = cote de Grand Maître + top du classement', () => {
+  it('Maître et Grand Maître sans division ; Gladiateur = cote de Grand Maître + top du classement', () => {
     expect(rankOf(1700)).toEqual({ id: 'master', division: 0 });
     expect(rankOf(1900)).toEqual({ id: 'grandmaster', division: 0 });
-    expect(rankOf(1900, 1).id).toBe('challenger');
-    expect(rankOf(1900, RANKED.challengerSpots + 1).id).toBe('grandmaster');
+    expect(rankOf(1900, 1).id).toBe('gladiator');
+    expect(rankOf(1900, RANKED.gladiatorSpots + 1).id).toBe('grandmaster');
     expect(rankOf(1800, 1).id).toBe('master');
   });
 });
