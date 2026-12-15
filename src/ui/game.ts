@@ -415,8 +415,8 @@ export class GameView {
       <div class="sd" id="sd"></div>
     </section>
     <div class="side-bar">
-      <button class="side-btn" id="gameSetBtn" title="${t('g.soundSet')}">${ICON_SOUND_ON}</button>
       <button class="side-btn forfeit-btn" id="forfeitBtn" title="${t('g.forfeitTip')}">${t('g.forfeit')}</button>
+      <button class="side-btn" id="gameSetBtn" title="${t('g.soundSet')}">${ICON_SOUND_ON}</button>
     </div>
     <div class="foe-hand" id="foeHand"></div>
     <section class="decks" id="decks"></section>
@@ -689,11 +689,11 @@ export class GameView {
     const targeted = side === this.foe && this.phase === 'decide' && this.sel.target.type === 'unit' && this.sel.target.uid === u.uid;
     // Mini-créature posée dans l'arène : l'effet se lit dans l'infobulle et dans l'aperçu au survol.
     return `<div class="unit creature ${u.sym ? 'sym-' + u.sym : 'neutral'} ${targeted ? 'targeted' : ''} ${u.hp < u.maxHp ? 'hurt' : ''}" data-uid="${u.uid}" data-card="${u.defId}"
-      title="${esc(cardName(u.defId))}${t('colon')}${esc(t(`g.unit.${u.ability}`))}">
+>
       <div class="pedestal"></div>
       <div class="uart">${CARD_ICON[u.defId]}</div>
       <div class="uname">${esc(cardName(u.defId))}</div>
-      ${u.sym ? `<div class="res" title="${t('g.resonance', { sym: symName(u.sym) })}">${SYM_ICON[u.sym]}</div>` : `<div class="res guard" title="${t('g.guard')}">${t('g.guardLetter')}</div>`}
+      <div class="utip">${cardHTML(u.defId, 'tip')}</div>
       <div class="uhp">${ICON_HEART}<b>${Math.max(0, u.hp)}</b></div>
       ${targeted ? '<div class="reticle"></div>' : ''}</div>`;
   }
@@ -752,11 +752,10 @@ export class GameView {
     fh.innerHTML = `<div class="backs">${fp.hand.map(() => '<i></i>').join('')}</div><b>${fp.hand.length}</b>`;
   }
 
-  /** Grand aperçu lisible de la carte survolée (main, unité, carte jouée), dans la colonne de droite. */
+  /** Choix du symbole d'un piège, au centre (le texte des cartes se lit dans la main et dans les bulles des unités). */
   private showPreview(id: string | null) {
     const el = $('#preview', this.stage);
     const sel = this.phase === 'decide' && this.sel.card !== undefined ? this.g.players[this.me].hand[this.sel.card] : null;
-    const show = id ?? sel;
     // Carte qui demande un symbole (piège) : le choix se fait en grand ici, tant qu'on ne lit pas une autre carte.
     if (sel && CARDS[sel].needsSym && (!id || id === sel)) {
       el.innerHTML = `<div class="trap-pick" id="trapPick">
@@ -766,7 +765,7 @@ export class GameView {
         <p class="tp-txt">${kwText(cardText(sel))}</p></div>`;
       return;
     }
-    el.innerHTML = show ? cardHTML(show, 'big') : '';
+    el.innerHTML = '';
   }
 
   private renderDecision() {

@@ -1121,12 +1121,20 @@ i.dot.menu { background: #41e08a; box-shadow: 0 0 10px #41e08a; }
 #stage .clock .rt-head span { font-size: 18px; } #stage .clock .rt-head b { font-size: 26px; }
 #stage .clock .rt-seg i { height: 12px; }
 #stage .clock .sd { min-height: 0; }
-#stage .side-bar { position: absolute; left: 774px; top: 14px; flex-direction: column; align-items: stretch; gap: 6px; z-index: 6; }
-#stage .foe-hand { position: absolute; right: 24px; top: 214px; flex: none; z-index: 6; }
-#stage .decks { left: 362px; top: 14px; width: auto; gap: 10px; scale: .5; transform-origin: 0 0; }
+#stage .side-bar { position: absolute; left: 360px; top: 14px; flex-direction: column; align-items: stretch; gap: 6px; z-index: 6; }
+#stage .foe-hand { position: absolute; right: 354px; top: 16px; flex: none; z-index: 6; }
+#stage .foe-hand .backs { height: 30px; } #stage .foe-hand .backs i { width: 21px; height: 30px; }
+#stage .decks { inset: 0; width: auto; pointer-events: none; z-index: 6; }
+#stage .decks .pile { position: absolute; flex-direction: row; gap: 6px; pointer-events: auto; }
+#stage .decks .pile .stack { width: 34px; height: 46px; }
+#stage .decks .pile .stack i { width: 30px; height: 42px; left: calc(var(--k) * 2px); top: calc(var(--k) * -2px); }
+#stage .decks .pile .stack b { width: 30px; height: 42px; font-size: 20px; }
+#stage .decks .pile span { font-size: 13px; }
+#stage .decks .pile.foe { right: 354px; top: 60px; flex-direction: row-reverse; }
+#stage .decks .pile.me { left: 18px; top: 186px; }
 
 /* Les héros en pied. */
-.fighter { position: absolute; top: 250px; width: 240px; height: 350px; z-index: 3; }
+.fighter { position: absolute; top: 176px; width: 240px; height: 350px; z-index: 3; }
 .fighter.me { left: 50px; }
 .fighter.foe { left: 990px; cursor: var(--cur-aim); }
 .fighter .shadow { position: absolute; left: 50%; bottom: 4px; width: 170px; height: 26px; translate: -50% 0; border-radius: 50%; background: #0008; }
@@ -1179,7 +1187,7 @@ i.dot.menu { background: #41e08a; box-shadow: 0 0 10px #41e08a; }
 #stage .unit.creature.ghost .pedestal { border-style: dashed; border-color: var(--gold); }
 
 /* Pierre, Feuille, Ciseaux : trois jetons ronds en bas à gauche. */
-#stage .syms { left: 22px; top: 612px; translate: none; gap: 12px; z-index: 7; }
+#stage .syms { left: 44px; top: 612px; translate: none; gap: 12px; z-index: 7; }
 #stage .symcard { width: 96px; height: 96px; }
 #stage .symcard .face { border-radius: 50% !important; padding: 10px 6px 4px; justify-content: center; }
 #stage .symcard .ico { height: 48px; }
@@ -1187,11 +1195,11 @@ i.dot.menu { background: #41e08a; box-shadow: 0 0 10px #41e08a; }
 #stage .symcard kbd { left: 50%; top: -14px; translate: -50% 0; background: var(--ink); color: #fff; padding: 0 5px; }
 
 /* Ta main : en bas, du centre vers la droite. */
-#stage .hand { left: 396px; top: 572px; width: 600px; height: 130px; z-index: 8; }
+#stage .hand { left: 452px; top: 572px; width: 600px; height: 130px; z-index: 8; }
 #stage .hand .card { left: calc(var(--i) * min(112px, 480px / max(1, var(--n) - 1))); }
 
 /* Aperçu de la carte survolée : en bas à droite, net (pas d'agrandissement flou). */
-#stage .peek { position: absolute; right: 22px; bottom: 18px; width: 250px; display: grid; justify-items: end; pointer-events: none; z-index: 12; }
+#stage .peek { position: absolute; left: 640px; top: 300px; translate: -50% 0; width: 300px; display: grid; justify-items: center; pointer-events: none; z-index: 12; }
 #stage .peek:has(.trap-pick) { pointer-events: auto; }
 #stage .card.big { width: 200px; height: 280px; transform: none; }
 #stage .card.big .art { height: 84px; }
@@ -1201,3 +1209,22 @@ i.dot.menu { background: #41e08a; box-shadow: 0 0 10px #41e08a; }
 
 #stage .toast { top: 548px; }
 #stage.pregame .fighter, #stage.pregame .camp { opacity: .9; }
+
+/* Unités : bulle avec leur carte au survol, à côté (vers le centre). */
+#stage .creature .res { display: none; }
+.creature .utip { display: none; position: absolute; top: -40px; z-index: 30; pointer-events: none; }
+.camp.me .creature .utip { left: calc(100% + 6px); }
+.camp.foe .creature .utip { right: calc(100% + 6px); }
+.camp .creature:hover .utip { display: block; }
+.camp .creature:hover { z-index: 25; }
+.card.tip { width: 150px; height: 210px; }
+.card.tip .face { animation: none; }
+.card.tip .ctext { font-size: 13px; }
+
+/* Main : la carte touchée se relève et dévoile son texte. */
+#stage .hand .card:hover { z-index: 10; }
+#stage .hand .card:hover .face { position: absolute; left: -23px; bottom: 0; width: 150px; height: 210px; translate: 0 -40px; scale: 1; rotate: 0deg; }
+#stage .hand .card:hover .ctext { display: block; font-size: 13px; }
+#stage .hand .card:hover .art { height: 54px; }
+#stage .hand .card.picked:hover .face { translate: 0 -50px; }
+.camp:has(.creature:hover) { z-index: 20; }
