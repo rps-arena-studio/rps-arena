@@ -286,8 +286,8 @@ function end(r: MatchResult) {
     screen = 'end';
     overlay.hidden = false;
     overlay.innerHTML = `<div class="panel end ${won ? 'won' : r.winner === 'draw' ? 'draw' : 'lost'}">
-      <h2>${won ? 'Victoire' : r.winner === 'draw' ? 'Égalité parfaite' : 'Défaite'}</h2>
-      <p>${HEROES[r.hero].name} contre ${HEROES[r.foe].name} · ${r.timeout ? 'fin du chrono, aux PV' : `KO à la manche ${r.rounds}, ${Math.floor(r.seconds / 60)}:${String(r.seconds % 60).padStart(2, '0')} de jeu`}</p>
+      <h2>${won ? 'Victoire' : r.winner === 'draw' ? 'Égalité parfaite' : r.forfeit ? 'Abandon' : 'Défaite'}</h2>
+      <p>${HEROES[r.hero].name} contre ${HEROES[r.foe].name} · ${r.forfeit ? `abandon à la manche ${r.rounds}` : r.timeout ? 'fin du chrono, aux PV' : `KO à la manche ${r.rounds}, ${Math.floor(r.seconds / 60)}:${String(r.seconds % 60).padStart(2, '0')} de jeu`}</p>
       <div class="stats">
         <div><b>${s.wins}</b><span>duels gagnés</span></div>
         <div><b>${s.ties}</b><span>égalités</span></div>
@@ -302,6 +302,39 @@ function end(r: MatchResult) {
   }, 600);
 }
 
+
+// ------------------------------------------------------------ abandon (tous les modes)
+
+let ffTimer = 0;
+/** Demande confirmation. La partie continue pendant ce temps (en ligne, on ne pourra pas la mettre en pause). */
+function askForfeit() {
+  if (screen !== 'game' || !view || !overlay.hidden) return;
+  sfx.click();
+  overlay.hidden = false;
+  overlay.innerHTML = `<div class="panel confirm">
+    <h2>Voulez-vous vraiment abandonner ?</h2>
+    <p>La partie compte comme une défaite. Le chrono continue pendant que tu réfléchis.</p>
+    <div class="row"><button class="btn ghost" id="ffNo">Non, je reste</button>
+    <button class="btn danger" id="ffYes" disabled>Oui <b class="ffn">2</b></button></div></div>`;
+  let n = 2;
+  clearInterval(ffTimer);
+  ffTimer = window.setInterval(() => {
+    const yes = overlay.querySelector<HTMLButtonElement>('#ffYes');
+    if (!yes) { clearInterval(ffTimer); return; }
+    n--;
+    if (n > 0) { yes.querySelector('.ffn')!.textContent = String(n); sfx.tick(); }
+    else { clearInterval(ffTimer); yes.disabled = false; yes.textContent = 'Oui, abandonner'; yes.classList.add('armed'); sfx.trap(); }
+  }, 1000);
+}
+
+function closeForfeit() {
+  clearInterval(ffTimer);
+  if (screen !== 'game') return;
+  overlay.hidden = true;
+  overlay.innerHTML = '';
+}
+
+stage.addEventListener('click', e => { if ((e.target as HTMLElement).closest('#forfeitBtn')) askForfeit(); });
 
 // ------------------------------------------------------------ entrées
 
@@ -323,6 +356,8 @@ overlay.addEventListener('click', e => {
   const btn = q('[data-go]'), pick = q('[data-pick]'), edit = q('[data-edit]'), dif = q('[data-diff]');
   const tab = q('[data-tab]'), kind = q('[data-kind]'), ch = q('[data-chero]'), nh = q('[data-newhero]');
   const add = q('[data-add]'), rem = q('[data-remove]');
+  if (q('#ffNo')) { sfx.click(); closeForfeit(); return; }
+  if (q('#ffYes')) { if (!(q('#ffYes') as HTMLButtonElement).disabled) { closeForfeit(); view?.forfeit(); } return; }
   if (btn) go(btn.dataset.go!);
   else if (pick) { deckId = pick.dataset.pick!; store.set('deck', deckId); sfx.select(); play(); }
   else if (edit) { const d = decks.find(x => x.id === edit.dataset.edit); if (d) { sfx.click(); openBuilder(d, screen); } }
@@ -421,6 +456,7 @@ function enterFromTitle() {
 addEventListener('keydown', e => {
   if (screen === 'title' && !e.repeat) { e.preventDefault(); enterFromTitle(); return; }
   if (e.key !== 'Escape' || (e.target as HTMLElement).tagName === 'INPUT') return;
+  if (screen === 'game') { overlay.hidden ? askForfeit() : closeForfeit(); return; }
   if (screen === 'builder') go('builder-back');
   else if (screen === 'play' || screen === 'collection' || screen === 'shop' || screen === 'rules') go('menu');
 });

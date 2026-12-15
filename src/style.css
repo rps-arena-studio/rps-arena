@@ -467,6 +467,17 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .poolcard[draggable=true] { cursor: grab; }
 .b-list li { cursor: grab; }
 
+/* abandon */
+.forfeit-btn { position: absolute; left: 18px; top: 226px; z-index: 6; border: 3px solid var(--ink); border-radius: 10px;
+  background: #2a2050cc; color: var(--dim); font: 700 14px 'Chakra Petch', sans-serif; padding: 4px 12px; box-shadow: 0 3px 0 var(--ink); }
+.forfeit-btn:hover { color: var(--txt); background: #5a1a2a; }
+.pregame .forfeit-btn { display: none; }
+.confirm { width: 560px; text-align: center; }
+.confirm p { color: var(--dim); }
+#ffYes { min-width: 200px; }
+#ffYes .ffn { display: inline-block; margin-left: 6px; animation: pop .3s; }
+#ffYes.armed { background: var(--red); animation: pop .25s; }
+
 /* boutique */
 .shop-soon { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .shop-soon .crate { width: 160px; height: 200px; border: 5px solid var(--ink); border-radius: 18px; box-shadow: 0 9px 0 var(--ink);
