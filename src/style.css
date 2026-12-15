@@ -623,3 +623,11 @@ html, body { font: 500 16px/1.3 'Pixelify Sans', system-ui, sans-serif; -webkit-
 .vs-name, .vs-mid { text-shadow: 5px 5px 0 var(--ink); }
 .diff button { border-radius: 0 !important; }
 .passive { font-size: 12px; line-height: 1.15; }
+
+/* Motif Pierre-Feuille-Ciseaux qui défile en diagonale, au-dessus du tourbillon. */
+#sympat { position: fixed; inset: -144px; background: var(--sympat) 0 0 / 144px 144px; image-rendering: pixelated;
+  opacity: 0; transition: opacity .5s; pointer-events: none; animation: patScroll 9s linear infinite; }
+body[data-screen=title] #sympat { opacity: .42; }
+body:is([data-screen=menu], [data-screen=play], [data-screen=collection], [data-screen=builder], [data-screen=shop], [data-screen=rules]) #sympat { opacity: .12; }
+@keyframes patScroll { to { transform: translate(144px, 144px); } }
+@media (prefers-reduced-motion: reduce) { #sympat { animation: none; } }

@@ -7,7 +7,10 @@ import { canAdd, copies, HERO_IDS, isValid, loadDecks, newDeckId, poolFor, saveD
 import { isMuted, setMuted, sfx } from './ui/audio';
 import { startBackground } from './ui/background';
 import { cardHTML, GameView, type MatchResult } from './ui/game';
-import { CARD_ICON, HERO_ICON, SYM_ICON } from './ui/icons';
+import { CARD_ICON, HERO_ICON, SYM_ICON, symPatternUrl } from './ui/icons';
+
+// Motif défilant Pierre-Feuille-Ciseaux derrière l'accueil et le menu.
+document.documentElement.style.setProperty('--sympat', symPatternUrl());
 
 const stage = document.getElementById('stage')!;
 const overlay = document.getElementById('overlay')!;
@@ -47,6 +50,7 @@ const currentDeck = () => decks.find(d => d.id === deckId && isValid(d)) ?? deck
 
 function show(s: Screen, html: string) {
   screen = s;
+  document.body.dataset.screen = s;
   overlay.hidden = false;
   overlay.innerHTML = html;
 }
@@ -66,7 +70,6 @@ const soon = `<span class="soon">bientôt</span>`;
 function title() {
   clearGame();
   show('title', `<div class="title-screen">
-    <div class="tri">${(['R', 'P', 'S'] as Sym[]).map(k => `<div class="tri-sym sym-${k}">${SYM_ICON[k]}</div>`).join('')}</div>
     <h1 class="logo big"><span class="l-R">Pierre</span><span class="l-P">Feuille</span><span class="l-S">Ciseaux</span></h1>
     <div class="arena">ARENA</div>
     <p class="press">Appuie sur une touche</p>
@@ -140,6 +143,7 @@ function launch() {
   if (!d) return;
   clearGame();
   screen = 'game';
+  document.body.dataset.screen = 'game';
   overlay.hidden = true;
   overlay.innerHTML = '';
   const others = HERO_IDS.filter(h => h !== d.hero);
