@@ -8,7 +8,6 @@ export const en: Dict = {
     'diff.facile': 'easy', 'diff.normal': 'normal', 'diff.difficile': 'hard',
     'kind.unit': 'Unit', 'kind.spell': 'Spell', 'kind.trap': 'Trap', 'kind.relic': 'Relic',
     'kinds.unit': 'Units', 'kinds.spell': 'Spells', 'kinds.trap': 'Traps', 'kinds.relic': 'Relics',
-    'card.unitTag': '{sym} {kind} · {hp} HP', 'card.neutral': 'Neutral',
     hp: '{hp} HP',
     colon: ': ', back: '← Back', soon: 'soon', menu: 'Menu', ok: 'OK', cancel: 'Cancel',
     'title.press': 'Press any key', 'title.version': 'Prototype v0.1',

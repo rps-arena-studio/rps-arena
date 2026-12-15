@@ -43,15 +43,14 @@ export function cardHTML(id: string, extra = '', attrs = '') {
   const d = CARDS[id];
   const sym = d.unit?.sym ?? '';
   const kind = t(`kind.${d.kind}`);
-  const tag = d.unit ? t('card.unitTag', { kind, sym: d.unit.sym ? symName(d.unit.sym) : t('card.neutral'), hp: d.unit.hp }) : kind;
   // Couleur : carte d'un héros = couleur du héros ; unité commune = gris neutre ; sinon couleur du type.
   const tint = d.hero ? `tint-${HEROES[d.hero].sym}` : d.unit ? 'tint-neutral' : '';
   return `<div class="card tilt k-${d.kind} ${sym ? 'sym-' + sym : ''} ${tint} ${extra}" ${attrs}>
-    <div class="face"><div class="cost">${d.cost}</div>
+    <div class="face"><div class="cost" title="${t('g.energy')}">${ICON_BOLT}<b>${d.cost}</b></div>
     <div class="art">${CARD_ICON[id] ?? ''}</div>
     <div class="cname">${esc(cardName(id))}</div>
     <div class="ctext">${kwText(cardText(id))}</div>
-    <div class="ctag">${tag}</div></div></div>`;
+    <div class="ctag">${kind}</div>${d.unit ? `<div class="chp">${ICON_HEART}<b>${d.unit.hp}</b></div>` : ''}</div></div>`;
 }
 
 /** Durée de base de l'animation d'un événement (ms), avant compression dans le budget de la manche. */

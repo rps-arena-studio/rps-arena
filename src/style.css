@@ -684,7 +684,14 @@ html, body { font: 400 16px/1.2 'Jersey 10', system-ui, sans-serif; font-size-ad
 .card .ctext { font-size: 10.5px; line-height: 1.1; background: #f4ead8; color: var(--ink); padding: 2px 3px; border: 2px solid #000; overflow: hidden; }
 .card .art { height: 54px; }
 .card .ctag { font-size: 10px; padding-top: 0; border: 0; }
-.card .cost { border-radius: 0; background: #4fc3ff; box-shadow: 3px 3px 0 #000; }
+/* Coût = éclair d'énergie, PV des unités = cœur : mêmes icônes qu'en partie. */
+.card .cost { left: -14px; top: -14px; width: 44px; height: 44px; border: 0; border-radius: 0; background: none; filter: drop-shadow(2px 2px 0 #000); }
+.card .cost .bolt { position: absolute; inset: 0; width: 100%; height: 100%; }
+.card .cost b, .card .chp b { position: relative; font: 400 18px 'Jersey 10', sans-serif; color: #fff; text-shadow: 0 2px 0 var(--ink), 1px 0 0 var(--ink), -1px 0 0 var(--ink); }
+.card .cost b { margin-top: -2px; font-size: 21px; text-shadow: 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 2px 0 var(--ink), 0 -2px 0 var(--ink), 2px 2px 0 var(--ink), -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink); }
+.card .chp { position: absolute; right: -10px; bottom: -10px; width: 38px; height: 38px; display: grid; place-items: center; z-index: 2; filter: drop-shadow(2px 2px 0 #000); }
+.card .chp .heart { position: absolute; inset: 0; width: 100%; height: 100%; }
+.card .chp b { margin: -6px 0 0 -2px; }
 .back { background: repeating-conic-gradient(#ff3d96 0 25%, #c4146a 0 50%) 0 0 / 12px 12px; opacity: .55; }
 .backs i { border-radius: 0; background: repeating-conic-gradient(#ff3d96 0 25%, #c4146a 0 50%) 0 0 / 6px 6px !important; }
 
