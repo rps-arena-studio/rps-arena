@@ -303,8 +303,8 @@ Le système de classement envisagé comprend :
 - Gold.
 - Platinum.
 - Diamond.
-- Master.
-- Grandmaster.
+- Centurion.
+- Champion.
 - Gladiateur.
 
 Le classement pourrait s'appuyer sur un système de MMR, avec :

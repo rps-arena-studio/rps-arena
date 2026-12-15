@@ -537,8 +537,8 @@ const RANK_PAL: Record<RankId, Record<string, string>> = {
   gold: { a: '#fff3a8', A: '#ffc83a', z: '#b07410', c: '#ffffff' },
   platinum: { a: '#c8fff4', A: '#3fd6c0', z: '#18766f', c: '#ffffff', C: '#9be8de' },
   diamond: { a: '#d8f2ff', A: '#4aa8ff', z: '#1f4aa8' },
-  master: { a: '#f2d6ff', A: '#b35cff', z: '#561c98', c: '#f2d6ff', C: '#9a4ae8' },
-  grandmaster: { a: '#ffc4cc', A: '#ff3d5a', z: '#8a1028', c: '#ffd0d6', C: '#e0284a' },
+  centurion: { a: '#f2d6ff', A: '#b35cff', z: '#561c98', c: '#f2d6ff', C: '#9a4ae8' },
+  champion: { a: '#ffc4cc', A: '#ff3d5a', z: '#8a1028', c: '#ffd0d6', C: '#e0284a' },
   gladiator: { a: '#eaffff', A: '#6ff0ff', z: '#1a86b0', c: '#fff3a8', C: '#ffc83a' },
 };
 const RANK_LAYERS: Record<RankId, Layer[]> = {
@@ -547,8 +547,8 @@ const RANK_LAYERS: Record<RankId, Layer[]> = {
   gold: [{ rows: SHIELD }, { rows: CHEV1 }, { rows: CHEV2 }],
   platinum: [{ rows: WINGS }, { rows: SHIELD }, { rows: CHEV1 }, { rows: CHEV2 }],
   diamond: [{ rows: GEM, dy: 1 }],
-  master: [{ rows: WINGS }, { rows: GEM, dy: 1 }],
-  grandmaster: [{ rows: WINGS, dy: 1 }, { rows: GEM, dy: 2 }, { rows: CROWN }],
+  centurion: [{ rows: WINGS }, { rows: GEM, dy: 1 }],
+  champion: [{ rows: WINGS, dy: 1 }, { rows: GEM, dy: 2 }, { rows: CROWN }],
   gladiator: [{ rows: SPARK }, { rows: WINGS, dy: 1 }, { rows: GEM, dy: 2 }, { rows: CROWN }],
 };
 export const RANK_ICON = Object.fromEntries(Object.entries(RANK_LAYERS).map(([id, ls]) =>
