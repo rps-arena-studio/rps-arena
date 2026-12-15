@@ -2,6 +2,8 @@
 // À chaque étape le temps est figé, l'écran est grisé sauf l'élément visé, et une bulle explique
 // quoi faire. On passe à l'étape suivante seulement quand l'action demandée est faite.
 import type { Choice, GameState, HeroId, Sym, Target } from '../engine/types';
+import { t } from '../i18n';
+import type { UiKey } from '../i18n/fr';
 
 /** Ce que voit une étape pour savoir si l'action demandée est faite. */
 export interface TutoCtx {
@@ -15,16 +17,16 @@ export interface TutoCtx {
 }
 
 export interface TutoStep {
-  /** Texte de la bulle (HTML simple : <b> autorisé). */
-  text: string;
+  /** Clé du texte de la bulle dans les langues (HTML simple : <b> autorisé). */
+  text: UiKey;
   /** Éléments mis en lumière (sélecteurs dans la scène). */
   at?: string[];
   /** Action attendue : tant qu'elle n'est pas faite, pas de bouton « Suivant ». */
   done?: (c: TutoCtx) => boolean;
   /** Éléments cliquables / déplaçables pendant l'étape (par défaut : ceux mis en lumière). */
   allow?: string[];
-  /** Libellé du bouton (étapes sans action). */
-  next?: string;
+  /** Clé du libellé du bouton (étapes sans action). */
+  next?: UiKey;
 }
 
 export interface TutoRound {
@@ -59,58 +61,58 @@ export const TUTORIAL: TutoScript = {
       setup: g => { g.players[0].energy = 2; },
       bot: g => ({ sym: 'S', target: { type: 'hero' }, unit: idx(g, 1, 'dryade'), slot: 1 }),
       steps: [
-        { text: 'Bienvenue dans l’arène ! Pendant ce tutoriel, <b>le temps est figé</b> : prends le temps de lire.', next: 'C’est parti' },
-        { text: 'Voici <b>ton héros, le Colosse</b>. Il a 22 PV. Son symbole est <b>Pierre</b> : il inflige +2 dégâts quand il gagne avec.', at: ['#myHero'] },
-        { text: 'En face, <b>l’Assassin</b>, joué par le bot. Fais tomber ses PV à 0 pour gagner.', at: ['#foeHero'] },
-        { text: 'Le cœur du jeu : <b>Pierre bat Ciseaux, Ciseaux bat Feuille, Feuille bat Pierre</b>. Chaque manche, vous choisissez un symbole en secret. Le gagnant du duel inflige 5 dégâts.', at: ['#syms'] },
-        { text: 'L’Assassin aime les Ciseaux. <b>Choisis Pierre.</b>', at: ['#syms [data-sym="R"]'], done: c => c.sym === 'R' },
-        { text: 'Ton symbole apparaît dans l’arène. Le bot ne le verra qu’à la révélation, et tu peux changer d’avis jusqu’à la fin du chrono.', at: ['#mySlot'] },
-        { text: 'Voici ton <b>énergie</b> : 2 éclairs. Elle remonte de 1 à chaque manche (5 au maximum). Le chiffre en haut à gauche d’une carte est son coût.', at: ['#myHero .energy'] },
-        { text: '<b>Glisse la Sentinelle sur un emplacement</b> de ton plateau. Elle coûte 2, tu as 2 d’énergie.', at: [HAND('sentinelle'), SLOTS], done: c => c.unit === 'sentinelle' },
-        { text: 'Une unité par manche, 3 au maximum sur le plateau. La Sentinelle a <b>Garde</b> : quand tu perds un duel, c’est elle qui encaisse à la place de ton héros.', at: ['#myUnits'] },
-        { text: 'Une manche dure <b>12 secondes</b> : 9 pour choisir, puis 3 de révélation où tout se résout. Lance la manche et regarde !', at: ['#rt'], next: 'Lancer la manche' },
+        { text: 'tuto.1.1', next: 'tuto.go' },
+        { text: 'tuto.1.2', at: ['#myHero'] },
+        { text: 'tuto.1.3', at: ['#foeHero'] },
+        { text: 'tuto.1.4', at: ['#syms'] },
+        { text: 'tuto.1.5', at: ['#syms [data-sym="R"]'], done: c => c.sym === 'R' },
+        { text: 'tuto.1.6', at: ['#mySlot'] },
+        { text: 'tuto.1.7', at: ['#myHero .energy'] },
+        { text: 'tuto.1.8', at: [HAND('sentinelle'), SLOTS], done: c => c.unit === 'sentinelle' },
+        { text: 'tuto.1.9', at: ['#myUnits'] },
+        { text: 'tuto.1.10', at: ['#rt'], next: 'tuto.launch' },
       ],
     },
     {
       setup: g => { g.players[0].energy = 4; },
       bot: () => ({ sym: 'P', target: { type: 'hero' } }),
       steps: [
-        { text: '<b>Gagné !</b> Pierre bat Ciseaux : 5 dégâts, +2 car Pierre est le symbole du Colosse.', at: ['#foeHero'] },
-        { text: 'Le bot a posé une <b>Dryade</b>. Tu peux viser une unité au lieu du héros : <b>clique sur la Dryade</b>.', at: ['#foeUnits [data-uid]'], done: c => c.target.type === 'unit' },
-        { text: 'Tu as maintenant <b>4 d’énergie</b>. <b>Glisse le Golem</b> (3) sur un emplacement libre.', at: [HAND('golem'), SLOTS], done: c => c.unit === 'golem' },
-        { text: 'En plus de l’unité, tu peux jouer <b>une autre carte</b> si l’énergie suffit : 3 + 1 = 4. <b>Glisse l’Éclair</b> dans la zone de carte.', at: [HAND('eclair'), '#myPlay'], done: c => c.card === 'eclair' },
-        { text: 'L’Éclair fera 2 dégâts à ta cible, la Dryade, quel que soit le duel. Maintenant, <b>choisis Pierre</b> pour profiter du Golem.', at: ['#syms [data-sym="R"]'], done: c => c.sym === 'R' },
-        { text: 'Prêt ? Le bot a vu que tu aimes Pierre…', next: 'Lancer la manche' },
+        { text: 'tuto.2.1', at: ['#foeHero'] },
+        { text: 'tuto.2.2', at: ['#foeUnits [data-uid]'], done: c => c.target.type === 'unit' },
+        { text: 'tuto.2.3', at: [HAND('golem'), SLOTS], done: c => c.unit === 'golem' },
+        { text: 'tuto.2.4', at: [HAND('eclair'), '#myPlay'], done: c => c.card === 'eclair' },
+        { text: 'tuto.2.5', at: ['#syms [data-sym="R"]'], done: c => c.sym === 'R' },
+        { text: 'tuto.2.6', next: 'tuto.launch' },
       ],
     },
     {
       setup: g => { g.players[0].energy = 2; },
       bot: () => ({ sym: 'S', target: { type: 'hero' } }),
       steps: [
-        { text: '<b>Perdu</b> : le bot a lu ton jeu et joué Feuille. Heureusement, ta <b>Sentinelle a encaissé à ta place</b>, puis elle est tombée.', at: ['#myUnits'] },
-        { text: 'Sa Dryade l’a soigné : c’est sa <b>Résonance</b>, un bonus quand on gagne avec le symbole de l’unité. Ton Golem donne +2 dégâts quand tu gagnes avec Pierre.', at: ['#foeUnits', '#myUnits'] },
-        { text: 'Les <b>derniers coups</b> de chacun sont publics. Lire les habitudes de l’adversaire (et varier les tiennes), c’est tout le jeu.', at: ['#foeHero .hist', '#myHero .hist'] },
-        { text: 'Un <b>piège</b> se pose en secret sur un symbole. <b>Glisse l’Embuscade</b> dans la zone de carte.', at: [HAND('embuscade'), '#myPlay'], done: c => c.card === 'embuscade' },
-        { text: 'Choisis le symbole piégé : <b>Ciseaux</b>. Si le bot joue Ciseaux, cette manche ou plus tard, il subit 3 dégâts.', at: ['#trapPick [data-trap="S"]'], done: c => c.trapSym === 'S' },
-        { text: 'Et pour le duel, <b>choisis Pierre</b>.', at: ['#syms [data-sym="R"]'], done: c => c.sym === 'R' },
-        { text: 'Ta cible est revenue sur le héros adverse : elle se remet à zéro à chaque manche.', at: ['#foeHero'], next: 'Lancer la manche' },
+        { text: 'tuto.3.1', at: ['#myUnits'] },
+        { text: 'tuto.3.2', at: ['#foeUnits', '#myUnits'] },
+        { text: 'tuto.3.3', at: ['#foeHero .hist', '#myHero .hist'] },
+        { text: 'tuto.3.4', at: [HAND('embuscade'), '#myPlay'], done: c => c.card === 'embuscade' },
+        { text: 'tuto.3.5', at: ['#trapPick [data-trap="S"]'], done: c => c.trapSym === 'S' },
+        { text: 'tuto.3.6', at: ['#syms [data-sym="R"]'], done: c => c.sym === 'R' },
+        { text: 'tuto.3.7', at: ['#foeHero'], next: 'tuto.launch' },
       ],
     },
     {
       setup: g => { g.players[0].energy = 3; g.players[0].ult = 100; },
       bot: () => ({ sym: 'S', target: { type: 'hero' } }),
       steps: [
-        { text: '<b>Gagné</b> : le bot a joué Ciseaux, ton Embuscade l’a touché et ton Golem a ajouté +2 dégâts ! Un piège mal lu, lui, reste posé jusqu’à ce qu’il se déclenche.', at: ['#foeHero'] },
-        { text: 'Chaque duel remplit ta <b>jauge d’ultime</b>. Pour le tuto, on l’a remplie d’un coup. <b>Clique dessus</b> pour lancer Séisme : 3 dégâts à toutes les unités adverses et 2 au héros.', at: ['#ultBtn'], done: c => c.ult },
-        { text: 'Le chrono de la partie : <b>3:00</b>. Les 3 dernières manches sont en <b>mort subite</b> (dégâts ×1,5). Sans KO, le héros qui a le plus de PV gagne.', at: ['#time'] },
-        { text: 'Finis-le : <b>choisis Pierre</b> !', at: ['#syms [data-sym="R"]'], done: c => c.sym === 'R' },
-        { text: 'Tout est prêt.', next: 'Lancer la manche' },
+        { text: 'tuto.4.1', at: ['#foeHero'] },
+        { text: 'tuto.4.2', at: ['#ultBtn'], done: c => c.ult },
+        { text: 'tuto.4.3', at: ['#time'] },
+        { text: 'tuto.4.4', at: ['#syms [data-sym="R"]'], done: c => c.sym === 'R' },
+        { text: 'tuto.4.5', next: 'tuto.launch' },
       ],
     },
   ],
   outro: [
-    { text: '<b>KO !</b> Ton ultime et ton duel ont fait tomber l’Assassin.', next: 'Suivant' },
-    { text: 'En vraie partie, tu pourras aussi <b>remplacer des cartes de ta main de départ</b>, et le bot ne te fera pas de cadeau. Lis-le, surprends-le, et bonne chance !', next: 'Terminer' },
+    { text: 'tuto.end.1', next: 'tuto.next' },
+    { text: 'tuto.end.2', next: 'tuto.finish' },
   ],
 };
 
@@ -174,9 +176,9 @@ export class Coach {
   private show(step: TutoStep) {
     this.step = step;
     const action = !!step.done;
-    this.bubble.innerHTML = `<div class="tuto-n">Tutoriel · ${this.n + 1} / ${this.total}</div>
-      <p>${step.text}</p>
-      ${action ? '<div class="tuto-do">À toi de jouer</div>' : `<button class="btn play" data-tnext>${step.next ?? 'Suivant'}</button>`}`;
+    this.bubble.innerHTML = `<div class="tuto-n">${t('tuto.header', { n: this.n + 1, total: this.total })}</div>
+      <p>${t(step.text)}</p>
+      ${action ? `<div class="tuto-do">${t('tuto.yourTurn')}</div>` : `<button class="btn play" data-tnext>${t(step.next ?? 'tuto.next')}</button>`}`;
     this.bubble.hidden = false;
     this.dim.style.display = '';
     cancelAnimationFrame(this.raf);

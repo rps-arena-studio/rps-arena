@@ -344,6 +344,8 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .set-row { display: grid; grid-template-columns: 170px 1fr 64px; align-items: center; gap: 16px; margin: 18px 0; font-size: 18px; }
 .set-row b { text-align: right; }
 .set-row input[type=range] { accent-color: var(--gold); width: 100%; cursor: pointer; }
+.set-row .langs { grid-column: 2 / 4; display: flex; gap: 10px; }
+.set-row .langs .fchip { font-size: 16px; padding: 6px 16px; }
 .btn.iconbtn { padding: 6px 10px; line-height: 0; }
 .btn.iconbtn .ico { width: 32px; height: 32px; }
 .deckview { width: 1040px; } .deckgrid { display: flex; flex-wrap: wrap; gap: 18px 14px; justify-content: center; padding: 12px; }
