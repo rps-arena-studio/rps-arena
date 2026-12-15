@@ -285,8 +285,12 @@ function builder() {
       <aside class="b-deck" data-drop><div class="b-preview" hidden></div>
         <div class="b-hero"><div class="dt-pic" style="filter:${skinFilter(d.hero, d.skin)}">${HERO_ICON[d.hero]}</div>
           <input id="deckname" maxlength="24" value="${esc(deckLabel(d))}" aria-label="${t('b.name')}" /></div>
-        <div class="b-skins"><small>${t('b.skin')}</small>${[{ id: '', name: t('b.skin.base'), filter: '' }, ...SKINS.filter(k => k.hero === d.hero).map(k => ({ id: k.id, name: t(`skin.${k.hero}`), filter: k.filter }))]
-          .map(k => `<button class="${(d.skin ?? '') === k.id ? 'on' : ''}" data-skin="${k.id}" title="${k.name}"><i style="filter:${k.filter}">${HERO_ICON[d.hero]}</i><span>${k.name}</span></button>`).join('')}</div>
+        ${(() => {
+          const opts: { id: string; name: string; filter: string }[] = [{ id: '', name: t('b.skin.base'), filter: '' }, ...SKINS.filter(k => k.hero === d.hero).map(k => ({ id: k.id, name: t(`skin.${k.id}`), filter: k.filter }))];
+          const cur = opts.find(k => k.id === (d.skin ?? '')) ?? opts[0];
+          return `<div class="b-skins"><small>${t('b.skin')}${t('colon')}<b>${cur.name}</b></small><div class="b-skinrow">${opts.map(k =>
+            `<button class="${k === cur ? 'on' : ''}" data-skin="${k.id}" title="${k.name}" aria-label="${k.name}"><i style="filter:${k.filter}">${HERO_ICON[d.hero]}</i></button>`).join('')}</div></div>`;
+        })()}
         <div class="slots" title="${t('b.slots', { n: d.cards.length, max: RULES.deckSize })}">${slots}<b>${d.cards.length}/${RULES.deckSize}</b></div>
         <ul class="b-list">${unique.map(id => {
           const c = CARDS[id];
@@ -352,7 +356,7 @@ function shop() {
     </div>
     <section><h3>${t('shop.skins')}</h3><p class="sub">${t('shop.skins.sub')}</p><div class="skins">${SKINS.map(k => `<div class="skin sym-${HEROES[k.hero].sym}" style="--skin-bg:${k.bg}">
       <div class="skin-pics"><i class="before">${HERO_ICON[k.hero]}</i><span>→</span><i style="filter:${k.filter}">${HERO_ICON[k.hero]}</i></div>
-      <h4>${t(`skin.${k.hero}`)}</h4><p>${heroTxt(k.hero).name}</p>${buy(k.price)}</div>`).join('')}</div></section>
+      <h4>${t(`skin.${k.id}`)}</h4><p>${heroTxt(k.hero).name}</p>${buy(k.price)}</div>`).join('')}</div></section>
     <div class="shop-body">
       <section><h3>${t('shop.finishes')}</h3><p class="sub">${t('shop.finishes.sub')}</p><div class="finishes">${FINISHES.map(f => `<div class="offer">
         ${cardHTML(showcase, `f-${f.id}`)}<b>${t(`fin.${f.id}`)}</b>

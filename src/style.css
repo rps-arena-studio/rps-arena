@@ -838,10 +838,12 @@ body[data-screen=title] #sympat { opacity: .5; }
 }
 html, body { cursor: var(--cur); }
 
-/* atelier : choix du skin du héros */
-.b-skins { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
-.b-skins small { color: var(--dim); margin-right: 4px; }
-.b-skins button { display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px; border: 3px solid var(--ink); background: #2a2050; font-size: 13px; box-shadow: 3px 3px 0 #000c; }
-.b-skins button i { width: 30px; height: 30px; display: block; }
-.b-skins button i svg { width: 100%; height: 100%; }
-.b-skins button.on { background: var(--gold); color: var(--ink); }
+/* atelier : choix du skin du héros (vignettes, autant qu'il en faut) */
+.b-skins { margin: 6px 0; }
+.b-skins small { display: block; color: var(--dim); margin-bottom: 4px; }
+.b-skins small b { color: var(--txt); }
+.b-skinrow { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 6px; }
+.b-skinrow button { flex: none; width: 44px; height: 44px; padding: 3px; border: 3px solid var(--ink); background: #2a2050; box-shadow: 3px 3px 0 #000c; }
+.b-skinrow button i { display: block; width: 100%; height: 100%; }
+.b-skinrow button i svg { width: 100%; height: 100%; }
+.b-skinrow button.on { background: var(--gold); }

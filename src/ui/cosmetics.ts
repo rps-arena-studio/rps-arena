@@ -28,7 +28,8 @@ export function rollFinish(rng: () => number, isUnit: boolean): Finish {
 }
 
 /** Skins de héros : recoloration du sprite et décor de la vignette. */
-export const SKINS: { id: string; hero: HeroId; filter: string; bg: string; price: number }[] = [
+export type SkinId = 'magma' | 'neon' | 'givre';
+export const SKINS: { id: SkinId; hero: HeroId; filter: string; bg: string; price: number }[] = [
   { id: 'magma', hero: 'colosse', filter: 'hue-rotate(-25deg) saturate(1.8) brightness(1.05)', bg: '#3a0a06', price: 800 },
   { id: 'neon', hero: 'assassin', filter: 'hue-rotate(160deg) saturate(1.6) brightness(1.15)', bg: '#06203a', price: 800 },
   { id: 'givre', hero: 'druide', filter: 'hue-rotate(70deg) saturate(.7) brightness(1.3)', bg: '#0e2a3e', price: 800 },
