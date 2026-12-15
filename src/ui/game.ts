@@ -293,6 +293,7 @@ export class GameView {
         ${slot('foeSlot')}
         <div class="act foe" id="foePlay"></div>
         <div class="banner" id="banner"></div>
+        <div class="rt-big" id="rtBig"></div>
       </div>
       <div class="row me" id="myUnits"></div>
     </section>
@@ -302,7 +303,10 @@ export class GameView {
       <div class="clock" id="clock">
         <div class="time" id="time">3:00</div>
         <div class="round" id="roundNo"></div>
-        <div class="pick"><i id="pickBar"></i></div>
+        <div class="rt" id="rt">
+          <div class="rt-head"><span id="rtLabel">Choisis</span><b id="rtNum">9</b></div>
+          <div class="rt-seg" id="rtSeg">${Array.from({ length: TIMING.choose + TIMING.reveal }, (_, i) => `<i class="${i < TIMING.choose ? 'c' : 'r'}"></i>`).join('')}</div>
+        </div>
         <div class="sd" id="sd"></div>
       </div>
       <div class="peek" id="preview"></div>
@@ -644,12 +648,27 @@ export class GameView {
     const sd = isSuddenDeath(round);
     $('#clock', st).classList.toggle('sudden', sd);
     $('#sd', st).textContent = sd ? 'Mort subite · dégâts ×1,5' : '';
-    if (this.phase !== 'decide') return;
-
+    // Chrono de manche : 12 cases (9 de choix, 3 de révélation) qui s'éteignent une à une.
+    const roundLen = TIMING.choose + TIMING.reveal;
+    const t = Math.max(0, Math.min(into, roundLen));
+    const deciding = this.phase === 'decide';
     const pickLeft = TIMING.choose - into;
-    const bar = $('#pickBar', st);
-    bar.style.width = `${Math.max(0, pickLeft / TIMING.choose) * 100}%`;
-    bar.classList.toggle('hurry', pickLeft < 3);
+    const hurry = deciding && pickLeft < 3;
+    const segs = $('#rtSeg', st).children;
+    for (let i = 0; i < segs.length; i++) segs[i].classList.toggle('off', i < Math.floor(t));
+    const rt = $('#rt', st);
+    rt.classList.toggle('hurry', hurry);
+    rt.classList.toggle('reveal', !deciding);
+    $('#rtLabel', st).textContent = deciding ? (hurry ? 'Vite !' : 'Choisis') : 'Révélation';
+    $('#rtNum', st).textContent = String(Math.max(0, Math.ceil(deciding ? pickLeft : roundLen - t)));
+    const big = $('#rtBig', st);
+    const bigTxt = hurry && pickLeft > 0 ? String(Math.ceil(pickLeft)) : '';
+    if (big.textContent !== bigTxt) {
+      big.textContent = bigTxt;
+      big.classList.remove('pop'); void big.offsetWidth; if (bigTxt) big.classList.add('pop');
+    }
+    if (!deciding) return;
+
     const sec = Math.ceil(pickLeft);
     if (pickLeft < 3.5 && sec !== this.lastTick) { this.lastTick = sec; sfx.tick(); }
     if (pickLeft <= 0) void this.resolve();

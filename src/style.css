@@ -181,10 +181,24 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .clock { text-align: center; background: var(--panel); border: 3px solid var(--edge); border-radius: 0; padding: 8px; box-shadow: 0 5px 0 var(--ink); }
 .clock .time { font: 400 46px/1 'Jersey 10', sans-serif; text-shadow: 0 4px 0 var(--ink); }
 .clock .round { font-size: 13px; color: var(--dim); margin: 4px 0 6px; font-weight: 700; }
-.clock .pick { width: 170px; height: 12px; margin: 0 auto; border: 3px solid var(--ink); border-radius: 0; background: #0c0918; overflow: hidden; }
-.clock .pick i { display: block; height: 100%; background: linear-gradient(90deg, #4fc3ff, #7a5cff); }
-.clock .pick i.hurry { background: var(--red); }
-#stage:not(.deciding) .clock .pick { opacity: .3; }
+/* Chrono de manche : 12 cases pixel, 9 de choix (bleu) + 3 de révélation (or). */
+.rt { margin: 2px auto 0; width: 236px; }
+.rt-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 2px; }
+.rt-head span { font: 400 22px/1 'Jersey 10', sans-serif; color: #4fc3ff; text-shadow: 2px 2px 0 var(--ink); text-transform: uppercase; }
+.rt-head b { font: 400 34px/1 'Jersey 10', sans-serif; color: #fff; text-shadow: 3px 3px 0 var(--ink); }
+.rt-seg { display: flex; gap: 3px; margin-top: 4px; padding: 3px; background: #0c0918; border: 3px solid var(--ink); }
+.rt-seg i { flex: 1; height: 16px; background: #4fc3ff; box-shadow: inset 0 -4px 0 #2a7fb8; }
+.rt-seg i.r { background: var(--gold); box-shadow: inset 0 -4px 0 #c08a1e; }
+.rt-seg i.off { background: #241d3a; box-shadow: none; }
+.rt.reveal .rt-head span { color: var(--gold); }
+.rt.hurry .rt-head span, .rt.hurry .rt-head b { color: var(--red); animation: rtblink .5s steps(2) infinite; }
+.rt.hurry .rt-seg i.c:not(.off) { background: var(--red); box-shadow: inset 0 -4px 0 #a3203a; }
+.rt.hurry .rt-seg { border-color: var(--red); }
+@keyframes rtblink { 50% { opacity: .35; } }
+.rt-big { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 5;
+  font: 400 220px/1 'Jersey 10', sans-serif; color: var(--red); opacity: 0; text-shadow: 8px 8px 0 var(--ink); }
+.rt-big.pop { animation: rtpop 1s steps(6) forwards; }
+@keyframes rtpop { 0% { opacity: .55; transform: translate(-50%, -50%) scale(1.25); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(.9); } }
 .clock .sd { margin-top: 4px; font-size: 12.5px; font-weight: 700; color: #ff8a9a; min-height: 16px; }
 .clock.sudden .time { color: #ff6b7f; animation: pulse .6s infinite alternate; }
 .peek { flex: 1; display: grid; place-items: center; }
@@ -234,7 +248,7 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .float.dmg { color: #ffd166; } .float.dmg.big { font-size: 44px; color: #ff4d6d; } .float.heal { color: #41e08a; }
 
 /* ------------------------------------------------------------ avant-partie : face-à-face, mulligan, décompte */
-#stage.pregame .syms, #stage.pregame .hand, #stage.pregame .clock .pick { opacity: 0; transition: opacity .3s; }
+#stage.pregame .syms, #stage.pregame .hand, #stage.pregame .clock .rt { opacity: 0; transition: opacity .3s; }
 .intro, .mull, .count { position: absolute; inset: 0; z-index: 40; }
 .intro[hidden], .mull[hidden], .count[hidden] { display: none; }
 .intro { display: flex; align-items: center; justify-content: center; gap: 40px; background: #0b0816e6; overflow: hidden; }
@@ -579,7 +593,7 @@ html, body { font: 400 16px/1.2 'Jersey 10', system-ui, sans-serif; font-size-ad
 .hpanel.foe { background: var(--dither), #301634; }
 .portrait { border-width: 4px; image-rendering: pixelated; padding: 4px; background: var(--dither), #241640; }
 .portrait.sym-R { background: var(--dither), #7a3010; } .portrait.sym-P { background: var(--dither), #0f5a32; } .portrait.sym-S { background: var(--dither), #6a0e3e; }
-.hp, .ultbar, .clock .pick { border-radius: 0; }
+.hp, .ultbar { border-radius: 0; }
 .hp i { background: repeating-linear-gradient(90deg, #ff3b5c 0 6px, #e0203f 6px 8px); }
 .ultbar i { background: repeating-linear-gradient(90deg, #8a5cff 0 6px, #6a3ce0 6px 8px); }
 .ultbar.ready i { background: repeating-linear-gradient(90deg, #ffcc33 0 6px, #ff8a2a 6px 8px); }
