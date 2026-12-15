@@ -7,10 +7,25 @@ import { canAdd, copies, HERO_IDS, isValid, loadDecks, newDeckId, poolFor, saveD
 import { isMuted, setMuted, sfx } from './ui/audio';
 import { startBackground } from './ui/background';
 import { cardHTML, GameView, type MatchResult } from './ui/game';
-import { CARD_ICON, HERO_ICON, SYM_ICON, symPatternUrl } from './ui/icons';
+import { CARD_ICON, HERO_ICON, SYM_ICON } from './ui/icons';
 
-// Motif défilant Pierre-Feuille-Ciseaux derrière l'accueil et le menu.
-document.documentElement.style.setProperty('--sympat', symPatternUrl());
+// Symboles qui flottent librement derrière l'écran d'accueil : chaque particule a sa propre
+// trajectoire en boucle (dérive + rotation), calculée une fois avec une graine fixe.
+{
+  const box = document.getElementById('sympat')!;
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const syms: Sym[] = ['R', 'P', 'S'];
+  for (let i = 0; i < 46; i++) {
+    const el = document.createElement('i');
+    el.innerHTML = SYM_ICON[syms[i % 3]];
+    const v = (n: number) => `${((rnd() - .5) * n).toFixed(0)}px`;
+    el.style.cssText = `left:${(rnd() * 100).toFixed(1)}%;top:${(rnd() * 100).toFixed(1)}%;--s:${(32 + rnd() * 40).toFixed(0)}px;`
+      + `--x1:${v(260)};--y1:${v(260)};--x2:${v(260)};--y2:${v(260)};--x3:${v(260)};--y3:${v(260)};`
+      + `--r:${rnd() < .5 ? '-' : ''}${(180 + rnd() * 540).toFixed(0)}deg;animation-duration:${(14 + rnd() * 16).toFixed(1)}s;animation-delay:-${(rnd() * 30).toFixed(1)}s`;
+    box.appendChild(el);
+  }
+}
 
 const stage = document.getElementById('stage')!;
 const overlay = document.getElementById('overlay')!;

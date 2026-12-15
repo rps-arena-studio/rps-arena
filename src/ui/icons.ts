@@ -423,12 +423,3 @@ export const ICON_HEART = sprite([
 ], 'heart');
 export const ICON_BOLT = CARD_ICON.eclair.replace('class="ico px ', 'class="ico px bolt ');
 
-/** Motif en tuile : Pierre, Feuille et Ciseaux en quinconce, pour un fond qui défile (data URL). */
-export function symPatternUrl() {
-  const inner = (s: string) => s.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
-  const at = (k: Sym, x: number, y: number) => `<g transform="translate(${x} ${y})">${inner(SYM_ICON[k])}</g>`;
-  // Tuile 48x48 : trois symboles décalés, chaque rangée glisse d'un cran pour casser la grille.
-  const tile = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="144" height="144" shape-rendering="crispEdges">`
-    + at('R', 0, 0) + at('P', 24, 8) + at('S', 8, 26) + `</svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(tile)}")`;
-}
