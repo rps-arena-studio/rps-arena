@@ -445,7 +445,22 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .colgrid::-webkit-scrollbar-thumb, .poolgrid::-webkit-scrollbar-thumb, .b-list::-webkit-scrollbar-thumb { background: var(--edge); border-radius: 0; }
 .collection-screen .hint { text-align: center; margin: 6px 0 0; }
 .heropick { width: 1120px; text-align: center; }
-.heropick .heroes { margin-bottom: 18px; }
+.heropick { width: 1060px; }
+.hgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin: 14px 0 18px; }
+.hslot { position: relative; height: 210px; padding: 12px 8px; border: 4px solid var(--ink); box-shadow: 6px 6px 0 #000c; background: var(--panel); display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.hslot.sym-R { background: var(--dither), #7a3010; } .hslot.sym-P { background: var(--dither), #0f5a32; } .hslot.sym-S { background: var(--dither), #6a0e3e; }
+.hslot .hportrait { width: 110px; height: 110px; margin: 0; }
+.hslot .hname { font-size: 18px; text-shadow: 0 3px 0 var(--ink); }
+.hslot .haff { margin: 0; font-size: 13px; }
+.hslot .haff .ico { width: 20px; height: 20px; }
+button.hslot:hover, button.hslot:focus-visible { translate: 0 -4px; box-shadow: 6px 6px 0 #000c, 0 0 0 4px var(--gold); z-index: 5; }
+.hslot.locked { background: #120c24; cursor: not-allowed; opacity: .75; }
+.hslot.locked .hname, .hslot.locked .haff { color: var(--dim); text-shadow: none; }
+.hbubble { display: none; position: absolute; top: calc(100% + 10px); left: 50%; translate: -50% 0; width: 300px; padding: 12px 14px; background: #1a1236; border: 4px solid var(--ink); box-shadow: 6px 6px 0 #000c; text-align: left; z-index: 20; pointer-events: none; }
+.hbubble::before { content: ''; position: absolute; top: -14px; left: 50%; translate: -50% 0; border: 10px solid transparent; border-bottom-color: var(--ink); border-top: 0; }
+.hbubble > b { display: block; color: var(--gold); margin-bottom: 4px; }
+.hbubble p { margin: 0 0 6px; font-size: 14px; color: #e6e0ff; }
+button.hslot:hover .hbubble, button.hslot:focus-visible .hbubble { display: block; }
 
 /* atelier */
 .b-cols { display: flex; gap: 24px; flex: 1; min-height: 0; }

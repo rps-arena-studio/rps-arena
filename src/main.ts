@@ -239,15 +239,19 @@ function collection(tab: 'cards' | 'decks' = 'cards') {
 
 function heroPick() {
   show('collection', `<div class="panel heropick"><h2>${t('col.whichHero')}</h2>
-    <div class="heroes">${HERO_IDS.map(id => {
+    <div class="hgrid">${HERO_IDS.map(id => {
       const h = HEROES[id], ht = heroTxt(id);
-      return `<button class="herocard tilt sym-${h.sym}" data-newhero="${id}">
-        <div class="face"><div class="hportrait">${HERO_ICON[id]}</div>
-        <h2>${ht.name}</h2><div class="haff">${SYM_ICON[h.sym]} ${symName(h.sym)} · ${t('hp', { hp: h.hp })}</div>
-        <p>${ht.passive}</p><p class="hult"><b>${ht.ultName}</b>${t('colon')}${ht.ultText}</p></div></button>`;
-    }).join('')}</div>
+      return `<button class="hslot sym-${h.sym}" data-newhero="${id}">
+        <div class="hportrait">${HERO_ICON[id]}</div>
+        <b class="hname">${ht.name}</b><span class="haff">${SYM_ICON[h.sym]} ${symName(h.sym)} · ${t('hp', { hp: h.hp })}</span>
+        <div class="hbubble"><b>${ht.name}</b><p>${ht.passive}</p><p class="hult"><b>${ht.ultName}</b>${t('colon')}${ht.ultText}</p></div></button>`;
+    }).join('')}${Array.from({ length: 10 - HERO_IDS.length }, () => `<div class="hslot locked" aria-disabled="true" title="${t('col.lockedHero')}">
+        <div class="hportrait">${LOCKED_HERO}</div><b class="hname">???</b><span class="haff">${t('col.lockedHero')}</span></div>`).join('')}</div>
     <button class="btn ghost" data-tab="decks">${t('cancel')}</button></div>`);
 }
+
+// Silhouette d'un héros encore à débloquer (ombre + point d'interrogation).
+const LOCKED_HERO = `<svg viewBox="0 0 64 64" class="ico"><path fill="#0c0818" d="M32 8a12 12 0 1 1 0 24a12 12 0 1 1 0-24zM10 60c0-14 10-24 22-24s22 10 22 24z"/><text x="32" y="28" text-anchor="middle" font-size="16" font-weight="900" fill="#5a4c8a">?</text></svg>`;
 
 // ------------------------------------------------------------ atelier (deck builder)
 

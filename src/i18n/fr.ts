@@ -38,6 +38,7 @@ export const ui = {
   'col.count': "{n} cartes. Les paquets arriveront avec la boutique : pour l'instant tout est débloqué.",
   'col.newDeck': 'Nouveau deck', 'col.newDeck.sub': 'Choisis un héros',
   'col.whichHero': 'Nouveau deck : quel héros ?',
+  'col.lockedHero': 'À débloquer',
   'deck.new': 'Nouveau deck', 'deck.default': 'Deck {hero}', 'deck.starter': '{hero} de départ',
   // atelier
   'b.title': 'Atelier',

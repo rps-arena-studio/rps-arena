@@ -31,6 +31,7 @@ export const en: Dict = {
     'col.count': '{n} cards. Packs will arrive with the shop: for now, everything is unlocked.',
     'col.newDeck': 'New deck', 'col.newDeck.sub': 'Pick a hero',
     'col.whichHero': 'New deck: which hero?',
+    'col.lockedHero': 'Locked',
     'deck.new': 'New deck', 'deck.default': '{hero} deck', 'deck.starter': 'Starter {hero}',
     'b.title': 'Workshop',
     'b.hint': 'Drag a card into your deck, or click it (max {n} copies). Right-click it or drag it out of the deck to remove it.',
