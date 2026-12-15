@@ -24,6 +24,8 @@ export interface Friend {
   /** Bilan face à face, de mon point de vue. */
   wins: number; losses: number; draws: number;
   rating: number | null; ranked_games: number;
+  /** Vu par la base : signe de vie récent, partie en cours (amis confirmés seulement). */
+  online: boolean; in_game: boolean;
 }
 export const friendsList = () => rpc<Friend[]>('friends_list');
 /** Renvoie 'sent', 'pending' (déjà demandé), 'accepted' (il m'avait demandé) ou 'already'. */
@@ -40,6 +42,16 @@ export const challengeSend = (to: string, hero: HeroId, deck: readonly string[])
 export const challengeRespond = (id: string, accept: boolean, hero?: HeroId, deck?: readonly string[]) =>
   rpc<{ status: string; match_id?: string }>('challenge_respond', { p_id: id, p_accept: accept, p_hero: hero ?? null, p_deck: deck ? [...deck] : null });
 export const challengeCancel = (id: string) => rpc<void>('challenge_cancel', { p_id: id });
+
+/** Signe de vie (toutes les 30 s) : c'est ce qui affiche « en ligne » chez mes amis. */
+export const heartbeat = () => rpc<void>('heartbeat');
+
+/** État d'un défi (filet de sécurité si l'avis en temps réel n'arrive pas). */
+export async function challengeState(id: string): Promise<Challenge | null> {
+  const { data, error } = await sb().from('challenges').select('*').eq('id', id).maybeSingle();
+  if (error) throw new Error(errCode(error));
+  return (data as Challenge | null) ?? null;
+}
 
 /** Défis reçus encore valables (au cas où l'avis en temps réel serait passé pendant une partie). */
 export async function pendingChallenges(me: string): Promise<Challenge[]> {

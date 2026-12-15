@@ -257,6 +257,38 @@ do $$ begin
   assert (select count(*) from public.queue) = 0;
 end $$;
 
+-- ---------------------------------------------------------------- présence (en ligne / en partie)
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select public.heartbeat();
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  assert (select online from public.friends_list() where username = 'Bruno'), 'Bruno vient de donner signe de vie';
+  assert pg_temp.fails('select * from public.presence', 'permission denied'), 'table illisible directement';
+end $$;
+-- En partie : d'après active_players.
+select pg_temp.as_admin();
+create temp table t_active as select * from public.active_players where user_id = '00000000-0000-0000-0000-00000000000b';
+delete from public.active_players where user_id = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin assert not (select in_game from public.friends_list() where username = 'Bruno'); end $$;
+select pg_temp.as_admin();
+insert into public.active_players select user_id, (select id from public.matches limit 1) from (values ('00000000-0000-0000-0000-00000000000b'::uuid)) v(user_id);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin assert (select in_game from public.friends_list() where username = 'Bruno'); end $$;
+select pg_temp.as_admin();
+delete from public.active_players where user_id = '00000000-0000-0000-0000-00000000000b';
+insert into public.active_players select * from t_active;
+update public.presence set seen_at = now() - interval '2 minutes';
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  assert not (select online from public.friends_list() where username = 'Bruno'), 'plus de signe de vie : hors ligne';
+end $$;
+set role anon;
+do $$ begin
+  assert pg_temp.fails('select public.heartbeat()', 'permission denied');
+end $$;
+select pg_temp.as_admin();
+
 -- ---------------------------------------------------------------- classement
 insert into public.ratings (user_id, season, mode, rating, games) values
   ('00000000-0000-0000-0000-00000000000a', 1, 'ranked', 1500, 7),

@@ -109,7 +109,7 @@ export class NetMatch implements OnlineLink {
       if (this.view.phase !== 'mulligan') return this.view.replaced;
       // Les deux ont validé ? Le serveur le voit tout de suite. Sinon on attend la fin du chrono.
       const left = this.view.mullEnd + ONLINE.graceMs - this.serverNow();
-      await wait(Math.min(800, Math.max(150, left + 60)));
+      await wait(Math.min(500, Math.max(150, left + 60)));
     }
     return [];
   }

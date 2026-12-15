@@ -5,12 +5,13 @@ export class Fx {
   private ctx: CanvasRenderingContext2D;
   private parts: P[] = [];
   private shakeAmt = 0;
+  private alive = true;
 
   constructor(canvas: HTMLCanvasElement, private stage: HTMLElement) {
     this.ctx = canvas.getContext('2d')!;
     canvas.width = 1280;
     canvas.height = 720;
-    const loop = () => { this.tick(); requestAnimationFrame(loop); };
+    const loop = () => { if (!this.alive) return; this.tick(); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   }
 
@@ -40,6 +41,9 @@ export class Fx {
     this.stage.appendChild(el);
     setTimeout(() => el.remove(), 1100);
   }
+
+  /** Arrête la boucle d'animation (calque retiré de la page). */
+  destroy() { this.alive = false; }
 
   shake(amount: number) { this.shakeAmt = Math.max(this.shakeAmt, amount); }
 

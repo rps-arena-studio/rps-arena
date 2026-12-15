@@ -38,3 +38,11 @@ export function loadWallet(): Wallet {
 export function saveWallet(w: Wallet) {
   try { localStorage.setItem(KEY, JSON.stringify(w)); } catch { /* stockage indisponible */ }
 }
+
+/** Dépense : null si le solde ne suffit pas. */
+export function spend(w: Wallet, n: number): Wallet | null {
+  return n >= 0 && w.cash >= n ? { ...w, cash: w.cash - n } : null;
+}
+
+/** Billets rendus (doublons d'un paquet) : ne comptent pas dans le plafond du jour. */
+export const credit = (w: Wallet, n: number): Wallet => ({ ...w, cash: w.cash + Math.max(0, n) });

@@ -553,3 +553,105 @@ const RANK_LAYERS: Record<RankId, Layer[]> = {
 };
 export const RANK_ICON = Object.fromEntries(Object.entries(RANK_LAYERS).map(([id, ls]) =>
   [id, sprite(compose(ls), `rank rank-${id}`, { ...PAL, ...RANK_PAL[id as RankId] })])) as Record<RankId, string>;
+
+// ---- barre du menu principal
+
+/** Livre ouvert (tutoriel). */
+export const ICON_BOOK = sprite([
+  '................',
+  '................',
+  '.kkkkkk..kkkkkk.',
+  'kwwwwwwkkwwwwwwk',
+  'kweeeewkkweeeewk',
+  'kwwwwwwkkwwwwwwk',
+  'kweeeewkkweeeewk',
+  'kwwwwwwkkwwwwwwk',
+  'kweeeewkkweeeewk',
+  'kwwwwwwkkwwwwwwk',
+  'kweeeewkkweeeewk',
+  'kwwwwwwkkwwwwwwk',
+  'kkkkkkkUUkkkkkkk',
+  'kUUUUUUUUUUUUUUk',
+  '.kkkkkkkkkkkkkk.',
+  '................',
+]);
+
+/** Deux silhouettes (amis). */
+export const ICON_FRIENDS = sprite([
+  '................',
+  '................',
+  '....kkk.........',
+  '...kPPPk..kkk...',
+  '...kPPPk.kbbbk..',
+  '...kPPPk.kbbbk..',
+  '....kkk..kbbbk..',
+  '..kkkkkkk.kkk...',
+  '.kPPPPPPPkkkkk..',
+  '.kPPPPPPkbbbbbk.',
+  '.kPPPPPPkbbbbbk.',
+  '.kpppppkbbbbbbbk',
+  '.kkkkkkkBBBBBBBk',
+  '........kkkkkkk.',
+  '................',
+  '................',
+]);
+
+/** Coupe (classement). */
+export const ICON_TROPHY = sprite([
+  '................',
+  '.kkkkkkkkkkkkkk.',
+  'kkkwyyyyyyyyYkkk',
+  'ky.kwyyyyyyYk.yk',
+  'ky.kwyyyyyyYk.yk',
+  '.kkkkwyyyyYkkkk.',
+  '....kwyyyyYk....',
+  '.....kwyyYk.....',
+  '......kyYk......',
+  '......kyYk......',
+  '.....kkyYkk.....',
+  '....kYYYYYYk....',
+  '...kkkkkkkkkk...',
+  '...kDDDDDDDDk...',
+  '...kkkkkkkkkk...',
+  '................',
+]);
+
+/** Engrenage (paramètres). */
+export const ICON_GEAR = sprite([
+  '................',
+  '......kkkk......',
+  '...kk.keek.kk...',
+  '..kEekkeekkeEk..',
+  '..kEeeeeeeeeEk..',
+  '...keeekkeeek...',
+  '.kkkeekDDkeekkk.',
+  '.keeeekDDkeeeek.',
+  '.kEEeekDDkeeEEk.',
+  '.kkkeekkkkeekkk.',
+  '...keeeeeeeek...',
+  '..kEeeeeeeeeEk..',
+  '..kEEkkEEkkEEk..',
+  '...kk.kEEk.kk...',
+  '......kkkk......',
+  '................',
+]);
+
+/** Porte et flèche (retour à l'écran titre). */
+export const ICON_EXIT = sprite([
+  '................',
+  '.kkkkkkkk.......',
+  '.kNNNNNNk.......',
+  '.knNNNNNk.......',
+  '.knNNNNNk...k...',
+  '.knNNNNNk...kk..',
+  '.knNNyNNkkkkkyk.',
+  '.knNNNNNkyyyyyyk',
+  '.knNNNNNkkkkkyk.',
+  '.knNNNNNk...kk..',
+  '.knNNNNNk...k...',
+  '.knNNNNNk.......',
+  '.knNNNNNk.......',
+  '.kkkkkkkk.......',
+  '................',
+  '................',
+]);

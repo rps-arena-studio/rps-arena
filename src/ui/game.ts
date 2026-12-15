@@ -45,6 +45,19 @@ const kwRe = (k: string, flags: string) => new RegExp(`(^|[^\\p{L}])(${k})(?![\\
 export const kwText = (s: string) => esc(s).replace(kwRe(Object.keys(keywords()).join('|'), 'gu'), '$1<b class="kw">$2</b>');
 export const cardKeywords = (id: string) => Object.keys(keywords()).filter(k => kwRe(k, 'u').test(cardText(id)));
 
+/** Finitions de mes cartes en main (collection du joueur) : classe CSS, ou '' pour la normale. */
+let myFinish: (id: string) => string = () => '';
+export function setCardFinishes(f: (id: string) => string) { myFinish = f; }
+
+/** « 3, 2, 1, Fight! » : texte, voix, style et durée de chaque temps. */
+const COUNT_BEATS: { txt: string; line: VoiceLine; voice: string; cls: string; ms: number }[] = [
+  { txt: '3', line: '3', voice: 'Three', cls: 'c3', ms: 950 },
+  { txt: '2', line: '2', voice: 'Two', cls: 'c2', ms: 950 },
+  { txt: '1', line: '1', voice: 'One', cls: 'c1', ms: 950 },
+  { txt: 'Fight!', line: 'fight', voice: 'Fight!', cls: 'go', ms: 1000 },
+];
+const COUNTDOWN_MS = COUNT_BEATS.reduce((a, b) => a + b.ms, 0);
+
 export function cardHTML(id: string, extra = '', attrs = '') {
   const d = CARDS[id];
   const sym = d.unit?.sym ?? '';
@@ -193,13 +206,20 @@ export class GameView {
       await this.mulliganStep();
     }
     if (this.quit()) return;
-    await Promise.race([voices, wait(1500)]);
     const r1 = net.roundStartAt(this.g.round);
-    // Le « 3, 2, 1, Fight! » tombe pile au début de la manche 1 (il dure 3,85 s).
-    if (this.g.round === 1 && r1 !== null && r1 - performance.now() > 3900) {
-      await wait(r1 - performance.now() - 3850);
-      if (this.quit()) return;
-      await this.countdown();
+    // Les voix ont un peu de temps pour charger, sans jamais retarder le décompte.
+    await Promise.race([voices, wait(Math.min(1500, Math.max(0, (r1 ?? 0) - performance.now() - COUNTDOWN_MS)))]);
+    if (this.quit()) return;
+    // Le « 3, 2, 1, Fight! » se termine pile au début de la manche 1. S'il reste moins de 3,85 s
+    // (réseau lent), on le prend en cours de route : « 2, 1, Fight! » ou « 1, Fight! ».
+    if (this.g.round === 1 && r1 !== null) {
+      const left = r1 - performance.now();
+      const skip = COUNT_BEATS.findIndex((_, i) => left >= COUNT_BEATS.slice(i).reduce((a, b) => a + b.ms, 0));
+      if (skip >= 0) {
+        await wait(left - COUNT_BEATS.slice(skip).reduce((a, b) => a + b.ms, 0));
+        if (this.quit()) return;
+        await this.countdown(skip);
+      }
     }
     if (this.quit()) return;
     this.stage.classList.remove('pregame');
@@ -280,6 +300,7 @@ export class GameView {
     if (this.quit()) return;
 
     let replaced: number[];
+    let showFor = 1300;
     $('#mOk', el).remove();
     $('.mtime', el).remove();
     if (this.net) {
@@ -293,6 +314,9 @@ export class GameView {
       if (this.quit()) return;
       wait.remove();
       this.g = structuredClone(this.net.state());
+      // Le décompte de la manche 1 passe avant l'animation des cartes remplacées.
+      const r1 = this.net.roundStartAt(1);
+      showFor = r1 === null ? 0 : Math.min(1300, Math.max(0, r1 - COUNTDOWN_MS - 400 - performance.now()));
     } else {
       replaced = mulligan(this.g, this.me, [...out]);
       mulligan(this.g, this.foe, aiMulligan(this.g, this.foe));
@@ -301,7 +325,7 @@ export class GameView {
     if (replaced.length) {
       sfx.summon();
       render(this.g.players[this.me].hand, replaced);
-      await wait(1300);
+      await wait(showFor);
     } else sfx.lock();
     el.classList.add('out');
     await wait(350);
@@ -310,7 +334,7 @@ export class GameView {
     this.renderBoard(this.g.players);
   }
 
-  private async countdown() {
+  private async countdown(skip = 0) {
     this.renderDecision();
     const el = $('#count', this.stage);
     el.hidden = false;
@@ -334,13 +358,10 @@ export class GameView {
       }
       await wait(ms);
     };
-    await beat('3', '3', 'Three', 'c3', 950);
-    if (this.quit()) return;
-    await beat('2', '2', 'Two', 'c2', 950);
-    if (this.quit()) return;
-    await beat('1', '1', 'One', 'c1', 950);
-    if (this.quit()) return;
-    await beat('Fight!', 'fight', 'Fight!', 'go', 1000);
+    for (const b of COUNT_BEATS.slice(skip)) {
+      await beat(b.txt, b.line, b.voice, b.cls, b.ms);
+      if (this.quit()) return;
+    }
     el.hidden = true;
   }
 
@@ -672,7 +693,7 @@ export class GameView {
     $('#hand', st).innerHTML = p.hand.map((id, i) => {
       const picked = this.sel.card === i || this.sel.unit === i;
       const why = picked ? null : this.whyBlocked(i);
-      return cardHTML(id, `${why ? 'blocked' : ''} ${picked ? 'picked staged' : ''}`, `draggable="${why || picked ? 'false' : 'true'}" data-hand="${i}" data-card="${id}" style="--i:${i};--n:${p.hand.length}" title="${why ? esc(why) : ''}"`);
+      return cardHTML(id, `${why ? 'blocked' : ''} ${picked ? 'picked staged' : ''} ${myFinish(id)}`, `draggable="${why || picked ? 'false' : 'true'}" data-hand="${i}" data-card="${id}" style="--i:${i};--n:${p.hand.length}" title="${why ? esc(why) : ''}"`);
     }).join('');
 
     // Ton plan se lit directement sur le terrain : ton symbole face visible, ta carte à côté.
