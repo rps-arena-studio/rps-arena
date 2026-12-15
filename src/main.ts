@@ -10,7 +10,8 @@ import { startBackground } from './ui/background';
 import { cardHTML, cardKeywords, GameView, type MatchResult } from './ui/game';
 import { cardName, deckLabel, diffName, fromEngine, getLang, hero as heroTxt, keywords, langName, LANGS, setLang, symName, t, type Lang } from './i18n';
 import { TUTORIAL } from './ui/tutorial';
-import { CARD_ICON, HERO_ICON, ICON_SOUND_OFF, ICON_SOUND_ON, SYM_ICON } from './ui/icons';
+import { CASH, dayKey, leftToday, loadWallet, rewardWin, saveWallet } from './ui/wallet';
+import { CARD_ICON, HERO_ICON, ICON_CASH, ICON_SOUND_OFF, ICON_SOUND_ON, SYM_ICON } from './ui/icons';
 
 // Symboles qui flottent librement derrière l'écran d'accueil : chaque particule a sa propre
 // trajectoire en boucle (dérive + rotation), calculée une fois avec une graine fixe.
@@ -65,6 +66,7 @@ let colHero: HeroId | 'all' = 'all';
 /** Brouillon en cours dans l'atelier (copie : rien n'est sauvegardé avant « Enregistrer »). */
 let draft: SavedDeck | null = null;
 let draftFrom: Screen = 'collection';
+let wallet = loadWallet();
 
 // ---- son : réglages sauvegardés localement (volumes en pourcentage)
 const pct = (k: string, def: number) => { const n = Number(store.get(k)); return store.get(k) !== null && Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : def; };
@@ -94,6 +96,8 @@ function clearGame() {
 }
 
 const back = (to = 'menu') => `<button class="btn ghost backbtn" data-go="${to}">${t('back')}</button>`;
+/** Solde de billets, affiché dans le menu et la boutique. */
+const cashBadge = () => `<div class="cash-badge" title="${t('cash.today', { n: CASH.dailyCap - leftToday(wallet), max: CASH.dailyCap })}">${ICON_CASH}<b>${wallet.cash}</b></div>`;
 const soon = () => `<span class="soon">${t('soon')}</span>`;
 const logo = () => `<span class="l-R">${symName('R')}</span><span class="l-P">${symName('P')}</span><span class="l-S">${symName('S')}</span>`;
 
@@ -113,12 +117,12 @@ function title() {
 
 function menu() {
   clearGame();
-  show('menu', `<div class="mainmenu">
+  show('menu', `${cashBadge()}<div class="mainmenu">
     <h1 class="logo">${logo()}<small>ARENA</small></h1>
     <div class="blades">
       <button class="blade sym-R main" data-go="play"><i>${SYM_ICON.R}</i><b>${t('menu.play')}</b><span>${t('menu.play.sub')}</span></button>
       <button class="blade sym-P" data-go="collection"><i>${SYM_ICON.P}</i><b>${t('menu.collection')}</b><span>${t('menu.collection.sub')}</span></button>
-      <button class="blade sym-S" data-go="shop"><i>${SYM_ICON.S}</i><b>${t('menu.shop')}</b><span>${t('menu.shop.sub')}</span>${soon()}</button>
+      <button class="blade sym-S" data-go="shop"><i>${SYM_ICON.S}</i><b>${t('menu.shop')}</b><span>${t('menu.shop.sub')}</span></button>
     </div>
     <div class="row">
       <button class="btn play" data-go="tuto">${t('menu.tuto')}</button>
@@ -314,9 +318,30 @@ function leaveBuilder() {
 }
 
 function shop() {
-  show('shop', `<div class="screen shop-screen"><header>${back()}<h2>${t('shop.title')}</h2></header>
-    <div class="shop-soon"><div class="crate">?</div><h3>${t('shop.soon')}</h3>
-    <p>${t('shop.text')}</p></div></div>`);
+  const earned = CASH.dailyCap - leftToday(wallet);
+  const price = (n: number) => `<span class="price">${ICON_CASH}<b>${n}</b></span>`;
+  const buy = (n: number) => `<button class="btn ${wallet.cash >= n ? 'play' : 'ghost'}" disabled title="${t('shop.mock')}">${t('shop.buy')} ${price(n)}</button>`;
+  const packs = [
+    { id: 'basic' as const, sym: 'P' as Sym, n: 5, cost: 100 },
+    { id: 'hero' as const, sym: 'R' as Sym, n: 5, cost: 150 },
+    { id: 'mega' as const, sym: 'S' as Sym, n: 12, cost: 300, best: true },
+  ];
+  // Cartes du jour : 3 cartes neutres tirées selon la date (même choix pour tout le monde ce jour-là).
+  const pool = Object.keys(CARDS).filter(id => !CARDS[id].hero);
+  let h = [...dayKey()].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const daily: string[] = [];
+  while (daily.length < 3 && daily.length < pool.length) { const id = pool[h % pool.length]; h = (h * 16807 + 11) % 2147483647; if (!daily.includes(id)) daily.push(id); }
+  show('shop', `<div class="screen shop-screen"><header>${back()}<h2>${t('shop.title')}</h2>${cashBadge()}</header>
+    <div class="shop-earn"><span>${t('cash.today', { n: earned, max: CASH.dailyCap })}</span>
+      <div class="earnbar"><i style="width:${(earned / CASH.dailyCap) * 100}%"></i></div><em>${t('cash.rule', { n: CASH.perWin, max: CASH.dailyCap })}</em></div>
+    <div class="shop-body">
+      <section><h3>${t('shop.packs')}</h3><div class="packs">${packs.map(p => `<div class="pack sym-${p.sym}">
+        ${p.best ? `<span class="soon">${t('shop.best')}</span>` : ''}
+        <div class="crate"><i>${SYM_ICON[p.sym]}</i><b>×${p.n}</b></div>
+        <h4>${t(`shop.pack.${p.id}`)}</h4><p>${t(`shop.pack.${p.id}.sub`)}</p>${buy(p.cost)}</div>`).join('')}</div></section>
+      <section class="daily"><h3>${t('shop.daily')}</h3><div class="dailies">${daily.map(id => `<div class="offer">${cardHTML(id, '', `data-zoom="${id}"`)}${buy(40)}</div>`).join('')}</div></section>
+    </div>
+    <p class="hint">${t('shop.mock')}</p></div>`);
 }
 
 const volSlider = (id: string, label: string, v: number) => `<label class="set-row"><span>${label}</span>
@@ -338,6 +363,11 @@ function end(r: MatchResult) {
   const won = r.winner === 0;
   const record = JSON.parse(store.get('record') || '{"w":0,"l":0}');
   if (r.winner !== 'draw') { won ? record.w++ : record.l++; store.set('record', JSON.stringify(record)); }
+  let gained = 0;
+  if (won) { const res = rewardWin(wallet); wallet = res.wallet; gained = res.gained; saveWallet(wallet); }
+  const cashLine = !won ? '' : gained > 0
+    ? `<div class="end-cash">${ICON_CASH}<b>${t('end.cash', { n: gained })}</b><span>${t('cash.today', { n: wallet.today, max: CASH.dailyCap })}</span></div>`
+    : `<div class="end-cash capped">${ICON_CASH}<span>${t('end.cashCap', { max: CASH.dailyCap })}</span></div>`;
   won ? sfx.win() : sfx.lose();
   const s = r.stats;
   const total = Math.max(1, s.syms.R + s.syms.P + s.syms.S);
@@ -347,6 +377,7 @@ function end(r: MatchResult) {
     overlay.innerHTML = `<div class="panel end ${won ? 'won' : r.winner === 'draw' ? 'draw' : 'lost'}">
       <h2>${t(won ? 'end.win' : r.winner === 'draw' ? 'end.draw' : r.forfeit ? 'end.forfeit' : 'end.loss')}</h2>
       <p>${t('end.vs', { a: heroTxt(r.hero).name, b: heroTxt(r.foe).name })} · ${r.forfeit ? t('end.byForfeit', { r: r.rounds }) : r.timeout ? t('end.byTime') : t('end.byKO', { r: r.rounds, time: `${Math.floor(r.seconds / 60)}:${String(r.seconds % 60).padStart(2, '0')}` })}</p>
+      ${cashLine}
       <div class="stats">
         <div><b>${s.wins}</b><span>${t('end.wins')}</span></div>
         <div><b>${s.ties}</b><span>${t('end.ties')}</span></div>
