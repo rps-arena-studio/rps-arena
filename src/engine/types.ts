@@ -76,8 +76,13 @@ export type Target = { type: 'hero' } | { type: 'unit'; uid: number };
 export interface Choice {
   sym: Sym;
   target: Target;
-  /** Index de la carte jouée dans la main, s'il y en a une. */
+  /** Index de la carte jouée dans la main, s'il y en a une (ancienne forme, une seule carte). */
   card?: number;
+  /**
+   * Index des cartes jouées cette manche, dans l'ordre. On peut en jouer plusieurs tant que
+   * l'énergie suffit. Prioritaire sur `card` quand les deux sont donnés.
+   */
+  cards?: number[];
   trapSym?: Sym;
   ult?: boolean;
 }

@@ -290,3 +290,10 @@ body.arena-on #wrap, body.arena-on #bg, body.arena-on .crt { display: none; }
 .ar-pad.hover { border: 3px solid #f1c34a; animation: none; background: radial-gradient(closest-side, rgba(241, 195, 74, .4), transparent); }
 .ar-ghost { opacity: .5; pointer-events: none; }
 .ar-ghost .ar-body { animation: none; filter: drop-shadow(0 0 8px #f1c34a); }
+.ar-energy i.spent { background: #5a3a1c; box-shadow: inset 0 0 4px #000; }
+.ar-drag.spell.board .ar-card { opacity: 1; scale: .7; filter: drop-shadow(0 0 12px #f1c34a); }
+.ar-droptarget .ar-body { filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 14px #ff5a40) !important; }
+/* Cartes posées cette manche (sorts, pièges, reliques), visibles de moi seul jusqu'à la révélation */
+.ar-committed { position: relative; width: 118px; height: 170px; }
+.ar-committed .ar-card { position: absolute; left: 0; top: 0; scale: .72; transform-origin: 50% 0;
+  translate: calc(var(--k) * 26px) calc(var(--k) * 14px); rotate: calc(var(--k) * 5deg - 4deg); box-shadow: 0 0 0 3px var(--tone), 0 0 18px rgba(241,195,74,.5); }
