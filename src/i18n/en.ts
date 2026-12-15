@@ -47,7 +47,7 @@ export const en: Dict = {
     'shop.pack.hero': 'Hero pack', 'shop.pack.hero.sub': '5 cards, including 1 exclusive to your hero',
     'shop.pack.mega': 'Mega pack', 'shop.pack.mega.sub': '12 cards, at least 1 striped or better',
     'shop.skins': 'Hero skins', 'shop.skins.sub': "Changes your hero's look in battle. No effect on gameplay.",
-    'skin.magma': 'Magma Colossus', 'skin.neon': 'Neon Assassin', 'skin.givre': 'Frost Druid',
+    'skin.magma': 'Magma Colossus', 'skin.tortue': 'Turtle Colossus', 'skin.neon': 'Neon Assassin', 'skin.givre': 'Frost Druid',
     'shop.finishes': 'Card finishes', 'shop.finishes.sub': 'Same card, same effect: only the look changes.',
     'fin.normal': 'Standard', 'fin.stripe': 'Striped', 'fin.holo': 'Holographic', 'fin.full': 'Full art',
     'fin.fullHint': 'Hover to read the text', 'shop.packOnly': 'Packs only', 'shop.base': 'Base',

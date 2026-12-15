@@ -481,3 +481,26 @@ export const ICON_CASH = sprite([
   '................',
   '................',
 ], 'cash');
+
+/** Sprites propres à certains skins (sinon le skin recolore le sprite de base). */
+export const SKIN_ICON: Record<string, string> = {
+  // Colosse tortue : tête verte, bandeau bleu, yeux blancs.
+  tortue: sprite([
+    '................',
+    '....kkkkkkkk....',
+    '...kPPPPPPPPk...',
+    '..kPgggPPPPPpk..',
+    '..kPgPPPPPPPpk..',
+    '..kBBBBBBBBBBk..',
+    '..kBwwBBBBwwBk..',
+    '..kBBBBBBBBBBk..',
+    '..kPPPPPPPPPpk..',
+    '..kPpkkkkkkppk..',
+    '..kPPPPPPPPppk..',
+    '.kkkPPPPPPppkkk.',
+    'kPPPkkkkkkkkpppk',
+    'kPgPPPPPPPPPpppk',
+    'kPPPPPPPPPPppppk',
+    'kkkkkkkkkkkkkkkk',
+  ]),
+};
