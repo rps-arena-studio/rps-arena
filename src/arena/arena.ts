@@ -95,6 +95,11 @@ class ArenaGame {
   private me: Side = 0;
   private foe: Side = 1;
   private sel: Selection = { target: { type: 'hero' }, ult: false };
+  /** Emplacement (0 devant, 1 milieu, 2 fond) occupé par chaque créature, par uid. Purement visuel. */
+  private slotOf = new Map<number, number>();
+  /** Emplacement choisi pour la créature qu'on va jouer cette manche. */
+  private pendingSlot: number | undefined;
+  private suppressClick = 0;
   private phase: 'intro' | 'decide' | 'resolve' | 'over' = 'intro';
   private roundStart = 0;
   private botChoice: Choice | null = null;
@@ -171,7 +176,7 @@ class ArenaGame {
       <div class="ar-history s${side}" id="arHist${side}"></div>`;
     const pads = (side: Side) => [0, 1, 2].map(i => {
       const p = slotPos(side, i);
-      return `<div class="ar-pad s${side}" style="left:${p.x}px;top:${p.y}px;--s:${p.s}"></div>`;
+      return `<div class="ar-pad s${side}" data-slot="${i}" style="left:${p.x}px;top:${p.y}px;--s:${p.s}"></div>`;
     }).join('');
     const heroEl = (side: Side, h: HeroDef) => `
       <div class="ar-hero s${side} sym-${h.sym} ${side === 1 ? 'ar-target' : ''}" id="arH${side}" style="left:${HERO_POS[side][0]}px;top:${HERO_POS[side][1]}px;z-index:${HERO_POS[side][1]}">
@@ -219,6 +224,7 @@ class ArenaGame {
     st.addEventListener('click', e => {
       const el = e.target as HTMLElement;
       const q = (s: string) => el.closest<HTMLElement>(s);
+      if (performance.now() < this.suppressClick) return; // fin d'un glisser-déposer
       if (q('#arQuit')) { sfx.click(); return this.onQuit(); }
       const act = q('[data-act]')?.dataset.act;
       if (act === 'again') { sfx.lock(); return this.onAgain(); }
@@ -241,7 +247,112 @@ class ArenaGame {
       st.style.setProperty('--px', (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3));
       st.style.setProperty('--py', (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
     });
+    st.addEventListener('pointerdown', e => this.dragStart(e));
     addEventListener('keydown', this.keyHandler);
+  }
+
+  /** Glisser-déposer d'une carte créature sur un emplacement libre de son côté de l'arène. */
+  private dragStart(e: PointerEvent) {
+    if (this.phase !== 'decide' || e.button !== 0) return;
+    const cardEl = (e.target as HTMLElement).closest<HTMLElement>('#arCards [data-card]');
+    if (!cardEl) return;
+    const i = Number(cardEl.dataset.card);
+    const id = this.g.players[this.me].hand[i];
+    const def = CARDS[id];
+    if (def.kind !== 'unit' || !def.unit || cardBlockReason(this.g, this.me, i, this.sel.target)) return;
+    const st = this.st;
+    const sx = e.clientX, sy = e.clientY;
+    let ghost: HTMLElement | null = null;
+    let slot: number | undefined;
+    const toStage = (x: number, y: number) => {
+      const r = st.getBoundingClientRect();
+      const k = 1280 / r.width;
+      return { x: (x - r.left) * k, y: (y - r.top) * k };
+    };
+    const free = () => [0, 1, 2].filter(k => !this.usedSlots(this.me).has(k));
+    const pads = () => st.querySelectorAll<HTMLElement>(`.ar-pad.s${this.me}`);
+    const move = (ev: PointerEvent) => {
+      if (!ghost) {
+        if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 8) return;
+        ghost = document.createElement('div');
+        ghost.className = `ar-drag s${this.me} sym-${def.unit!.sym ?? 'N'}`;
+        ghost.innerHTML = cardHTML(id) + `<div class="ar-dragunit">${CREATURE_ART[def.unit!.ability]}</div>`;
+        st.appendChild(ghost);
+        cardEl.classList.add('dragging');
+        st.classList.add('dragging-unit');
+        const f = free();
+        pads().forEach(p => p.classList.toggle('drop', f.includes(Number(p.dataset.slot))));
+        sfx.click();
+      }
+      const p = toStage(ev.clientX, ev.clientY);
+      slot = undefined;
+      let best = 95;
+      for (const k of free()) {
+        const s = slotPos(this.me, k);
+        const d = Math.hypot(p.x - s.x, p.y - (s.y - 40));
+        if (d < best) { best = d; slot = k; }
+      }
+      ghost.classList.toggle('board', slot !== undefined || p.y < 540);
+      ghost.classList.toggle('snap', slot !== undefined);
+      if (slot !== undefined) {
+        const s = slotPos(this.me, slot);
+        ghost.style.left = `${s.x}px`;
+        ghost.style.top = `${s.y}px`;
+        ghost.style.setProperty('--s', String(s.s));
+      } else {
+        ghost.style.left = `${p.x}px`;
+        ghost.style.top = `${p.y + 60}px`;
+        ghost.style.setProperty('--s', '0.9');
+      }
+      pads().forEach(el => el.classList.toggle('hover', Number(el.dataset.slot) === slot));
+    };
+    const up = () => {
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', up);
+      removeEventListener('pointercancel', up);
+      if (!ghost) return; // simple clic : géré par l'événement click
+      ghost.remove();
+      cardEl.classList.remove('dragging');
+      st.classList.remove('dragging-unit');
+      pads().forEach(p => p.classList.remove('drop', 'hover'));
+      this.suppressClick = performance.now() + 300;
+      if (slot !== undefined && this.phase === 'decide') this.pickCard(i, slot);
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', up);
+    addEventListener('pointercancel', up);
+  }
+
+  private usedSlots(side: Side): Set<number> {
+    const used = new Set<number>();
+    for (const u of this.g.players[side].units) { const k = this.slotOf.get(u.uid); if (k !== undefined) used.add(k); }
+    return used;
+  }
+
+  /** Emplacement d'une créature : celui qu'elle a déjà, sinon celui choisi au glisser-déposer, sinon le premier libre. */
+  private slotFor(side: Side, uid: number, units: { uid: number }[]): number {
+    const has = this.slotOf.get(uid);
+    if (has !== undefined) return has;
+    const used = new Set(units.map(u => this.slotOf.get(u.uid)).filter((k): k is number => k !== undefined));
+    let k = side === this.me && this.pendingSlot !== undefined && !used.has(this.pendingSlot) ? this.pendingSlot : [0, 1, 2].find(n => !used.has(n)) ?? 0;
+    if (side === this.me) this.pendingSlot = undefined;
+    this.slotOf.set(uid, k);
+    return k;
+  }
+
+  /** Aperçu à 50 % de la créature qu'on s'apprête à poser. */
+  private renderGhost() {
+    this.st.querySelector('#arUnits .ar-ghost')?.remove();
+    const i = this.sel.card;
+    if (this.phase !== 'decide' || i === undefined || this.pendingSlot === undefined) return;
+    const def = CARDS[this.g.players[this.me].hand[i]];
+    if (!def.unit) return;
+    const pos = slotPos(this.me, this.pendingSlot);
+    const el = document.createElement('div');
+    el.className = `ar-unit s${this.me} sym-${def.unit.sym ?? 'N'} ar-ghost`;
+    el.style.cssText = `left:${pos.x}px;top:${pos.y}px;z-index:${pos.y};--s:${pos.s}`;
+    el.innerHTML = `<div class="ar-shadow"></div><div class="ar-sprite"><div class="ar-body">${CREATURE_ART[def.unit.ability]}</div></div>`;
+    $('#arUnits', this.st).appendChild(el);
   }
 
   private onKey(e: KeyboardEvent) {
@@ -270,8 +381,8 @@ class ArenaGame {
     this.renderDecision();
   }
 
-  private pickCard(i: number) {
-    if (this.sel.card === i) { this.sel.card = undefined; sfx.click(); return this.renderDecision(); }
+  private pickCard(i: number, slot?: number) {
+    if (this.sel.card === i && slot === undefined) { this.sel.card = undefined; this.pendingSlot = undefined; sfx.click(); return this.renderDecision(); }
     const id = this.g.players[this.me].hand[i];
     let why = cardBlockReason(this.g, this.me, i, this.sel.target);
     // Une carte qui vise une créature choisit d'elle-même la première créature adverse.
@@ -283,7 +394,9 @@ class ArenaGame {
     if (why) { this.toast(why); sfx.tie(); return; }
     this.sel.card = i;
     this.sel.trapSym = undefined;
-    sfx.select();
+    const free = [0, 1, 2].filter(k => !this.usedSlots(this.me).has(k));
+    this.pendingSlot = CARDS[id].unit ? (slot !== undefined && free.includes(slot) ? slot : free[0]) : undefined;
+    slot !== undefined ? sfx.summon() : sfx.select();
     $('#arTrap', this.st).hidden = !CARDS[id].needsSym;
     this.renderDecision();
   }
@@ -348,7 +461,7 @@ class ArenaGame {
     const host = $('#arUnits', this.st);
     const alive = new Set<string>();
     for (const side of [0, 1] as Side[]) {
-      players[side].units.forEach((u, i) => {
+      players[side].units.forEach(u => {
         const key = String(u.uid);
         alive.add(key);
         let el = host.querySelector<HTMLElement>(`[data-uid="${key}"]`);
@@ -362,7 +475,7 @@ class ArenaGame {
             <div class="ar-plaque">${u.sym ? `<span class="ar-mini sym-${u.sym}">${HAND_ART[u.sym]}</span><span class="ar-arrow"></span>` : ''}<span class="ar-glyph">${EFFECT_GLYPH[u.ability]}</span><b></b></div>`;
           host.appendChild(el);
         }
-        const pos = slotPos(side, i);
+        const pos = slotPos(side, this.slotFor(side, u.uid, players[side].units));
         el.style.left = `${pos.x}px`;
         el.style.top = `${pos.y}px`;
         el.style.zIndex = String(pos.y);
@@ -371,7 +484,7 @@ class ArenaGame {
         $('b', el).textContent = String(Math.max(0, u.hp));
       });
     }
-    host.querySelectorAll<HTMLElement>('.ar-unit').forEach(el => { if (!alive.has(el.dataset.uid!)) el.remove(); });
+    host.querySelectorAll<HTMLElement>('.ar-unit:not(.ar-ghost)').forEach(el => { if (!alive.has(el.dataset.uid!)) el.remove(); });
     this.renderTargets();
   }
 
@@ -405,6 +518,7 @@ class ArenaGame {
     this.renderHud(this.g.players[this.me], this.me);
     this.setHand(this.me, this.sel.sym ?? null, this.sel.sym ? 'preview' : 'waiting');
     if (this.sel.card === undefined) $('#arTrap', this.st).hidden = true;
+    this.renderGhost();
     this.st.querySelectorAll<HTMLElement>('#arTrap [data-trap]').forEach(b =>
       b.classList.toggle('on', b.dataset.trap === (this.sel.trapSym ?? this.sel.sym)));
   }
@@ -470,6 +584,7 @@ class ArenaGame {
   private beginDecision(at: number) {
     this.phase = 'decide';
     this.sel = { target: { type: 'hero' }, ult: false };
+    this.pendingSlot = undefined;
     this.roundStart = Math.max(at, performance.now() - 200);
     this.lastTick = -1;
     this.botChoice = aiChoose(this.g, this.foe, this.diff, this.rng);
@@ -509,6 +624,7 @@ class ArenaGame {
 
   private async resolve() {
     this.phase = 'resolve';
+    this.renderGhost();
     this.st.classList.remove('deciding');
     $('#arTrap', this.st).hidden = true;
     if (!this.sel.sym) {

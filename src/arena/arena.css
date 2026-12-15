@@ -273,3 +273,20 @@ body.arena-on #wrap, body.arena-on #bg, body.arena-on .crt { display: none; }
 .ar-bar span { width: 70px; text-align: right; font: 700 13px 'Cinzel', serif; }
 .ar-bar i { height: 12px; border-radius: 6px; background: var(--tone); }
 .ar-bar b { font: 700 13px 'Cinzel', serif; }
+
+/* --- Glisser-déposer des créatures */
+.ar-handcards { touch-action: none; }
+.ar-stage.deciding .ar-handcards .ar-card.k-unit, .ar-stage.deciding .ar-handcards .ar-card[class*="sym-"] { cursor: grab; }
+.ar-stage.dragging-unit, .ar-stage.dragging-unit * { cursor: grabbing !important; }
+.ar-handcards .ar-card.dragging { opacity: .25; }
+.ar-drag { position: absolute; z-index: 1050; width: 140px; height: 140px; pointer-events: none;
+  transform: translate(-50%, -100%) scale(var(--s, 1)); transform-origin: 50% 100%; }
+.ar-drag .ar-card { position: absolute; left: 50%; bottom: 0; translate: -50% 0; scale: .62; transform-origin: 50% 100%; transition: opacity .12s; }
+.ar-drag .ar-dragunit { position: absolute; inset: 0; opacity: 0; transition: opacity .12s; }
+.ar-drag.board .ar-card { opacity: 0; }
+.ar-drag.board .ar-dragunit { opacity: .5; }
+.ar-drag.snap .ar-dragunit { opacity: .65; filter: drop-shadow(0 0 10px #f1c34a); }
+.ar-pad.drop { border: 3px dashed rgba(241, 195, 74, .7); animation: ar-pulse 1s ease-in-out infinite; }
+.ar-pad.hover { border: 3px solid #f1c34a; animation: none; background: radial-gradient(closest-side, rgba(241, 195, 74, .4), transparent); }
+.ar-ghost { opacity: .5; pointer-events: none; }
+.ar-ghost .ar-body { animation: none; filter: drop-shadow(0 0 8px #f1c34a); }
