@@ -92,6 +92,8 @@ export class GameView {
     private diff: Difficulty,
     private onHeat: (h: number) => void,
     private onEnd: (r: MatchResult) => void,
+    /** Deck construit par le joueur (sinon le deck de départ du héros). */
+    private deck?: readonly string[],
   ) {
     stage.innerHTML = this.layout();
     this.fx = new Fx($<HTMLCanvasElement>('#fx', stage), stage);
@@ -101,7 +103,7 @@ export class GameView {
   async start() {
     const seed = (Math.random() * 2 ** 32) >>> 0;
     this.rng = { seed: seed ^ 0x9e3779b9 };
-    this.g = newGame([this.hero, this.foeHero], seed);
+    this.g = newGame([this.hero, this.foeHero], seed, [this.deck]);
     this.onHeat(0);
     // Avant le chrono : face-à-face des héros, mulligan, puis 3, 2, 1, Fight!
     this.stage.classList.add('pregame');

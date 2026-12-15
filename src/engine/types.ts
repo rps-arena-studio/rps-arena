@@ -131,6 +131,10 @@ export const ROUND_SECONDS = TIMING.choose + TIMING.reveal;
 export const MATCH_SECONDS = ROUND_SECONDS * TIMING.rounds;
 
 export const RULES = {
+  /** Taille exacte d'un deck. */
+  deckSize: 12,
+  /** Exemplaires maximum d'une même carte dans un deck. */
+  maxCopies: 2,
   baseDamage: 5,
   affinityBonus: 2,
   maxUnits: 3,

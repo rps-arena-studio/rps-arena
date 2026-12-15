@@ -6,9 +6,28 @@ import {
   type Side, type Step, type Target, type Unit,
 } from './types';
 
-function makePlayer(hero: HeroId, rngState: { seed: number }): PlayerState {
+/**
+ * Vérifie un deck construit par un joueur. Renvoie la liste des problèmes (vide = deck valide).
+ * Le serveur en ligne devra refuser tout deck invalide.
+ */
+export function deckProblems(hero: HeroId, deck: readonly string[]): string[] {
+  const out: string[] = [];
+  if (deck.length !== RULES.deckSize) out.push(`Le deck doit contenir ${RULES.deckSize} cartes (${deck.length} actuellement).`);
+  const count = new Map<string, number>();
+  for (const id of deck) count.set(id, (count.get(id) ?? 0) + 1);
+  for (const [id, n] of count) {
+    const c = CARDS[id];
+    if (!c) { out.push(`Carte inconnue : ${id}.`); continue; }
+    if (c.hero && c.hero !== hero) out.push(`${c.name} est réservée à ${HEROES[c.hero].name}.`);
+    if (n > RULES.maxCopies) out.push(`${c.name} : ${RULES.maxCopies} exemplaires maximum.`);
+  }
+  return out;
+}
+
+function makePlayer(hero: HeroId, rngState: { seed: number }, custom?: readonly string[]): PlayerState {
   const def = HEROES[hero];
-  const deck = shuffle(def.deck, rngState);
+  const list = custom && deckProblems(hero, custom).length === 0 ? custom : def.deck;
+  const deck = shuffle([...list], rngState);
   return {
     hero, hp: def.hp, maxHp: def.hp, energy: RULES.startEnergy, ult: 0,
     deck: deck.slice(RULES.startHand), hand: deck.slice(0, RULES.startHand),
@@ -16,10 +35,11 @@ function makePlayer(hero: HeroId, rngState: { seed: number }): PlayerState {
   };
 }
 
-export function newGame(heroes: [HeroId, HeroId], seed = Date.now() >>> 0): GameState {
+/** `decks` : decks construits (facultatif). Un deck absent ou invalide est remplacé par celui du héros. */
+export function newGame(heroes: [HeroId, HeroId], seed = Date.now() >>> 0, decks: [(readonly string[])?, (readonly string[])?] = []): GameState {
   const rng = { seed };
-  const p0 = makePlayer(heroes[0], rng);
-  const p1 = makePlayer(heroes[1], rng);
+  const p0 = makePlayer(heroes[0], rng, decks[0]);
+  const p1 = makePlayer(heroes[1], rng, decks[1]);
   return { round: 1, players: [p0, p1], winner: null, nextUid: 1, seed: rng.seed, sdRounds: 0 };
 }
 

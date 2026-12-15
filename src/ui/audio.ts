@@ -159,5 +159,7 @@ export const sfx = {
   count: () => { thump(0.35, 0.22, 220); note(98, 0.45, { vol: 0.14, slide: -30 }); note(196, 0.3, { type: 'triangle', vol: 0.05 }); },
   /** Le gros coup du « Fight! ». */
   fight: () => { thump(0.7, 0.3, 320); note(73, 0.8, { vol: 0.16, slide: -20 }); chord([392, 523, 659, 784, 1046], 0.9, 0.05, 0.03); },
+  /** Petit jingle provisoire de l'écran titre, en attendant le vrai. */
+  jingle: () => { thump(0.3, 0.2, 260); chord([392, 523, 659, 784], 0.5, 0.06, 0.09); note(1046, 0.6, { vol: 0.05, delay: 0.42 }); },
   trap: () => { note(740, 0.12, { vol: 0.06 }); note(554, 0.2, { vol: 0.06, delay: 0.08 }); },
 };

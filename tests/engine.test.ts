@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSuddenDeath, mulligan, newGame, resolveRound, startRound, timeLeft } from '../src/engine/engine';
+import { deckProblems, isSuddenDeath, mulligan, newGame, resolveRound, startRound, timeLeft } from '../src/engine/engine';
 import { aiChoose } from '../src/engine/ai';
 import { HEROES } from '../src/engine/data';
 import { ROUND_SECONDS, TIMING, type GameState, type Side } from '../src/engine/types';
@@ -218,5 +218,29 @@ describe('mulligan', () => {
     mulligan(a, 0, [0, 1, 2]);
     mulligan(b, 0, [0, 1, 2]);
     expect(a.players[0].deck).toEqual(b.players[0].deck);
+  });
+});
+
+describe('Decks construits', () => {
+  it('les decks de départ des héros sont valides', () => {
+    for (const h of ['colosse', 'assassin', 'druide'] as const) expect(deckProblems(h, HEROES[h].deck)).toEqual([]);
+  });
+
+  it('refuse mauvaise taille, 3 exemplaires et carte d’un autre héros', () => {
+    expect(deckProblems('colosse', HEROES.colosse.deck.slice(0, 11)).length).toBe(1);
+    const triple = [...HEROES.colosse.deck.slice(0, 9), 'eclair', 'eclair', 'eclair'];
+    expect(deckProblems('colosse', triple).some(p => p.includes('maximum'))).toBe(true);
+    const voleur = [...HEROES.colosse.deck.slice(0, 11), 'dague'];
+    expect(deckProblems('colosse', voleur).some(p => p.includes('réservée'))).toBe(true);
+    expect(deckProblems('colosse', [...HEROES.colosse.deck.slice(0, 11), 'inconnue']).length).toBe(1);
+  });
+
+  it('newGame utilise le deck construit, et retombe sur le deck du héros s’il est invalide', () => {
+    const perso = ['eclair', 'eclair', 'bouclier', 'bouclier', 'feinte', 'feinte', 'golem', 'golem', 'dryade', 'dryade', 'charge', 'charge'];
+    const g = newGame(['colosse', 'druide'], 5, [perso]);
+    const p = g.players[0];
+    expect([...p.hand, ...p.deck].sort()).toEqual([...perso].sort());
+    const h = newGame(['colosse', 'druide'], 5, [['eclair']]);
+    expect([...h.players[0].hand, ...h.players[0].deck].sort()).toEqual([...HEROES.colosse.deck].sort());
   });
 });
