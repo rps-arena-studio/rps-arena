@@ -21,7 +21,7 @@ export const CARDS: Record<string, CardDef> = {
   },
   sentinelle: {
     id: 'sentinelle', name: 'Sentinelle', kind: 'unit', cost: 2,
-    text: 'Garde : les attaques du duel qui visent ton héros la frappent d’abord (pas les sorts ni les pièges).',
+    text: 'Garde : les attaques du duel qui visent ton héros la frappent d’abord.',
     unit: { sym: null, hp: 5, ability: 'sentinelle' },
   },
   eclair: {

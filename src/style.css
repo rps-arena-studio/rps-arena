@@ -7,7 +7,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a18; color: var(--txt);
   font: 500 15px/1.35 'Jersey 10', system-ui, sans-serif; user-select: none; }
-button { font: inherit; color: inherit; cursor: pointer; }
+button { font: inherit; color: inherit; cursor: var(--cur-hot); }
 button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cost { font-family: 'Jersey 10', 'Jersey 10', system-ui, sans-serif; font-weight: 400; }
 .ico { width: 100%; height: 100%; display: block; overflow: visible; }
@@ -58,7 +58,7 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 
 .hpanel { position: absolute; left: 14px; width: 290px; background: var(--panel); border: 3px solid var(--edge); border-radius: 0;
   box-shadow: 0 5px 0 var(--ink); padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; }
-.hpanel.foe { top: 12px; cursor: crosshair; }
+.hpanel.foe { top: 12px; cursor: var(--cur-aim); }
 .hpanel.me { bottom: 12px; }
 .hpanel.targeted { border-color: var(--red); box-shadow: 0 5px 0 var(--ink), 0 0 24px #ff4d6d88; }
 .htop { display: flex; gap: 10px; align-items: center; }
@@ -79,13 +79,13 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .energy b { width: 17px; height: 17px; opacity: .18; filter: grayscale(1); }
 .energy b.on { opacity: 1; filter: none; }
 .tagx { margin-left: 6px; font-size: 11px; font-weight: 700; background: var(--c-S); color: var(--ink); border-radius: 0; padding: 0 5px; }
-.ultbar { position: relative; height: 26px; padding: 0; background: #0c0918; border: 3px solid var(--ink); border-radius: 0; overflow: hidden; cursor: default; text-align: left; }
+.ultbar { position: relative; height: 26px; padding: 0; background: #0c0918; border: 3px solid var(--ink); border-radius: 0; overflow: hidden; cursor: var(--cur); text-align: left; }
 .ultbar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #7a5cff, #c86bff); transition: width .35s; }
 .ultbar span { position: relative; padding: 0 8px; font-size: 13px; font-weight: 700; text-shadow: 0 1px 0 var(--ink); }
 .ultbar b { font-family: 'Jersey 10', sans-serif; font-weight: 400; }
 .ultbar.ready i { background: linear-gradient(90deg, #ffd166, #ff9a3c); }
 .ultbar.ready span { color: var(--ink); text-shadow: none; }
-.ultbar.ready.mine { cursor: pointer; animation: pulse .5s infinite alternate; }
+.ultbar.ready.mine { cursor: var(--cur-hot); animation: pulse .5s infinite alternate; }
 .ultbar.armed { box-shadow: 0 0 0 3px var(--gold), 0 0 22px var(--gold); animation: none; }
 .portrait { cursor: help; }
 .ptip { display: none; position: absolute; left: -4px; width: 270px; z-index: 30; padding: 8px 10px; text-align: left; pointer-events: none;
@@ -117,15 +117,16 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .unit.sym-R .face { background: linear-gradient(160deg, #a85a22, #4a2816); }
 .unit.sym-P .face { background: linear-gradient(160deg, #26935a, #133a24); }
 .unit.sym-S .face { background: linear-gradient(160deg, #a8266c, #4a1238); }
-.row.foe .unit:not(.empty) { cursor: crosshair; }
+.row.foe .unit:not(.empty) { cursor: var(--cur-aim); }
 .unit .uname { font: 400 13px 'Jersey 10', sans-serif; text-shadow: 0 2px 0 var(--ink); }
 .unit .uart { width: 64px; height: 64px; }
 .unit .ueff { font-size: 12px; line-height: 1.2; text-align: center; font-weight: 700; color: #fff; background: #0007; border-radius: 0; padding: 3px 5px; }
 .unit .res { position: absolute; left: -10px; top: -10px; width: 34px; height: 34px; background: var(--ink); border-radius: 50%; padding: 4px; }
 .unit .res.guard { display: grid; place-items: center; background: #9aa7ff; color: var(--ink); font: 400 15px 'Jersey 10', sans-serif; border: 3px solid var(--ink); }
-.unit .uhp { position: absolute; right: -10px; bottom: -10px; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
-  background: #e0304f; border: 3px solid var(--ink); font: 400 17px 'Jersey 10', sans-serif; text-shadow: 0 2px 0 var(--ink); }
-.unit.hurt .uhp { background: #ff9a3c; }
+.unit .uhp { position: absolute; right: -12px; bottom: -12px; width: 42px; height: 42px; display: grid; place-items: center; filter: drop-shadow(2px 2px 0 #000); }
+.unit .uhp .heart { position: absolute; inset: 0; width: 100%; height: 100%; }
+.unit .uhp b { position: relative; margin: -6px 0 0 -2px; font: 400 18px 'Jersey 10', sans-serif; color: #fff; text-shadow: 0 2px 0 var(--ink), 1px 0 0 var(--ink), -1px 0 0 var(--ink); }
+.unit.hurt .uhp b { color: var(--gold); }
 .unit.targeted .face { box-shadow: 0 5px 0 var(--ink), 0 0 22px #ff4d6d; }
 .unit.summoned { animation: pop .3s cubic-bezier(.3, 1.6, .5, 1); }
 .unit.dying { animation: die .3s forwards; }
@@ -215,7 +216,7 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 
 /* Ta main : en bas à droite, elle ne monte jamais sur le plateau. Le texte se lit dans l'aperçu. */
 .hand { position: absolute; left: 990px; top: 596px; width: 290px; height: 130px; }
-.hand .card { position: absolute; width: 104px; height: 144px; left: calc(var(--i) * (150px / max(1, var(--n) - 1))); top: 0; cursor: pointer;
+.hand .card { position: absolute; width: 104px; height: 144px; left: calc(var(--i) * (150px / max(1, var(--n) - 1))); top: 0; cursor: var(--cur-hot);
   transform: rotate(calc((var(--i) - (var(--n) - 1) / 2) * 4deg)); transform-origin: 50% 140%; }
 .hand .card .face { transition: transform .12s ease-out, translate .15s; padding: 5px 6px; }
 .hand .card .ctext { display: none; }
@@ -239,7 +240,7 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .trap-pick p { margin: 0; font-size: 14px; color: var(--txt); }
 .tp-row { display: flex; gap: 10px; }
 .tp { width: 78px; height: 92px; border: 4px solid var(--ink); border-radius: 0; padding: 6px 6px 2px; background: #241b48; color: var(--txt);
-  display: flex; flex-direction: column; align-items: center; gap: 2px; box-shadow: 0 4px 0 var(--ink); cursor: pointer; transition: translate .08s; }
+  display: flex; flex-direction: column; align-items: center; gap: 2px; box-shadow: 0 4px 0 var(--ink); cursor: var(--cur-hot); transition: translate .08s; }
 .tp svg, .tp .ico { width: 54px; height: 54px; }
 .tp b { font: 400 16px/1 'Jersey 10', sans-serif; }
 .tp:hover { translate: 0 -3px; background: #34286a; }
@@ -249,7 +250,7 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .btn { border: 4px solid var(--ink); border-radius: 0; box-shadow: 0 5px 0 var(--ink); padding: 8px 14px; font-size: 16px;
   background: var(--gold); color: var(--ink); transition: translate .08s, box-shadow .08s; }
 .btn:active:not(:disabled) { translate: 0 4px; box-shadow: 0 1px 0 var(--ink); }
-.btn:disabled { filter: grayscale(1) brightness(.6); cursor: default; }
+.btn:disabled { filter: grayscale(1) brightness(.6); cursor: var(--cur); }
 .btn.ghost { background: #2a2050; color: var(--txt); }
 
 .bar { display: grid; grid-template-columns: 64px 1fr 42px; align-items: center; gap: 8px; height: 22px; margin: 4px 0; font-size: 13px; }
@@ -343,7 +344,7 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .settings { min-width: 520px; }
 .set-row { display: grid; grid-template-columns: 170px 1fr 64px; align-items: center; gap: 16px; margin: 18px 0; font-size: 18px; }
 .set-row b { text-align: right; }
-.set-row input[type=range] { accent-color: var(--gold); width: 100%; cursor: pointer; }
+.set-row input[type=range] { accent-color: var(--gold); width: 100%; cursor: var(--cur-hot); }
 .set-row .langs { grid-column: 2 / 4; display: flex; gap: 10px; }
 .set-row .langs .fchip { font-size: 16px; padding: 6px 16px; }
 .btn.iconbtn { padding: 6px 10px; line-height: 0; }
@@ -358,7 +359,7 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .end h3 { margin: 10px 0 4px; font-size: 14px; color: var(--gold); text-align: left; }
 
 /* ------------------------------------------------------------ écran titre */
-.title-screen { position: relative; width: 1280px; height: 720px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; }
+.title-screen { position: relative; width: 1280px; height: 720px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: var(--cur-hot); }
 .title-screen.leaving { animation: titleOut .35s ease-in forwards; }
 .tri { position: absolute; width: 520px; height: 520px; animation: spin 24s linear infinite; opacity: .22; }
 .tri-sym { position: absolute; width: 150px; height: 150px; }
@@ -451,7 +452,7 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .b-pool { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .b-pool .hint { margin: 0 0 6px; }
 .poolgrid { display: flex; flex-wrap: wrap; gap: 14px 12px; align-content: flex-start; overflow: auto; padding: 8px 4px; }
-.poolcard { position: relative; cursor: pointer; }
+.poolcard { position: relative; cursor: var(--cur-hot); }
 .poolcard .card { transition: translate .12s, filter .12s; }
 .poolcard:hover .card { translate: 0 -6px; }
 .poolcard.maxed .card { filter: grayscale(.8) brightness(.55); }
@@ -469,11 +470,11 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .slots i.full { background: var(--gold); }
 .slots b { margin-left: 6px; font: 400 15px 'Jersey 10', sans-serif; }
 .b-list { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; display: flex; flex-direction: column; gap: 5px; }
-.b-list li { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border: 3px solid var(--ink); border-radius: 0; background: #2a2050; cursor: pointer; transition: translate .1s; }
+.b-list li { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border: 3px solid var(--ink); border-radius: 0; background: #2a2050; cursor: var(--cur-hot); transition: translate .1s; }
 .b-list li:hover { translate: -4px 0; filter: brightness(1.2); }
 .b-list li.k-spell { background: #1d3a6a; } .b-list li.k-trap { background: #4a2a5e; } .b-list li.k-relic { background: #5a4a1a; }
 .b-list li.sym-R { background: #6a3418; } .b-list li.sym-P { background: #16543a; } .b-list li.sym-S { background: #641848; }
-.b-list li.empty { cursor: default; background: none; border-style: dashed; color: var(--dim); }
+.b-list li.empty { cursor: var(--cur); background: none; border-style: dashed; color: var(--dim); }
 .lc { width: 26px; height: 26px; border-radius: 50%; background: #3a7bff; border: 2px solid var(--ink); display: grid; place-items: center; font: 400 14px 'Jersey 10', sans-serif; flex: none; }
 .li { width: 26px; height: 26px; flex: none; }
 .ln { flex: 1; font-weight: 700; }
@@ -612,7 +613,7 @@ html, body { font: 400 16px/1.2 'Jersey 10', system-ui, sans-serif; font-size-ad
 .board::after { border-top: 4px dotted #ffffff22; }
 .unit.empty { border-radius: 0; border: 3px dashed #ffffff33; background: #0000001f; }
 .unit .ueff { border-radius: 0; background: #f4ead8; color: var(--ink); border: 2px solid #000; font-weight: 700; }
-.unit .res, .unit .uhp, .portrait .aff { border-radius: 0 !important; box-shadow: 3px 3px 0 #000; }
+.unit .res, .portrait .aff { border-radius: 0 !important; box-shadow: 3px 3px 0 #000; }
 .hpanel, .clock { background: var(--dither), var(--panel); border: 4px solid var(--ink); box-shadow: var(--shine), var(--drop); }
 .hpanel.foe { background: var(--dither), #301634; }
 .portrait { border-width: 4px; image-rendering: pixelated; padding: 4px; background: var(--dither), #241640; }
@@ -696,7 +697,7 @@ body[data-screen=title] #sympat { opacity: .5; }
 .zoom { position: absolute; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
   background: #0a0612d9; animation: fadeIn .15s; }
 .zoom-card { position: relative; width: 343px; height: 478px; animation: zoomIn .35s cubic-bezier(.2, 1.6, .4, 1); }
-.card.zoomed { position: absolute; left: 0; top: 0; transform: scale(2.6); transform-origin: 0 0; cursor: default; }
+.card.zoomed { position: absolute; left: 0; top: 0; transform: scale(2.6); transform-origin: 0 0; cursor: var(--cur); }
 .card.zoomed .face { animation: idle 3.2s ease-in-out infinite; box-shadow: var(--shine), 4px 4px 0 #000c; }
 .kwtip { position: absolute; left: calc(100% + 28px); top: 40px; width: 300px; display: flex; flex-direction: column; gap: 10px;
   opacity: 0; translate: -12px 0; transition: opacity .15s, translate .15s; pointer-events: none; }
@@ -742,3 +743,10 @@ body[data-screen=title] #sympat { opacity: .5; }
   translate: calc(var(--top, 3) * 4px) calc(var(--top, 3) * -4px); font: 400 44px/1 'Jersey 10', sans-serif; color: #fff; text-shadow: 3px 3px 0 var(--ink), -1px -1px 0 var(--ink); }
 .pile span { font: 400 16px/1 'Jersey 10', sans-serif; color: var(--dim); text-shadow: 2px 2px 0 var(--ink); }
 .pregame .decks { opacity: 0; }
+/* Curseurs pixel maison (flèche blanche, main dorée sur ce qui se clique, viseur rouge pour cibler). */
+:root {
+  --cur: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='34' viewBox='0 0 12 17' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='2' height='1' fill='%2314101f'/%3E%3Crect x='0' y='1' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%23ffffff'/%3E%3Crect x='2' y='1' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='2' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='2' width='2' height='1' fill='%23ffffff'/%3E%3Crect x='3' y='2' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='3' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='3' width='3' height='1' fill='%23ffffff'/%3E%3Crect x='4' y='3' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='4' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='4' width='4' height='1' fill='%23ffffff'/%3E%3Crect x='5' y='4' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='5' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='5' width='5' height='1' fill='%23ffffff'/%3E%3Crect x='6' y='5' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='6' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='6' width='6' height='1' fill='%23ffffff'/%3E%3Crect x='7' y='6' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='7' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='7' width='7' height='1' fill='%23ffffff'/%3E%3Crect x='8' y='7' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='8' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='8' width='8' height='1' fill='%23ffffff'/%3E%3Crect x='9' y='8' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='9' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='9' width='9' height='1' fill='%23ffffff'/%3E%3Crect x='10' y='9' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='10' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='10' width='6' height='1' fill='%23ffffff'/%3E%3Crect x='7' y='10' width='5' height='1' fill='%2314101f'/%3E%3Crect x='0' y='11' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='11' width='3' height='1' fill='%23ffffff'/%3E%3Crect x='4' y='11' width='1' height='1' fill='%2314101f'/%3E%3Crect x='5' y='11' width='2' height='1' fill='%23ffffff'/%3E%3Crect x='7' y='11' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='12' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='12' width='2' height='1' fill='%23ffffff'/%3E%3Crect x='3' y='12' width='2' height='1' fill='%2314101f'/%3E%3Crect x='5' y='12' width='3' height='1' fill='%23ffffff'/%3E%3Crect x='8' y='12' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='13' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='13' width='1' height='1' fill='%23ffffff'/%3E%3Crect x='2' y='13' width='1' height='1' fill='%2314101f'/%3E%3Crect x='5' y='13' width='1' height='1' fill='%2314101f'/%3E%3Crect x='6' y='13' width='2' height='1' fill='%23ffffff'/%3E%3Crect x='8' y='13' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='14' width='2' height='1' fill='%2314101f'/%3E%3Crect x='5' y='14' width='1' height='1' fill='%2314101f'/%3E%3Crect x='6' y='14' width='3' height='1' fill='%23ffffff'/%3E%3Crect x='9' y='14' width='1' height='1' fill='%2314101f'/%3E%3Crect x='6' y='15' width='1' height='1' fill='%2314101f'/%3E%3Crect x='7' y='15' width='2' height='1' fill='%23ffffff'/%3E%3Crect x='9' y='15' width='1' height='1' fill='%2314101f'/%3E%3Crect x='6' y='16' width='3' height='1' fill='%2314101f'/%3E%3C/svg%3E") 1 1, default;
+  --cur-hot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='34' viewBox='0 0 12 17' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='2' height='1' fill='%2314101f'/%3E%3Crect x='0' y='1' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%23ffd166'/%3E%3Crect x='2' y='1' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='2' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='2' width='2' height='1' fill='%23ffd166'/%3E%3Crect x='3' y='2' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='3' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='3' width='3' height='1' fill='%23ffd166'/%3E%3Crect x='4' y='3' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='4' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='4' width='4' height='1' fill='%23ffd166'/%3E%3Crect x='5' y='4' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='5' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='5' width='5' height='1' fill='%23ffd166'/%3E%3Crect x='6' y='5' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='6' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='6' width='6' height='1' fill='%23ffd166'/%3E%3Crect x='7' y='6' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='7' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='7' width='7' height='1' fill='%23ffd166'/%3E%3Crect x='8' y='7' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='8' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='8' width='8' height='1' fill='%23ffd166'/%3E%3Crect x='9' y='8' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='9' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='9' width='9' height='1' fill='%23ffd166'/%3E%3Crect x='10' y='9' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='10' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='10' width='6' height='1' fill='%23ffd166'/%3E%3Crect x='7' y='10' width='5' height='1' fill='%2314101f'/%3E%3Crect x='0' y='11' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='11' width='3' height='1' fill='%23ffd166'/%3E%3Crect x='4' y='11' width='1' height='1' fill='%2314101f'/%3E%3Crect x='5' y='11' width='2' height='1' fill='%23ffd166'/%3E%3Crect x='7' y='11' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='12' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='12' width='2' height='1' fill='%23ffd166'/%3E%3Crect x='3' y='12' width='2' height='1' fill='%2314101f'/%3E%3Crect x='5' y='12' width='3' height='1' fill='%23ffd166'/%3E%3Crect x='8' y='12' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='13' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='13' width='1' height='1' fill='%23ffd166'/%3E%3Crect x='2' y='13' width='1' height='1' fill='%2314101f'/%3E%3Crect x='5' y='13' width='1' height='1' fill='%2314101f'/%3E%3Crect x='6' y='13' width='2' height='1' fill='%23ffd166'/%3E%3Crect x='8' y='13' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='14' width='2' height='1' fill='%2314101f'/%3E%3Crect x='5' y='14' width='1' height='1' fill='%2314101f'/%3E%3Crect x='6' y='14' width='3' height='1' fill='%23ffd166'/%3E%3Crect x='9' y='14' width='1' height='1' fill='%2314101f'/%3E%3Crect x='6' y='15' width='1' height='1' fill='%2314101f'/%3E%3Crect x='7' y='15' width='2' height='1' fill='%23ffd166'/%3E%3Crect x='9' y='15' width='1' height='1' fill='%2314101f'/%3E%3Crect x='6' y='16' width='3' height='1' fill='%2314101f'/%3E%3C/svg%3E") 1 1, pointer;
+  --cur-aim: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='26' viewBox='0 0 15 13' shape-rendering='crispEdges'%3E%3Crect x='5' y='0' width='5' height='1' fill='%2314101f'/%3E%3Crect x='4' y='1' width='1' height='1' fill='%2314101f'/%3E%3Crect x='5' y='1' width='5' height='1' fill='%23ff4d6d'/%3E%3Crect x='10' y='1' width='1' height='1' fill='%2314101f'/%3E%3Crect x='3' y='2' width='1' height='1' fill='%2314101f'/%3E%3Crect x='4' y='2' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='5' y='2' width='5' height='1' fill='%2314101f'/%3E%3Crect x='10' y='2' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='11' y='2' width='1' height='1' fill='%2314101f'/%3E%3Crect x='2' y='3' width='1' height='1' fill='%2314101f'/%3E%3Crect x='3' y='3' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='4' y='3' width='1' height='1' fill='%2314101f'/%3E%3Crect x='10' y='3' width='1' height='1' fill='%2314101f'/%3E%3Crect x='11' y='3' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='12' y='3' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='4' width='1' height='1' fill='%2314101f'/%3E%3Crect x='2' y='4' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='3' y='4' width='1' height='1' fill='%2314101f'/%3E%3Crect x='7' y='4' width='1' height='1' fill='%2314101f'/%3E%3Crect x='11' y='4' width='1' height='1' fill='%2314101f'/%3E%3Crect x='12' y='4' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='13' y='4' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='5' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='5' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='2' y='5' width='1' height='1' fill='%2314101f'/%3E%3Crect x='6' y='5' width='1' height='1' fill='%2314101f'/%3E%3Crect x='7' y='5' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='8' y='5' width='1' height='1' fill='%2314101f'/%3E%3Crect x='12' y='5' width='1' height='1' fill='%2314101f'/%3E%3Crect x='13' y='5' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='14' y='5' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='6' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='6' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='2' y='6' width='1' height='1' fill='%2314101f'/%3E%3Crect x='5' y='6' width='1' height='1' fill='%2314101f'/%3E%3Crect x='6' y='6' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='7' y='6' width='1' height='1' fill='%23ffffff'/%3E%3Crect x='8' y='6' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='9' y='6' width='1' height='1' fill='%2314101f'/%3E%3Crect x='12' y='6' width='1' height='1' fill='%2314101f'/%3E%3Crect x='13' y='6' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='14' y='6' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='7' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='7' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='2' y='7' width='1' height='1' fill='%2314101f'/%3E%3Crect x='6' y='7' width='1' height='1' fill='%2314101f'/%3E%3Crect x='7' y='7' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='8' y='7' width='1' height='1' fill='%2314101f'/%3E%3Crect x='12' y='7' width='1' height='1' fill='%2314101f'/%3E%3Crect x='13' y='7' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='14' y='7' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='8' width='1' height='1' fill='%2314101f'/%3E%3Crect x='2' y='8' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='3' y='8' width='1' height='1' fill='%2314101f'/%3E%3Crect x='7' y='8' width='1' height='1' fill='%2314101f'/%3E%3Crect x='11' y='8' width='1' height='1' fill='%2314101f'/%3E%3Crect x='12' y='8' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='13' y='8' width='1' height='1' fill='%2314101f'/%3E%3Crect x='2' y='9' width='1' height='1' fill='%2314101f'/%3E%3Crect x='3' y='9' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='4' y='9' width='1' height='1' fill='%2314101f'/%3E%3Crect x='10' y='9' width='1' height='1' fill='%2314101f'/%3E%3Crect x='11' y='9' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='12' y='9' width='1' height='1' fill='%2314101f'/%3E%3Crect x='3' y='10' width='1' height='1' fill='%2314101f'/%3E%3Crect x='4' y='10' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='5' y='10' width='5' height='1' fill='%2314101f'/%3E%3Crect x='10' y='10' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='11' y='10' width='1' height='1' fill='%2314101f'/%3E%3Crect x='4' y='11' width='1' height='1' fill='%2314101f'/%3E%3Crect x='5' y='11' width='5' height='1' fill='%23ff4d6d'/%3E%3Crect x='10' y='11' width='1' height='1' fill='%2314101f'/%3E%3Crect x='5' y='12' width='5' height='1' fill='%2314101f'/%3E%3C/svg%3E") 15 13, crosshair;
+}
+html, body { cursor: var(--cur); }
