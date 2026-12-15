@@ -238,7 +238,7 @@ function launch() {
   const foe = Math.random() < 0.25 ? d.hero : others[Math.floor(Math.random() * others.length)];
   setPresence('game');
   view = new GameView(stage, d.hero, foe, diff, h => bg.setHeat(h), end, d.cards, undefined, heroPic(d.hero, d.skin),
-    { pic: heroPic(profile.avatar.hero, profile.avatar.skin), name: myName(), title: myTitle(), frame: shownFrame(profile) || 'none' });
+    { pic: heroPic(profile.avatar.hero, profile.avatar.skin), name: myName(), title: myTitle(), frame: shownFrame(profile) || 'none' }, undefined, d.skin);
   void view.start();
 }
 
@@ -920,7 +920,7 @@ async function openOnline(matchId: string) {
   overlay.hidden = true;
   overlay.innerHTML = '';
   view = new GameView(stage, myHero, foeHero, diff, h => bg.setHeat(h), r => void onlineEnd(r, m), undefined, undefined, pic,
-    { pic: heroPic(profile.avatar.hero, profile.avatar.skin), name: myName(), title: myTitle(), frame: shownFrame(profile) || 'none' }, m);
+    { pic: heroPic(profile.avatar.hero, profile.avatar.skin), name: myName(), title: myTitle(), frame: shownFrame(profile) || 'none' }, m, d && d.hero === myHero ? d.skin : undefined);
   void view.start();
 }
 

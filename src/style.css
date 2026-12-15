@@ -1081,3 +1081,123 @@ i.dot.menu { background: #41e08a; box-shadow: 0 0 10px #41e08a; }
 .fin-pick button.fin-stripe:not(:disabled):not(.on) { color: #a8f5c0; }
 .fin-pick button.fin-holo:not(:disabled):not(.on) { color: #dcbcff; }
 .fin-pick button.fin-full:not(:disabled):not(.on) { color: var(--gold); }
+
+/* ============================================================ VUE ARÈNE
+   Les deux héros face à face (toi à gauche, l'adversaire à droite), leurs unités en arc devant eux,
+   le duel des symboles au centre, le chrono en haut. Seules les infos utiles restent à l'écran :
+   les détails (effets, passifs) se lisent au survol. */
+.field { position: absolute; inset: 0; pointer-events: none; }
+.field::before { content: ''; position: absolute; left: 0; right: 0; top: 330px; bottom: 0;
+  background: repeating-linear-gradient(0deg, #0000 0 22px, #ffffff08 22px 24px), var(--dither), linear-gradient(#2a1846, #160c28 60%, #0e0820);
+  border-top: 4px solid var(--ink); box-shadow: 0 -4px 0 #6a4ab0, inset 0 6px 0 #3a2466; }
+.field .mid { position: absolute; left: 638px; top: 336px; bottom: 0; width: 4px;
+  background: repeating-linear-gradient(#ffffff1c 0 10px, #0000 10px 20px); }
+.field .ring { position: absolute; left: 640px; top: 470px; width: 280px; height: 120px; translate: -50% -50%; border-radius: 50%;
+  border: 4px solid #ffffff1c; box-shadow: 0 0 0 4px #0002, inset 0 0 0 10px #ffffff07; background: #ffffff05; }
+
+/* Cadres des héros : en haut, de chaque côté. */
+#stage .hpanel { width: 330px; top: 12px; bottom: auto; padding: 8px 10px; gap: 6px; z-index: 6; }
+#stage .hpanel.me { left: 14px; }
+#stage .hpanel.foe { left: auto; right: 14px; }
+.hpanel.foe .htop { flex-direction: row-reverse; }
+.hpanel.foe .hinfo { align-items: flex-end; text-align: right; }
+.hpanel.foe .hp { width: 100%; }
+.hpanel.foe .hp i { inset: 0 0 0 auto; }
+.hpanel.foe .hp span { justify-content: flex-end; }
+.hpanel .portrait { width: 64px; height: 64px; }
+.hpanel .hist { justify-content: flex-start; min-height: 22px; }
+.hpanel.foe .hist { justify-content: flex-end; }
+.hpanel .chip { width: 22px; height: 22px; padding: 2px; }
+.hpanel .ultbar { height: 22px; }
+.hpanel .ultbar span { font-size: 12px; line-height: 16px; }
+.hpanel.foe .ptip { left: auto; right: -4px; }
+.portrait .ico.img, .ico.img { object-fit: contain; image-rendering: pixelated; }
+
+/* Chrono au centre, boutons à côté. */
+#stage .clock { position: absolute; left: 640px; top: 10px; translate: -50% 0; width: 250px; padding: 4px 8px 6px; z-index: 6; }
+#stage .clock .time { font-size: 40px; line-height: 1; }
+#stage .clock .round { margin: 0 0 2px; font-size: 12px; }
+#stage .clock .rt { width: 226px; }
+#stage .clock .rt-head span { font-size: 18px; } #stage .clock .rt-head b { font-size: 26px; }
+#stage .clock .rt-seg i { height: 12px; }
+#stage .clock .sd { min-height: 0; }
+#stage .side-bar { position: absolute; left: 774px; top: 14px; flex-direction: column; align-items: stretch; gap: 6px; z-index: 6; }
+#stage .foe-hand { position: absolute; right: 24px; top: 214px; flex: none; z-index: 6; }
+#stage .decks { left: 362px; top: 14px; width: auto; gap: 10px; scale: .5; transform-origin: 0 0; }
+
+/* Les héros en pied. */
+.fighter { position: absolute; top: 250px; width: 240px; height: 350px; z-index: 3; }
+.fighter.me { left: 50px; }
+.fighter.foe { left: 990px; cursor: var(--cur-aim); }
+.fighter .shadow { position: absolute; left: 50%; bottom: 4px; width: 170px; height: 26px; translate: -50% 0; border-radius: 50%; background: #0008; }
+.fighter .sprite { position: absolute; left: 50%; bottom: 16px; animation: breathe 2.4s steps(2, jump-none) infinite; }
+.fighter.foe .sprite { animation-delay: -1.2s; }
+.body-px { display: block; image-rendering: pixelated; transform: translateX(-50%) scale(3); transform-origin: 50% 100%; }
+.fighter.foe .body-px { transform: translateX(-50%) scale(-3, 3); }
+@keyframes breathe { 0%, 100% { translate: 0 0; } 50% { translate: 0 -3px; } }
+.fighter.targeted .sprite { filter: drop-shadow(3px 0 0 var(--red)) drop-shadow(-3px 0 0 var(--red)) drop-shadow(0 3px 0 var(--red)) drop-shadow(0 -3px 0 var(--red)); }
+.fighter.targeted::after { content: ''; position: absolute; left: 50%; bottom: 0; width: 200px; height: 40px; translate: -50% 0; border-radius: 50%;
+  border: 4px dotted var(--red); animation: aim .7s ease-in-out infinite alternate; }
+.fighter.low .sprite { animation: breathe 2.4s steps(2, jump-none) infinite, lowhp .5s steps(2) infinite; }
+@keyframes lowhp { 50% { filter: brightness(1.5) sepia(1) hue-rotate(-50deg) saturate(3); } }
+.fighter.ko .sprite { animation: none; rotate: -90deg; translate: 0 -40px; opacity: .5; transition: rotate .4s, opacity .4s; }
+.fighter.foe.ko .sprite { rotate: 90deg; }
+
+/* Le duel : vos deux symboles, en haut au centre. */
+.duel { position: absolute; left: 640px; top: 156px; translate: -50% 0; display: flex; align-items: center; gap: 12px; z-index: 4; }
+.duel .slot { width: 96px; height: 130px; }
+.duel .front .ico { height: 70px; }
+.act { position: absolute; top: 404px; width: 110px; height: 140px; z-index: 5; scale: .82; }
+.act.me { left: 518px; } .act.foe { left: 652px; }
+
+/* Unités : des mini-créatures sur socle, en arc devant leur héros. */
+.camp { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+#stage .camp .unit { position: absolute; width: 112px; height: 124px; pointer-events: auto; border: 0; background: none; border-radius: 0; }
+.camp.me .unit:nth-child(1) { left: 424px; top: 286px; } .camp.me .unit:nth-child(2) { left: 352px; top: 380px; } .camp.me .unit:nth-child(3) { left: 280px; top: 474px; }
+.camp.foe .unit:nth-child(1) { left: 744px; top: 286px; } .camp.foe .unit:nth-child(2) { left: 816px; top: 380px; } .camp.foe .unit:nth-child(3) { left: 888px; top: 474px; }
+.camp.foe .unit.creature { cursor: var(--cur-aim); }
+#stage .camp .unit.empty::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 8px; height: 26px; border-radius: 50%;
+  border: 3px dashed #ffffff26; background: #0002; }
+#stage.drag-unit #myUnits .unit.empty::after { border-color: var(--gold); background: #ffcc3318; animation: pulse .5s infinite alternate; }
+#stage #myUnits .unit.empty.over::after { background: #ffcc3355; scale: 1.1; }
+.creature .pedestal { position: absolute; left: 8px; right: 8px; bottom: 6px; height: 28px; border-radius: 50%; border: 4px solid var(--ink);
+  background: var(--dither), #4a3a7a; box-shadow: 0 4px 0 #0008; }
+.creature.sym-R .pedestal { background: var(--dither), #c45a1a; } .creature.sym-P .pedestal { background: var(--dither), #168a4e; }
+.creature.sym-S .pedestal { background: var(--dither), #b8166a; }
+.creature .uart { position: absolute; left: 16px; top: 2px; width: 80px; height: 80px; filter: drop-shadow(0 4px 0 #0006);
+  animation: hover 1.6s steps(2, jump-none) infinite; }
+.camp .unit:nth-child(2) .uart { animation-delay: -.5s; } .camp .unit:nth-child(3) .uart { animation-delay: -1.1s; }
+.camp.foe .creature .uart { scale: -1 1; }
+@keyframes hover { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
+#stage .creature .uname { position: absolute; left: 50%; bottom: -14px; translate: -50% 0; white-space: nowrap; font-size: 13px; line-height: 1;
+  padding: 2px 5px; background: var(--ink); color: var(--txt); text-transform: uppercase; }
+#stage .creature .res { left: -2px; top: 2px; width: 28px; height: 28px; padding: 3px; }
+#stage .creature .uhp { right: -4px; bottom: 6px; width: 36px; height: 36px; }
+#stage .creature .uhp b { font-size: 16px; }
+.creature.targeted .uart { filter: drop-shadow(3px 0 0 var(--red)) drop-shadow(-3px 0 0 var(--red)) drop-shadow(0 3px 0 var(--red)) drop-shadow(0 -3px 0 var(--red)); }
+#stage .unit.creature.ghost { display: block; border: 0; background: none; opacity: .65; animation: none; }
+#stage .unit.creature.ghost .pedestal { border-style: dashed; border-color: var(--gold); }
+
+/* Pierre, Feuille, Ciseaux : trois jetons ronds en bas à gauche. */
+#stage .syms { left: 22px; top: 612px; translate: none; gap: 12px; z-index: 7; }
+#stage .symcard { width: 96px; height: 96px; }
+#stage .symcard .face { border-radius: 50% !important; padding: 10px 6px 4px; justify-content: center; }
+#stage .symcard .ico { height: 48px; }
+#stage .symcard b { font-size: 12px; }
+#stage .symcard kbd { left: 50%; top: -14px; translate: -50% 0; background: var(--ink); color: #fff; padding: 0 5px; }
+
+/* Ta main : en bas, du centre vers la droite. */
+#stage .hand { left: 396px; top: 572px; width: 600px; height: 130px; z-index: 8; }
+#stage .hand .card { left: calc(var(--i) * min(112px, 480px / max(1, var(--n) - 1))); }
+
+/* Aperçu de la carte survolée : en bas à droite, net (pas d'agrandissement flou). */
+#stage .peek { position: absolute; right: 22px; bottom: 18px; width: 250px; display: grid; justify-items: end; pointer-events: none; z-index: 12; }
+#stage .peek:has(.trap-pick) { pointer-events: auto; }
+#stage .card.big { width: 200px; height: 280px; transform: none; }
+#stage .card.big .art { height: 84px; }
+#stage .card.big .cname { font-size: 20px; }
+#stage .card.big .ctext { font-size: 16px; line-height: 1.15; padding: 4px 6px; }
+#stage .card.big .ctag { font-size: 14px; }
+
+#stage .toast { top: 548px; }
+#stage.pregame .fighter, #stage.pregame .camp { opacity: .9; }

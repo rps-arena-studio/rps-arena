@@ -14,6 +14,8 @@ import type { OnlineLink } from '../net/match';
 import type { UiKey } from '../i18n/fr';
 import { heroPic } from './cosmetics';
 import { FRAMES } from './profile';
+import { heroBody } from './sprites';
+import { skinFilter } from './cosmetics';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel)!;
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -131,6 +133,8 @@ export class GameView {
     private ident?: { pic: string; name: string; title: string; frame: string },
     /** Partie en ligne : le serveur arbitre, l'adversaire est un joueur. */
     private net?: OnlineLink,
+    /** Skin du héros joué (sprite en pied dans l'arène). */
+    private mySkin?: string,
   ) {
     stage.innerHTML = this.layout();
     this.fx = new Fx($<HTMLCanvasElement>('#fx', stage), stage);
@@ -386,43 +390,39 @@ export class GameView {
 
   private layout() {
     const slot = (id: string) => `<div class="slot" id="${id}"><div class="flip"><div class="back"></div><div class="front"></div></div></div>`;
+    // Vue arène : les deux héros face à face, leurs unités en arc devant eux, le duel au centre.
     return `
     <canvas id="fx"></canvas>
-    <section class="hpanel foe" id="foeHero"></section>
+    <div class="field" aria-hidden="true"><i class="ring"></i><i class="mid"></i></div>
+    <div class="fighter me" id="myBody"></div>
+    <div class="fighter foe" id="foeBody"></div>
     <section class="hpanel me" id="myHero"></section>
+    <section class="hpanel foe" id="foeHero"></section>
+    <div class="camp foe" id="foeUnits"></div>
+    <div class="camp me" id="myUnits"></div>
+    <div class="duel">${slot('mySlot')}<div class="vs">VS</div>${slot('foeSlot')}</div>
+    <div class="act me" id="myPlay"></div>
+    <div class="act foe" id="foePlay"></div>
+    <div class="banner" id="banner"></div>
+    <div class="rt-big" id="rtBig"></div>
+    <section class="clock" id="clock">
+      <div class="time" id="time">3:00</div>
+      <div class="round" id="roundNo"></div>
+      <div class="rt" id="rt">
+        <div class="rt-head"><span id="rtLabel">${t('g.choose')}</span><b id="rtNum">9</b></div>
+        <div class="rt-seg" id="rtSeg">${Array.from({ length: TIMING.choose + TIMING.reveal }, (_, i) => `<i class="${i < TIMING.choose ? 'c' : 'r'}"></i>`).join('')}</div>
+      </div>
+      <div class="sd" id="sd"></div>
+    </section>
+    <div class="side-bar">
+      <button class="side-btn" id="gameSetBtn" title="${t('g.soundSet')}">${ICON_SOUND_ON}</button>
+      <button class="side-btn forfeit-btn" id="forfeitBtn" title="${t('g.forfeitTip')}">${t('g.forfeit')}</button>
+    </div>
+    <div class="foe-hand" id="foeHand"></div>
     <section class="decks" id="decks"></section>
-    <section class="board">
-      <div class="row foe" id="foeUnits"></div>
-      <div class="arena">
-        <div class="act me" id="myPlay"></div>
-        ${slot('mySlot')}
-        <div class="vs">VS</div>
-        ${slot('foeSlot')}
-        <div class="act foe" id="foePlay"></div>
-        <div class="banner" id="banner"></div>
-        <div class="rt-big" id="rtBig"></div>
-      </div>
-      <div class="row me" id="myUnits"></div>
-    </section>
     <section class="syms" id="syms"></section>
-    <section class="side-r">
-      <div class="clock" id="clock">
-        <div class="time" id="time">3:00</div>
-        <div class="round" id="roundNo"></div>
-        <div class="rt" id="rt">
-          <div class="rt-head"><span id="rtLabel">${t('g.choose')}</span><b id="rtNum">9</b></div>
-          <div class="rt-seg" id="rtSeg">${Array.from({ length: TIMING.choose + TIMING.reveal }, (_, i) => `<i class="${i < TIMING.choose ? 'c' : 'r'}"></i>`).join('')}</div>
-        </div>
-        <div class="sd" id="sd"></div>
-      </div>
-      <div class="side-bar">
-        <div class="foe-hand" id="foeHand"></div>
-        <button class="side-btn" id="gameSetBtn" title="${t('g.soundSet')}">${ICON_SOUND_ON}</button>
-        <button class="side-btn forfeit-btn" id="forfeitBtn" title="${t('g.forfeitTip')}">${t('g.forfeit')}</button>
-      </div>
-      <div class="peek" id="preview"></div>
-    </section>
     <section class="hand" id="hand"></section>
+    <div class="peek" id="preview"></div>
     <div class="toast" id="toast"></div>
     <div class="intro" id="intro" hidden></div>
     <div class="mull" id="mull" hidden></div>
@@ -437,7 +437,7 @@ export class GameView {
       const symBtn = el.closest<HTMLElement>('[data-sym]');
       const cardEl = el.closest<HTMLElement>('[data-hand]');
       const staged = el.closest<HTMLElement>('[data-staged]');
-      const foeT = el.closest<HTMLElement>('#foeHero, #foeUnits [data-uid]');
+      const foeT = el.closest<HTMLElement>('#foeHero, #foeBody, #foeUnits [data-uid]');
       const trapBtn = el.closest<HTMLElement>('[data-trap]');
       if (trapBtn) {
         this.sel.trapSym = trapBtn.dataset.trap as Sym;
@@ -663,7 +663,7 @@ export class GameView {
     const targeted = !isMe && this.phase === 'decide' && this.sel.target.type === 'hero';
     el.classList.toggle('targeted', targeted);
     el.classList.toggle('low', p.hp <= p.maxHp * 0.3);
-    const hist = p.history.slice(-6);
+    const hist = p.history.slice(-3);
     const extras = this.extras(p, isMe);
     el.innerHTML = `
       <div class="htop">
@@ -681,21 +681,36 @@ export class GameView {
         <span><b>${esc(ht.ultName)}</b>${ready ? (isMe ? (this.sel.ult ? t('g.ult.armed') : t('g.ult.readyKey')) : t('g.ult.ready')) : ` · ${p.ult} %`}</span>
       </button>
       ${extras ? `<div class="pips">${extras}</div>` : ''}
-      <div class="hist"><small>${t('g.lastMoves')}</small>${hist.map(s => `<span class="chip sym-${s}" title="${symName(s)}">${SYM_ICON[s]}</span>`).join('') || `<em>${t('g.none')}</em>`}</div>
+      <div class="hist" title="${t('g.lastMoves')}">${hist.map(s => `<span class="chip sym-${s}" title="${symName(s)}">${SYM_ICON[s]}</span>`).join('') || `<em>${t('g.none')}</em>`}</div>
       ${targeted ? '<div class="reticle"></div>' : ''}`;
   }
 
   private unitHTML(u: Unit, side: Side) {
     const targeted = side === this.foe && this.phase === 'decide' && this.sel.target.type === 'unit' && this.sel.target.uid === u.uid;
-    return `<div class="unit ${u.sym ? 'sym-' + u.sym : 'neutral'} ${targeted ? 'targeted' : ''} ${u.hp < u.maxHp ? 'hurt' : ''}" data-uid="${u.uid}" data-card="${u.defId}">
-      <div class="face">
-        <div class="uname">${esc(cardName(u.defId))}</div>
-        <div class="uart">${CARD_ICON[u.defId]}</div>
-        <div class="ueff">${t(`g.unit.${u.ability}`)}</div>
-      </div>
+    // Mini-créature posée dans l'arène : l'effet se lit dans l'infobulle et dans l'aperçu au survol.
+    return `<div class="unit creature ${u.sym ? 'sym-' + u.sym : 'neutral'} ${targeted ? 'targeted' : ''} ${u.hp < u.maxHp ? 'hurt' : ''}" data-uid="${u.uid}" data-card="${u.defId}"
+      title="${esc(cardName(u.defId))}${t('colon')}${esc(t(`g.unit.${u.ability}`))}">
+      <div class="pedestal"></div>
+      <div class="uart">${CARD_ICON[u.defId]}</div>
+      <div class="uname">${esc(cardName(u.defId))}</div>
       ${u.sym ? `<div class="res" title="${t('g.resonance', { sym: symName(u.sym) })}">${SYM_ICON[u.sym]}</div>` : `<div class="res guard" title="${t('g.guard')}">${t('g.guardLetter')}</div>`}
       <div class="uhp">${ICON_HEART}<b>${Math.max(0, u.hp)}</b></div>
       ${targeted ? '<div class="reticle"></div>' : ''}</div>`;
+  }
+
+  /** Le héros en pied dans l'arène (cible cliquable du côté adverse). */
+  private renderBody(el: HTMLElement, p: PlayerState, side: Side) {
+    const isMe = side === this.me;
+    const skin = isMe ? this.mySkin : undefined;
+    const key = `${p.hero}:${skin ?? ''}`;
+    if (el.dataset.key !== key) {
+      el.dataset.key = key;
+      el.innerHTML = `<div class="shadow"></div><div class="sprite">${heroBody(p.hero, skin, skinFilter(p.hero, skin))}</div>`;
+    }
+    const targeted = !isMe && this.phase === 'decide' && this.sel.target.type === 'hero';
+    el.classList.toggle('targeted', targeted);
+    el.classList.toggle('low', p.hp <= p.maxHp * 0.3);
+    el.classList.toggle('ko', p.hp <= 0);
   }
 
   /** Reliques et piège : petites pastilles, le détail est dans l'infobulle. */
@@ -709,6 +724,8 @@ export class GameView {
     const st = this.stage;
     this.renderHero($('#myHero', st), players[this.me], this.me);
     this.renderHero($('#foeHero', st), players[this.foe], this.foe);
+    this.renderBody($('#myBody', st), players[this.me], this.me);
+    this.renderBody($('#foeBody', st), players[this.foe], this.foe);
     // Plateau : toujours 3 emplacements par joueur, les vides en pointillés.
     const units = (side: Side) => {
       const us: string[] = Array.from({ length: RULES.maxUnits }, (_, i) => `<div class="unit empty" data-slot="${i}"></div>`);
@@ -717,7 +734,7 @@ export class GameView {
       const sel = this.sel;
       if (side === this.me && this.phase === 'decide' && players === this.g.players && sel.unit !== undefined && sel.slot !== undefined && sel.slot >= 0) {
         const id = players[side].hand[sel.unit];
-        if (id) us[sel.slot] = `<div class="unit ghost" data-staged="unit" data-card="${id}" title="${t('g.ghostTip')}">${cardHTML(id, 'mini')}</div>`;
+        if (id) us[sel.slot] = `<div class="unit creature ghost ${CARDS[id].unit?.sym ? 'sym-' + CARDS[id].unit!.sym : 'neutral'}" data-staged="unit" data-card="${id}" title="${t('g.ghostTip')}"><div class="pedestal"></div><div class="uart">${CARD_ICON[id] ?? ''}</div><div class="uname">${esc(cardName(id))}</div></div>`;
       }
       return us.join('');
     };
@@ -749,7 +766,7 @@ export class GameView {
         <p class="tp-txt">${kwText(cardText(sel))}</p></div>`;
       return;
     }
-    el.innerHTML = show ? cardHTML(show, 'big') : `<p class="phint">${t('g.hover')}</p>`;
+    el.innerHTML = show ? cardHTML(show, 'big') : '';
   }
 
   private renderDecision() {
@@ -954,7 +971,7 @@ export class GameView {
 
   private targetEl(side: Side, t: Target): Element | null {
     const isMe = side === this.me;
-    if (t.type === 'hero') return $(isMe ? '#myHero' : '#foeHero', this.stage);
+    if (t.type === 'hero') return $(isMe ? '#myBody' : '#foeBody', this.stage);
     return this.stage.querySelector(`${isMe ? '#myUnits' : '#foeUnits'} [data-uid="${t.uid}"]`);
   }
 
@@ -993,7 +1010,7 @@ export class GameView {
           this.banner(heroTxt(ev.hero).ultName, `ult ${ev.side === this.me ? 'me' : 'foe'}`, 900);
           sfx.ult();
           this.fx.shake(18);
-          const c = this.fx.center($(ev.side === this.me ? '#myHero' : '#foeHero', this.stage));
+          const c = this.fx.center($(ev.side === this.me ? '#myBody' : '#foeBody', this.stage));
           this.fx.burst(c.x, c.y, SYM_COLOR[h.sym], 60, 10);
           await this.pause(d);
           break;
@@ -1088,7 +1105,7 @@ export class GameView {
     const loser = hp[0] === hp[1] ? null : hp[0] < hp[1] ? 0 : 1;
     if (loser === null) { this.banner(t('g.tie'), 'tie', 1200); sfx.tie(); }
     else {
-      const el = $(loser === this.me ? '#myHero' : '#foeHero', this.stage);
+      const el = $(loser === this.me ? '#myBody' : '#foeBody', this.stage);
       const c = this.fx.center(el);
       this.fx.burst(c.x, c.y, '#ffffff', 60, 10);
       this.fx.shake(20);

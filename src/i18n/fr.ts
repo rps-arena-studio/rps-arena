@@ -185,7 +185,7 @@ export const ui = {
   'shop.pack.hero': 'Paquet héros', 'shop.pack.hero.sub': '5 cartes, dont 1 exclusive à ton héros',
   'shop.pack.mega': 'Méga paquet', 'shop.pack.mega.sub': '12 cartes, dont au moins 1 rayée ou mieux',
   'shop.skins': 'Skins de héros', 'shop.skins.sub': 'Change le look de ton héros en combat. Aucun effet sur le jeu.',
-  'skin.magma': 'Colosse de magma', 'skin.tortue': 'Colosse tortue', 'skin.neon': 'Assassin néon', 'skin.givre': 'Druide du givre',
+  'skin.magma': 'Colosse de magma', 'skin.tortue': 'Colosse tortue', 'skin.neon': 'Assassin néon', 'skin.givre': 'Druide du givre', 'skin.agent': 'Agent félin (bêta)',
   'shop.finishes': 'Finitions de cartes', 'shop.finishes.sub': "Même carte, même effet : seule l'apparence change.",
   'fin.normal': 'Normale', 'fin.stripe': 'Rayée', 'fin.holo': 'Holographique', 'fin.full': 'Full art',
   'fin.fullHint': 'Survole pour lire le texte', 'shop.packOnly': 'En paquet seulement', 'shop.base': 'De base',
