@@ -77,6 +77,8 @@ import vFight from '../assets/announcer/fight.mp3?inline';
 
 export type VoiceLine = '3' | '2' | '1' | 'fight';
 const VOICE_SRC: Record<VoiceLine, string> = { '3': v3, '2': v2, '1': v1, fight: vFight };
+/** Volume de la voix, réglé pour être au niveau des autres effets sonores. */
+const VOICE_GAIN = 0.3;
 const voiceBuf: Partial<Record<VoiceLine, AudioBuffer>> = {};
 
 /** Décode les voix à l'avance (pendant l'intro) pour qu'elles partent sans délai. */
@@ -103,10 +105,10 @@ export function playVoice(k: VoiceLine): boolean {
   if (!a || !buf) return false;
   const s = a.createBufferSource();
   const g = a.createGain();
-  g.gain.value = 1.4;
+  // Même chaîne et même niveau que les autres sons du jeu (filtre doux + compresseur).
+  g.gain.value = VOICE_GAIN;
   s.buffer = buf;
-  // La voix passe à côté du filtre doux pour rester claire et percutante.
-  s.connect(g).connect(a.destination);
+  s.connect(g).connect(bus!);
   s.start();
   return true;
 }
