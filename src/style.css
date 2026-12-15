@@ -403,7 +403,10 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .filters .sep { width: 2px; height: 26px; background: var(--edge); margin: 0 6px; }
 .fchip { white-space: nowrap; border: 3px solid var(--ink); border-radius: 20px; padding: 5px 14px; background: #2a2050; font-weight: 700; font-size: 14px; }
 .fchip.on { background: var(--gold); color: var(--ink); }
-.colgrid { display: flex; flex-wrap: wrap; gap: 16px 14px; justify-content: center; align-content: flex-start; overflow: auto; flex: 1; padding: 10px; zoom: .86; }
+.colgrid { display: grid; grid-template-columns: repeat(6, 172px); gap: 26px 22px; justify-content: center; align-content: start; overflow-y: auto; flex: 1; min-height: 0; padding: 14px 10px 24px; }
+.colgrid .card { zoom: 1.3; }
+.colgrid::-webkit-scrollbar, .poolgrid::-webkit-scrollbar, .b-list::-webkit-scrollbar { width: 10px; }
+.colgrid::-webkit-scrollbar-thumb, .poolgrid::-webkit-scrollbar-thumb, .b-list::-webkit-scrollbar-thumb { background: var(--edge); border-radius: 6px; }
 .collection-screen .hint { text-align: center; margin: 6px 0 0; }
 .heropick { width: 1120px; text-align: center; }
 .heropick .heroes { margin-bottom: 18px; }
@@ -420,7 +423,7 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .poolcard .ncopies { position: absolute; bottom: -8px; left: 50%; translate: -50% 0; background: #2a2050; border: 3px solid var(--ink); border-radius: 10px;
   padding: 0 9px; font: 400 14px 'Bungee', sans-serif; }
 .poolcard.has .ncopies { background: var(--gold); color: var(--ink); }
-.b-deck { width: 400px; flex: none; background: #1b1533; border: 4px solid var(--edge); border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.b-deck { position: relative; width: 400px; flex: none; transition: border-color .15s, box-shadow .15s; background: #1b1533; border: 4px solid var(--edge); border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .b-hero { display: flex; align-items: center; gap: 10px; }
 .b-hero .dt-pic { width: 54px; height: 54px; }
 #deckname { flex: 1; min-width: 0; font: 400 20px 'Bungee', sans-serif; color: var(--txt); background: #0c0918; border: 3px solid var(--ink); border-radius: 10px;
@@ -453,6 +456,16 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .row.tight { margin-top: 0; }
 .btn.danger { background: #5a1a2a; }
 .backbtn { padding: 6px 12px; font-size: 14px; }
+
+.b-deck.dropzone { border-color: var(--gold); border-style: dashed; }
+.b-deck.over { box-shadow: 0 0 0 4px var(--gold), 0 0 36px #ffd16688; }
+.b-preview { position: absolute; right: calc(100% + 18px); top: 0; z-index: 5; pointer-events: none; filter: drop-shadow(0 12px 0 var(--ink)) drop-shadow(0 0 24px #000c); }
+.b-preview .card { zoom: 1.6; }
+.b-preview .card .face { transform: rotate(-3deg); }
+.b-herolabel { display: flex; align-items: center; gap: 8px; margin-left: auto; font: 400 20px 'Bungee', sans-serif; }
+.b-herolabel .ico { width: 30px; height: 30px; }
+.poolcard[draggable=true] { cursor: grab; }
+.b-list li { cursor: grab; }
 
 /* boutique */
 .shop-soon { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }

@@ -202,25 +202,23 @@ function builder() {
   const slots = Array.from({ length: RULES.deckSize }, (_, i) => `<i class="${i < d.cards.length ? 'full' : ''}"></i>`).join('');
   const exists = decks.some(x => x.id === d.id);
   show('builder', `<div class="screen builder sym-${h.sym}">
-    <header>${back('builder-back')}<h2>Atelier</h2>
-      <nav class="tabs">${HERO_IDS.map(id => `<button class="${id === d.hero ? 'on' : ''}" data-bhero="${id}">${HEROES[id].name}</button>`).join('')}</nav>
-    </header>
+    <header>${back('builder-back')}<h2>Atelier</h2><span class="b-herolabel">${SYM_ICON[h.sym]}${h.name}</span></header>
     <div class="b-cols">
       <section class="b-pool">
-        <p class="hint">Clique une carte pour l'ajouter (${RULES.maxCopies} exemplaires max). Clic droit pour la retirer.</p>
+        <p class="hint">Glisse une carte dans ton deck, ou clique-la (${RULES.maxCopies} exemplaires max). Clic droit ou glisser hors du deck pour retirer.</p>
         <div class="poolgrid">${pool.map(c => {
           const n = copies(d.cards, c.id);
-          return `<div class="poolcard ${n ? 'has' : ''} ${canAdd(d, c.id) ? '' : 'maxed'}" data-add="${c.id}">
+          return `<div class="poolcard ${n ? 'has' : ''} ${canAdd(d, c.id) ? '' : 'maxed'}" data-add="${c.id}" draggable="${canAdd(d, c.id)}">
             ${cardHTML(c.id, c.hero ? 'hero-card' : '')}<span class="ncopies">${n}/${RULES.maxCopies}</span></div>`;
         }).join('')}</div>
       </section>
-      <aside class="b-deck">
+      <aside class="b-deck" data-drop><div class="b-preview" hidden></div>
         <div class="b-hero"><div class="dt-pic">${HERO_ICON[d.hero]}</div>
           <input id="deckname" maxlength="24" value="${esc(d.name)}" aria-label="Nom du deck" /></div>
         <div class="slots" title="${d.cards.length} / ${RULES.deckSize} cartes">${slots}<b>${d.cards.length}/${RULES.deckSize}</b></div>
         <ul class="b-list">${unique.map(id => {
           const c = CARDS[id];
-          return `<li class="k-${c.kind} ${c.unit?.sym ? 'sym-' + c.unit.sym : ''}" data-remove="${id}" title="Retirer une ${esc(c.name)}">
+          return `<li class="k-${c.kind} ${c.unit?.sym ? 'sym-' + c.unit.sym : ''}" data-remove="${id}" draggable="true">
             <span class="lc">${c.cost}</span><span class="li">${CARD_ICON[id] ?? ''}</span><span class="ln">${esc(c.name)}</span><span class="lx">×${copies(d.cards, id)}</span></li>`;
         }).join('') || '<li class="empty">Deck vide : pioche dans les cartes à gauche.</li>'}</ul>
         <div class="b-stats">
@@ -324,7 +322,7 @@ overlay.addEventListener('click', e => {
   if (screen === 'title') { enterFromTitle(); return; }
   const btn = q('[data-go]'), pick = q('[data-pick]'), edit = q('[data-edit]'), dif = q('[data-diff]');
   const tab = q('[data-tab]'), kind = q('[data-kind]'), ch = q('[data-chero]'), nh = q('[data-newhero]');
-  const add = q('[data-add]'), rem = q('[data-remove]'), bh = q('[data-bhero]');
+  const add = q('[data-add]'), rem = q('[data-remove]');
   if (btn) go(btn.dataset.go!);
   else if (pick) { deckId = pick.dataset.pick!; store.set('deck', deckId); sfx.select(); play(); }
   else if (edit) { const d = decks.find(x => x.id === edit.dataset.edit); if (d) { sfx.click(); openBuilder(d, screen); } }
@@ -337,11 +335,6 @@ overlay.addEventListener('click', e => {
   else if (nh) { const hero = nh.dataset.newhero as HeroId; sfx.select(); openBuilder({ id: newDeckId(), name: "Nouveau deck", hero, cards: [] }, 'collection'); }
   else if (add && draft) { const id = add.dataset.add!; if (canAdd(draft, id)) { draft.cards.push(id); sfx.select(); builder(); } }
   else if (rem && draft) { const i = draft.cards.indexOf(rem.dataset.remove!); if (i >= 0) { draft.cards.splice(i, 1); sfx.click(); builder(); } }
-  else if (bh && draft && bh.dataset.bhero !== draft.hero) {
-    draft.hero = bh.dataset.bhero as HeroId;
-    draft.cards = draft.cards.filter(id => !CARDS[id].hero || CARDS[id].hero === draft!.hero);
-    sfx.select(); builder();
-  }
   else if (q('#savedeck')) saveDraft();
   else if (q('#deldeck') && draft) {
     decks = decks.filter(x => x.id !== draft!.id);
@@ -359,6 +352,50 @@ overlay.addEventListener('contextmenu', e => {
   e.preventDefault();
   const i = draft.cards.lastIndexOf(rem.dataset.add!);
   if (i >= 0) { draft.cards.splice(i, 1); sfx.click(); builder(); }
+});
+
+// ---- atelier : glisser-déposer et aperçu de carte au survol de la liste
+let dragging: { id: string; from: 'pool' | 'deck' } | null = null;
+overlay.addEventListener('dragstart', e => {
+  const el = e.target as HTMLElement;
+  const pool = el.closest<HTMLElement>('[data-add]'), row = el.closest<HTMLElement>('[data-remove]');
+  if (!draft || (!pool && !row)) return;
+  dragging = pool ? { id: pool.dataset.add!, from: 'pool' } : { id: row!.dataset.remove!, from: 'deck' };
+  e.dataTransfer?.setData('text/plain', dragging.id);
+  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+  hidePreview();
+  if (dragging.from === 'pool') overlay.querySelector('.b-deck')?.classList.add('dropzone');
+});
+overlay.addEventListener('dragend', () => { dragging = null; overlay.querySelector('.b-deck')?.classList.remove('dropzone', 'over'); });
+overlay.addEventListener('dragover', e => {
+  if (!dragging) return;
+  const inDeck = !!(e.target as HTMLElement).closest('[data-drop]');
+  // Depuis la réserve : on dépose dans le deck. Depuis le deck : on dépose n'importe où ailleurs pour retirer.
+  if (inDeck === (dragging.from === 'pool')) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'; }
+  overlay.querySelector('.b-deck')?.classList.toggle('over', inDeck && dragging.from === 'pool');
+});
+overlay.addEventListener('drop', e => {
+  if (!dragging || !draft) return;
+  e.preventDefault();
+  const { id, from } = dragging;
+  dragging = null;
+  if (from === 'pool' && canAdd(draft, id)) { draft.cards.push(id); sfx.select(); }
+  else if (from === 'deck') { const i = draft.cards.lastIndexOf(id); if (i >= 0) { draft.cards.splice(i, 1); sfx.click(); } }
+  builder();
+});
+
+function hidePreview() { const p = overlay.querySelector<HTMLElement>('.b-preview'); if (p) p.hidden = true; }
+overlay.addEventListener('mouseover', e => {
+  const row = (e.target as HTMLElement).closest<HTMLElement>('.b-list [data-remove]');
+  const prev = overlay.querySelector<HTMLElement>('.b-preview');
+  if (!prev) return;
+  if (!row || dragging) { prev.hidden = true; return; }
+  if (prev.dataset.id !== row.dataset.remove) { prev.innerHTML = cardHTML(row.dataset.remove!); prev.dataset.id = row.dataset.remove; }
+  prev.hidden = false;
+  // Aligne la carte sur la ligne survolée (coordonnées de la scène, avant mise à l'échelle).
+  const list = row.parentElement!;
+  const top = list.offsetTop + row.offsetTop - list.scrollTop + row.offsetHeight / 2 - prev.offsetHeight / 2;
+  prev.style.top = `${Math.max(0, Math.min(top, (prev.parentElement!.clientHeight) - prev.offsetHeight))}px`;
 });
 
 overlay.addEventListener('input', e => {
