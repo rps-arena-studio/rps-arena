@@ -44,7 +44,8 @@ export interface GameRecord {
   outcome: 'win' | 'loss' | 'draw';
   forfeit?: boolean;
   hero: HeroId;
-  diff: Difficulty;
+  /** Difficulté du bot ; absente pour une partie en ligne contre un joueur. */
+  diff?: Difficulty;
   seconds: number;
   syms: Record<Sym, number>;
   duels: { won: number; lost: number; tied: number };
@@ -69,7 +70,7 @@ export function recordGame(s: ProfileStats, g: GameRecord): ProfileStats {
     dealt: s.dealt + g.dealt,
     fastestWin: win && g.seconds > 0 && (!s.fastestWin || g.seconds < s.fastestWin) ? g.seconds : s.fastestWin,
     heroes: { ...s.heroes, [g.hero]: { games: h.games + 1, wins: h.wins + (win ? 1 : 0) } },
-    vsBot: win ? { ...s.vsBot, [g.diff]: (s.vsBot[g.diff] ?? 0) + 1 } : s.vsBot,
+    vsBot: win && g.diff ? { ...s.vsBot, [g.diff]: (s.vsBot[g.diff] ?? 0) + 1 } : s.vsBot,
   };
 }
 
