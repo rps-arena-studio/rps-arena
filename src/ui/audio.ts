@@ -69,6 +69,76 @@ function thump(dur: number, vol = 0.12, freq = 500) {
   s.start();
 }
 
+// Voix d'annonceur (CC0, Kenney « Voiceover Pack: Fighter », voir src/assets/announcer/SOURCE.md).
+import v1 from '../assets/announcer/1.mp3?inline';
+import v2 from '../assets/announcer/2.mp3?inline';
+import v3 from '../assets/announcer/3.mp3?inline';
+import vFight from '../assets/announcer/fight.mp3?inline';
+
+export type VoiceLine = '3' | '2' | '1' | 'fight';
+const VOICE_SRC: Record<VoiceLine, string> = { '3': v3, '2': v2, '1': v1, fight: vFight };
+/** Volume de la voix, réglé pour être au niveau des autres effets sonores. */
+const VOICE_GAIN = 0.3;
+const voiceBuf: Partial<Record<VoiceLine, AudioBuffer>> = {};
+
+/** Décode les voix à l'avance (pendant l'intro) pour qu'elles partent sans délai. */
+export async function loadVoices(): Promise<void> {
+  const a = ac();
+  if (!a) return;
+  await Promise.all((Object.keys(VOICE_SRC) as VoiceLine[]).map(async k => {
+    if (voiceBuf[k]) return;
+    try {
+      // Décodage local du base64 : pas de fetch(), que certaines pages intégrées (aperçus) bloquent.
+      const b64 = VOICE_SRC[k].slice(VOICE_SRC[k].indexOf(',') + 1);
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      voiceBuf[k] = await a.decodeAudioData(bytes.buffer);
+    } catch { /* format non lu : on retombera sur la synthèse vocale */ }
+  }));
+}
+
+/** Joue une réplique de l'annonceur ; renvoie false si elle n'est pas disponible. */
+export function playVoice(k: VoiceLine): boolean {
+  const a = ac();
+  const buf = voiceBuf[k];
+  if (!a || !buf) return false;
+  const s = a.createBufferSource();
+  const g = a.createGain();
+  // Même chaîne et même niveau que les autres sons du jeu (filtre doux + compresseur).
+  g.gain.value = VOICE_GAIN;
+  s.buffer = buf;
+  s.connect(g).connect(bus!);
+  s.start();
+  return true;
+}
+
+/**
+ * Secours : annonce vocale, avec la synthèse vocale du navigateur (aucun échantillon
+ * enregistré) : voix anglaise, grave et lente. Silencieux si le navigateur n'en a pas.
+ */
+export function announce(text: string) {
+  if (muted) return;
+  try {
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    const voices = synth.getVoices().filter(v => v.lang.startsWith('en'));
+    u.voice = voices.find(v => /male|daniel|fred|alex|george|guy|david|mark/i.test(v.name)) ?? voices[0] ?? null;
+    u.lang = 'en-US';
+    u.rate = 0.85;
+    u.pitch = 0.4;
+    u.volume = 1;
+    synth.speak(u);
+  } catch { /* synthèse vocale indisponible */ }
+}
+
+/** Les voix se chargent parfois en retard : on les demande tôt. */
+export function warmVoices() {
+  try { window.speechSynthesis?.getVoices(); } catch { /* rien */ }
+}
+
 const chord = (fs: number[], dur: number, vol: number, step = 0) =>
   fs.forEach((f, i) => note(f, dur, { type: 'triangle', vol, delay: i * step }));
 
@@ -85,5 +155,9 @@ export const sfx = {
   heal: () => { note(784, 0.3, { vol: 0.05 }); note(1046, 0.35, { vol: 0.04, delay: 0.08 }); },
   summon: () => note(294, 0.3, { type: 'triangle', vol: 0.08, slide: 294 }),
   ult: () => { thump(0.5, 0.18, 260); chord([262, 392, 523, 784], 0.7, 0.05, 0.05); },
+  /** Impact grave du décompte (3, 2, 1). */
+  count: () => { thump(0.35, 0.22, 220); note(98, 0.45, { vol: 0.14, slide: -30 }); note(196, 0.3, { type: 'triangle', vol: 0.05 }); },
+  /** Le gros coup du « Fight! ». */
+  fight: () => { thump(0.7, 0.3, 320); note(73, 0.8, { vol: 0.16, slide: -20 }); chord([392, 523, 659, 784, 1046], 0.9, 0.05, 0.03); },
   trap: () => { note(740, 0.12, { vol: 0.06 }); note(554, 0.2, { vol: 0.06, delay: 0.08 }); },
 };

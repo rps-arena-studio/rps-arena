@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { isSuddenDeath, newGame, resolveRound, startRound, timeLeft } from '../src/engine/engine';
+import { isSuddenDeath, mulligan, newGame, resolveRound, startRound, timeLeft } from '../src/engine/engine';
 import { aiChoose } from '../src/engine/ai';
+import { HEROES } from '../src/engine/data';
 import { ROUND_SECONDS, TIMING, type GameState, type Side } from '../src/engine/types';
 
 const hero = { type: 'hero' } as const;
@@ -182,5 +183,40 @@ describe('simulation', () => {
       expect(g.winner).not.toBeNull();
       expect(g.round).toBeLessThanOrEqual(TIMING.rounds);
     }
+  });
+});
+
+describe('mulligan', () => {
+  it('remplace les cartes choisies, garde la taille de la main, renvoie les autres dans le deck', () => {
+    const g = newGame(['colosse', 'assassin'], 7);
+    const p = g.players[0];
+    const before = [...p.hand];
+    const deckTop = p.deck.slice(0, 2);
+    const done = mulligan(g, 0, [0, 2]);
+    expect(done).toEqual([0, 2]);
+    expect(p.hand).toEqual([deckTop[0], before[1], deckTop[1]]);
+    expect(p.deck.length).toBe(12 - 3);
+    expect([...p.hand, ...p.deck].sort()).toEqual([...HEROES.colosse.deck].sort());
+  });
+
+  it('une seule fois, et pas après la 1re manche', () => {
+    const g = newGame(['colosse', 'assassin'], 7);
+    mulligan(g, 0, []);
+    expect(mulligan(g, 0, [0])).toEqual([]);
+    resolveRound(g, [{ sym: 'R', target: hero }, { sym: 'R', target: hero }]);
+    expect(mulligan(g, 1, [0])).toEqual([]);
+  });
+
+  it('ignore les index invalides ou en double', () => {
+    const g = newGame(['druide', 'assassin'], 3);
+    expect(mulligan(g, 1, [1, 1, 9, -1])).toEqual([1]);
+  });
+
+  it('même graine, même mulligan', () => {
+    const a = newGame(['druide', 'colosse'], 11);
+    const b = newGame(['druide', 'colosse'], 11);
+    mulligan(a, 0, [0, 1, 2]);
+    mulligan(b, 0, [0, 1, 2]);
+    expect(a.players[0].deck).toEqual(b.players[0].deck);
   });
 });

@@ -1,11 +1,11 @@
-import { aiChoose, type Difficulty } from '../engine/ai';
+import { aiChoose, aiMulligan, type Difficulty } from '../engine/ai';
 import { CARDS, HEROES } from '../engine/data';
-import { cardBlockReason, isSuddenDeath, newGame, resolveRound, startRound, timeLeft } from '../engine/engine';
+import { cardBlockReason, isSuddenDeath, mulligan, newGame, resolveRound, startRound, timeLeft } from '../engine/engine';
 import {
   RULES, SYMS, SYM_NAME, TIMING,
   type Choice, type GameEvent, type GameState, type HeroId, type PlayerState, type Side, type Step, type Sym, type Target, type Unit,
 } from '../engine/types';
-import { sfx } from './audio';
+import { announce, loadVoices, playVoice, sfx, warmVoices, type VoiceLine } from './audio';
 import { Fx } from './fx';
 import { CARD_ICON, HERO_ICON, ICON_BOLT, ICON_HEART, SYM_ICON } from './icons';
 
@@ -72,7 +72,7 @@ export class GameView {
   private me: Side = 0;
   private foe: Side = 1;
   private sel: Selection = { target: { type: 'hero' }, ult: false };
-  private phase: 'decide' | 'resolve' | 'over' = 'decide';
+  private phase: 'intro' | 'decide' | 'resolve' | 'over' = 'intro';
   /** Instant (performance.now) où la manche en cours a commencé. */
   private roundStart = 0;
   private botChoice: Choice | null = null;
@@ -98,19 +98,156 @@ export class GameView {
     this.bind();
   }
 
-  start() {
+  async start() {
     const seed = (Math.random() * 2 ** 32) >>> 0;
     this.rng = { seed: seed ^ 0x9e3779b9 };
     this.g = newGame([this.hero, this.foeHero], seed);
     this.onHeat(0);
+    // Avant le chrono : face-à-face des héros, mulligan, puis 3, 2, 1, Fight!
+    this.stage.classList.add('pregame');
+    warmVoices();
+    const voices = loadVoices();
+    $('#roundNo', this.stage).textContent = `Manche 1 / ${TIMING.rounds}`;
+    this.renderBoard(this.g.players);
+    await this.intro();
+    if (this.quit()) return;
+    await this.mulliganStep();
+    if (this.quit()) return;
+    await Promise.race([voices, wait(1500)]);
+    await this.countdown();
+    if (this.quit()) return;
+    this.stage.classList.remove('pregame');
     this.beginDecision(performance.now());
     this.loop();
+  }
+
+  private quit() { return (this.phase as string) === 'over'; }
+
+  // ---------------------------------------------------------------- avant-partie
+
+  private async intro() {
+    const side = (id: HeroId, cls: string, who: string) => {
+      const h = HEROES[id];
+      return `<div class="vs-side ${cls} sym-${h.sym}">
+        <div class="vs-pic">${HERO_ICON[id]}</div>
+        <div class="vs-who">${who}</div>
+        <div class="vs-name">${esc(h.name)}</div>
+        <div class="vs-aff">${SYM_ICON[h.sym]}${SYM_NAME[h.sym]} · ${h.hp} PV</div>
+      </div>`;
+    };
+    const el = $('#intro', this.stage);
+    el.innerHTML = `${side(this.hero, 'me', 'Toi')}<div class="vs-mid">VS</div>${side(this.foeHero, 'foe', `Bot ${this.diff}`)}`;
+    el.hidden = false;
+    sfx.reveal();
+    await wait(650);
+    sfx.hit(true);
+    this.fx.shake(14);
+    await wait(2100);
+    el.classList.add('out');
+    await wait(400);
+    el.hidden = true;
+    el.classList.remove('out');
+  }
+
+  private async mulliganStep() {
+    const el = $('#mull', this.stage);
+    const out = new Set<number>();
+    const foe = HEROES[this.foeHero];
+    const render = (hand: string[], fresh: number[] = []) => {
+      el.querySelector('.mcards')!.innerHTML = hand.map((id, i) =>
+        `<button class="mcard ${out.has(i) ? 'out' : ''} ${fresh.includes(i) ? 'fresh' : ''}" data-m="${i}">${cardHTML(id)}<span class="mx">Remplacer</span></button>`).join('');
+    };
+    el.innerHTML = `<h2>Ta main de départ</h2>
+      <p>Clique les cartes que tu veux remplacer. Elles repartent dans le deck.</p>
+      <div class="mcards"></div>
+      <p class="mfoe">En face : <b>${esc(foe.name)}</b> ${SYM_ICON[foe.sym]} ${esc(foe.passive)}</p>
+      <button class="btn play" id="mOk">C'est parti</button>
+      <div class="mtime"><i></i></div>`;
+    render(this.g.players[this.me].hand);
+    el.hidden = false;
+
+    await new Promise<void>(done => {
+      const end = performance.now() + RULES.mulliganSeconds * 1000;
+      const bar = $('.mtime i', el);
+      const tick = () => {
+        if (this.quit() || !el.isConnected) return done();
+        const left = (end - performance.now()) / 1000;
+        bar.style.width = `${Math.max(0, left / RULES.mulliganSeconds) * 100}%`;
+        if (left <= 0) return finish();
+        requestAnimationFrame(tick);
+      };
+      const onClick = (e: Event) => {
+        const t = e.target as HTMLElement;
+        const c = t.closest<HTMLElement>('[data-m]');
+        if (c) {
+          const i = Number(c.dataset.m);
+          out.has(i) ? out.delete(i) : out.add(i);
+          sfx.select();
+          render(this.g.players[this.me].hand);
+        } else if (t.closest('#mOk')) finish();
+      };
+      const finish = () => { el.removeEventListener('click', onClick); done(); };
+      el.addEventListener('click', onClick);
+      tick();
+    });
+    if (this.quit()) return;
+
+    const replaced = mulligan(this.g, this.me, [...out]);
+    mulligan(this.g, this.foe, aiMulligan(this.g, this.foe));
+    out.clear();
+    $('#mOk', el).remove();
+    $('.mtime', el).remove();
+    if (replaced.length) {
+      sfx.summon();
+      render(this.g.players[this.me].hand, replaced);
+      await wait(1300);
+    } else sfx.lock();
+    el.classList.add('out');
+    await wait(350);
+    el.hidden = true;
+    el.classList.remove('out');
+    this.renderBoard(this.g.players);
+  }
+
+  private async countdown() {
+    this.renderDecision();
+    const el = $('#count', this.stage);
+    el.hidden = false;
+    const beat = async (txt: string, line: VoiceLine, voice: string, cls: string, ms: number) => {
+      el.className = `count ${cls}`;
+      el.innerHTML = `<i class="ring"></i><i class="ring r2"></i><b class="n">${txt}</b>`;
+      // Le son et l'image partent au même instant : les fichiers sont coupés au début de la voix.
+      if (!playVoice(line)) announce(voice);
+      void el.offsetWidth;
+      el.classList.add('show');
+      const c = { x: 640, y: 330 };
+      if (cls === 'go') {
+        sfx.fight();
+        this.fx.shake(28);
+        this.fx.burst(c.x, c.y, '#ffd166', 90, 14);
+        this.fx.burst(c.x, c.y, '#ff4d6d', 60, 11);
+      } else {
+        sfx.count();
+        this.fx.shake(10);
+        this.fx.burst(c.x, c.y, '#7a5cff', 30, 7);
+      }
+      await wait(ms);
+    };
+    await beat('3', '3', 'Three', 'c3', 950);
+    if (this.quit()) return;
+    await beat('2', '2', 'Two', 'c2', 950);
+    if (this.quit()) return;
+    await beat('1', '1', 'One', 'c1', 950);
+    if (this.quit()) return;
+    await beat('Fight!', 'fight', 'Fight!', 'go', 1000);
+    el.hidden = true;
   }
 
   destroy() {
     cancelAnimationFrame(this.raf);
     removeEventListener('keydown', this.keyHandler);
     this.phase = 'over';
+    try { window.speechSynthesis?.cancel(); } catch { /* rien */ }
   }
 
   // ---------------------------------------------------------------- layout
@@ -146,6 +283,9 @@ export class GameView {
     </section>
     <section class="hand" id="hand"></section>
     <div class="toast" id="toast"></div>
+    <div class="intro" id="intro" hidden></div>
+    <div class="mull" id="mull" hidden></div>
+    <div class="count" id="count" hidden></div>
     <div class="trap-pick" id="trapPick" hidden>
       <span>Piéger</span>
       ${SYMS.map(s => `<button data-trap="${s}" class="tp sym-${s}" title="${SYM_NAME[s]}">${SYM_ICON[s]}</button>`).join('')}

@@ -34,6 +34,11 @@ export function predict(g: GameState, side: Side): Record<Sym, number> {
   return { R: score.R / total, P: score.P / total, S: score.S / total };
 }
 
+/** Mulligan du bot : il renvoie les cartes chères (3+), qu'il ne pourra pas jouer tôt. */
+export function aiMulligan(g: GameState, side: Side): number[] {
+  return g.players[side].hand.map((id, i) => (CARDS[id].cost >= 3 ? i : -1)).filter(i => i >= 0);
+}
+
 export function aiChoose(g: GameState, side: Side, diff: Difficulty, rng: { seed: number }): Choice {
   const me = g.players[side];
   const foeSide = other(side);
