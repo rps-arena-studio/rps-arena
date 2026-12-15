@@ -94,22 +94,30 @@ export function aiChoose(g: GameState, side: Side, diff: Difficulty, rng: { seed
   }
   if (r() < 0.5) choices.push('charge', 'embuscade', 'ronces');
   if (r() < 0.3) choices.push('feinte', 'eclair');
+  // Au plus une unité et une autre carte, dans l'ordre de préférence, tant que l'énergie suffit.
+  let unit: number | undefined;
+  let spent = 0;
   for (const id of choices) {
+    const isUnit = CARDS[id].kind === 'unit';
+    if (isUnit ? unit !== undefined : card !== undefined) continue;
     const c = me.hand
       .map((x, i) => ({ id: x, i }))
       .find(x => x.id === id && cardBlockReason(g, side, x.i, target) === null);
-    if (c) {
+    if (!c || spent + CARDS[id].cost > me.energy) continue;
+    spent += CARDS[id].cost;
+    if (isUnit) unit = c.i;
+    else {
       card = c.i;
       if (CARDS[id].needsSym) {
         // Piège sur le symbole adverse le plus probable.
         trapSym = SYMS.slice().sort((x, y) => pred[y] - pred[x])[0];
       }
-      break;
     }
+    if (unit !== undefined && card !== undefined) break;
   }
   // En facile, le bot oublie souvent de jouer ses cartes.
-  if (diff === 'facile' && r() < 0.5) card = undefined;
+  if (diff === 'facile' && r() < 0.5) { card = undefined; unit = undefined; }
 
   const ult = me.ult >= RULES.ultMax && (me.hero !== 'assassin' || r() < 0.6);
-  return { sym, target, card, trapSym, ult };
+  return { sym, target, card, unit, trapSym, ult };
 }

@@ -96,19 +96,42 @@ export function cardBlockReason(g: GameState, side: Side, handIdx: number, targe
   return null;
 }
 
+/**
+ * Valide un choix. Par manche : au plus une unité et au plus une autre carte (sort, piège ou relique),
+ * avec un coût total dans la limite de l'énergie. Une unité passée dans `card` est rangée dans `unit`.
+ */
 export function sanitizeChoice(g: GameState, side: Side, c: Choice): Choice {
   const out: Choice = { sym: c.sym, target: c.target };
+  const p = g.players[side];
   const foe = g.players[other(side)];
   if (out.target.type === 'unit') {
     const uid = out.target.uid;
     if (!foe.units.some(u => u.uid === uid)) out.target = { type: 'hero' };
   }
-  if (c.card !== undefined && cardBlockReason(g, side, c.card, out.target) === null) {
-    out.card = c.card;
-    if (CARDS[g.players[side].hand[c.card]].needsSym) out.trapSym = c.trapSym ?? c.sym;
+  const isUnit = (i?: number) => i !== undefined && CARDS[p.hand[i]]?.kind === 'unit';
+  let unit = c.unit, card = c.card;
+  if (isUnit(card) && unit === undefined) { unit = card; card = undefined; }
+  if (unit !== undefined && isUnit(unit) && cardBlockReason(g, side, unit, out.target) === null) {
+    out.unit = unit;
+    out.slot = freeSlot(p, c.slot);
   }
-  if (c.ult && g.players[side].ult >= RULES.ultMax) out.ult = true;
+  if (card !== undefined && card !== out.unit && !isUnit(card) && cardBlockReason(g, side, card, out.target) === null) {
+    const spent = out.unit !== undefined ? CARDS[p.hand[out.unit]].cost : 0;
+    if (spent + CARDS[p.hand[card]].cost <= p.energy) {
+      out.card = card;
+      if (CARDS[p.hand[card]].needsSym) out.trapSym = c.trapSym ?? c.sym;
+    }
+  }
+  if (c.ult && p.ult >= RULES.ultMax) out.ult = true;
   return out;
+}
+
+/** L'emplacement voulu s'il est libre, sinon le premier libre (ou -1 si le plateau est plein). */
+export function freeSlot(p: PlayerState, want?: number): number {
+  const taken = new Set(p.units.map(u => u.slot));
+  if (want !== undefined && want >= 0 && want < RULES.maxUnits && !taken.has(want)) return want;
+  for (let i = 0; i < RULES.maxUnits; i++) if (!taken.has(i)) return i;
+  return -1;
 }
 
 interface RoundFlags { shield: number; feint: boolean; charge: number; ronces: boolean; exec: boolean }
@@ -167,14 +190,16 @@ export function resolveRound(g: GameState, rawChoices: [Choice, Choice]): Step[]
     }
   };
 
-  const summon = (side: Side, cardId: string) => {
+  const summon = (side: Side, cardId: string, want?: number) => {
     const def = CARDS[cardId];
-    if (!def.unit || P[side].units.length >= RULES.maxUnits) return;
+    const slot = freeSlot(P[side], want);
+    if (!def.unit || slot < 0) return;
     const u: Unit = {
       uid: g.nextUid++, defId: def.id, name: def.name, sym: def.unit.sym,
-      hp: def.unit.hp, maxHp: def.unit.hp, ability: def.unit.ability,
+      hp: def.unit.hp, maxHp: def.unit.hp, ability: def.unit.ability, slot,
     };
     P[side].units.push(u);
+    P[side].units.sort((a, b) => a.slot - b.slot);
     emit({ t: 'summon', side, uid: u.uid });
   };
 
@@ -191,15 +216,16 @@ export function resolveRound(g: GameState, rawChoices: [Choice, Choice]): Step[]
   };
 
   // 1. Paiement et retrait des cartes (avant tout effet, pour que l'état soit cohérent).
-  const played: [string | null, string | null] = [null, null];
+  // Par joueur : l'unité posée (d'abord) puis l'autre carte, dans l'ordre de résolution.
+  const played: [string[], string[]] = [[], []];
   for (const s of [0, 1] as Side[]) {
     const c = choices[s];
     const p = P[s];
-    if (c.card !== undefined) {
-      const id = p.hand[c.card];
+    const idx = [c.unit, c.card].filter((i): i is number => i !== undefined);
+    for (const i of idx) played[s].push(p.hand[i]);
+    for (const i of [...idx].sort((a, b) => b - a)) p.hand.splice(i, 1);
+    for (const id of played[s]) {
       p.energy -= CARDS[id].cost;
-      p.hand.splice(c.card, 1);
-      played[s] = id;
       if (CARDS[id].kind === 'spell' || CARDS[id].kind === 'trap') p.discard.push(id);
     }
     if (c.ult) p.ult = 0;
@@ -220,13 +246,11 @@ export function resolveRound(g: GameState, rawChoices: [Choice, Choice]): Step[]
   }
 
   // 4. Cartes jouées.
-  for (const s of [0, 1] as Side[]) {
-    const id = played[s];
-    if (!id) continue;
+  for (const s of [0, 1] as Side[]) for (const id of played[s]) {
     const def = CARDS[id];
     const c = choices[s];
     emit({ t: 'card', side: s, cardId: id });
-    if (def.kind === 'unit') summon(s, id);
+    if (def.kind === 'unit') summon(s, id, c.slot);
     else if (def.kind === 'relic') P[s].relics.push(id);
     else if (id === 'embuscade') {
       // Le piège posé cette manche se déclenche aussi tout de suite si la lecture était juste.

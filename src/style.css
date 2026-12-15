@@ -668,3 +668,11 @@ body[data-screen=title] #sympat { opacity: .5; }
 .zoom-hint { margin: 0; color: var(--dim); font-size: 18px; }
 @keyframes zoomIn { from { scale: .4; rotate: -8deg; opacity: 0; } }
 @keyframes fadeIn { from { opacity: 0; } }
+
+/* Une unité + une carte par manche : cartes posées reprenables, main qui montre ce qui est sorti. */
+.hand .card.staged .face { opacity: .28; filter: grayscale(.8); translate: 0 10px !important; box-shadow: none; animation: none; }
+.unit.ghost { display: grid; place-items: center; cursor: grab; border: 3px dashed var(--gold); background: #ffcc3314; animation: bob .8s infinite alternate; }
+.unit.ghost .card.mini { width: 100px; height: 136px; }
+.staged-card { cursor: grab; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+#stage.drag-back .hand { outline: 3px dashed var(--gold); outline-offset: 6px; }
+#stage.drag-back .hand.over { background: #ffcc3318; }

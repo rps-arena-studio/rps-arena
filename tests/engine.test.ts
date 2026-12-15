@@ -244,3 +244,45 @@ describe('Decks construits', () => {
     expect([...h.players[0].hand, ...h.players[0].deck].sort()).toEqual([...HEROES.colosse.deck].sort());
   });
 });
+
+describe('une unité et une autre carte par manche', () => {
+  it('pose une unité sur l’emplacement choisi et joue un sort dans la même manche', () => {
+    const g = game();
+    g.players[0].energy = 5;
+    g.players[0].hand = ['golem', 'eclair'];
+    resolveRound(g, [{ sym: 'P', target: hero, unit: 0, slot: 2, card: 1 }, { sym: 'P', target: hero }]);
+    expect(g.players[0].units.map(u => [u.defId, u.slot])).toEqual([['golem', 2]]);
+    expect(g.players[1].hp).toBe(22 - 2);
+    expect(g.players[0].hand).toEqual([]);
+    expect(g.players[0].energy).toBe(5 - 3 - 1 + 0);
+  });
+
+  it('refuse une deuxième unité passée comme « autre carte »', () => {
+    const g = game();
+    g.players[0].energy = 6;
+    g.players[0].hand = ['dryade', 'sentinelle'];
+    resolveRound(g, [{ sym: 'P', target: hero, unit: 0, card: 1 }, { sym: 'P', target: hero }]);
+    expect(g.players[0].units.map(u => u.defId)).toEqual(['dryade']);
+    expect(g.players[0].hand).toEqual(['sentinelle']);
+  });
+
+  it('ignore l’autre carte si l’énergie ne suffit pas pour les deux', () => {
+    const g = game();
+    g.players[0].energy = 3;
+    g.players[0].hand = ['golem', 'eclair'];
+    resolveRound(g, [{ sym: 'P', target: hero, unit: 0, card: 1 }, { sym: 'P', target: hero }]);
+    expect(g.players[0].units.length).toBe(1);
+    expect(g.players[1].hp).toBe(22);
+    expect(g.players[0].hand).toEqual(['eclair']);
+  });
+
+  it('un emplacement déjà pris envoie l’unité sur le premier libre', () => {
+    const g = game();
+    g.players[0].energy = 9;
+    g.players[0].hand = ['dryade', 'dryade'];
+    resolveRound(g, [{ sym: 'P', target: hero, unit: 0, slot: 1 }, { sym: 'P', target: hero }]);
+    g.players[0].energy = 9;
+    resolveRound(g, [{ sym: 'P', target: hero, unit: 0, slot: 1 }, { sym: 'P', target: hero }]);
+    expect(g.players[0].units.map(u => u.slot)).toEqual([0, 1]);
+  });
+});
