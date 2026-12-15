@@ -10,7 +10,9 @@ import { startBackground } from './ui/background';
 import { cardHTML, cardKeywords, GameView, type MatchResult } from './ui/game';
 import { cardName, deckLabel, diffName, fromEngine, getLang, hero as heroTxt, keywords, langName, LANGS, setLang, symName, t, type Lang } from './i18n';
 import { TUTORIAL } from './ui/tutorial';
-import { FINISHES, SKINS, heroPic } from './ui/cosmetics';
+import type { UiKey } from './i18n/fr';
+import { FINISHES, SKINS, heroPic, type SkinId } from './ui/cosmetics';
+import { cleanName, favoriteHero, loadProfile, NAME_MAX, pctOf, recordGame, saveProfile } from './ui/profile';
 import { CASH, dayKey, leftToday, loadWallet, rewardWin, saveWallet } from './ui/wallet';
 import { RANK_IDS, RANKED, RANK_MIN, rankOf, type RankId } from './engine/ranks';
 import { CARD_ICON, HERO_ICON, ICON_CASH, RANK_ICON, ICON_SOUND_OFF, ICON_SOUND_ON, SYM_ICON } from './ui/icons';
@@ -54,7 +56,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const KINDS: CardKind[] = ['unit', 'spell', 'trap', 'relic'];
 const DIFFS: Difficulty[] = ['facile', 'normal', 'difficile'];
 
-type Screen = 'title' | 'menu' | 'play' | 'collection' | 'builder' | 'shop' | 'ranked' | 'settings' | 'game' | 'end';
+type Screen = 'title' | 'menu' | 'play' | 'collection' | 'builder' | 'shop' | 'ranked' | 'profile' | 'settings' | 'game' | 'end';
 let screen: Screen = 'title';
 let diff: Difficulty = (store.get('diff') as Difficulty) || 'normal';
 let decks = loadDecks();
@@ -69,6 +71,7 @@ let colHero: HeroId | 'all' = 'all';
 let draft: SavedDeck | null = null;
 let draftFrom: Screen = 'collection';
 let wallet = loadWallet();
+let profile = loadProfile();
 
 // ---- son : réglages sauvegardés localement (volumes en pourcentage)
 const pct = (k: string, def: number) => { const n = Number(store.get(k)); return store.get(k) !== null && Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : def; };
@@ -126,13 +129,16 @@ function menu() {
       <button class="blade sym-P" data-go="collection"><i>${SYM_ICON.P}</i><b>${t('menu.collection')}</b><span>${t('menu.collection.sub')}</span></button>
       <button class="blade sym-S" data-go="shop"><i>${SYM_ICON.S}</i><b>${t('menu.shop')}</b><span>${t('menu.shop.sub')}</span></button>
     </div>
+    <div class="menu-foot">
+    <button class="pf-chip" data-go="profile" title="${t('pf.open')}"><i class="dt-pic">${heroPic(profile.avatar.hero, profile.avatar.skin)}</i>
+      <span><b>${esc(profile.name || t('pf.defaultName'))}</b><small>${t('pf.chip', { w: profile.stats.wins, l: profile.stats.losses })}</small></span></button>
     <div class="row">
       <button class="btn play" data-go="tuto">${t('menu.tuto')}</button>
       <button class="btn ghost" data-go="ranked">${t('menu.ranks')}</button>
       <button class="btn ghost" data-go="settings">${t('menu.settings')}</button>
       <button class="btn ghost iconbtn" id="mute" title="${t(isMuted() ? 'sound.on' : 'sound.off')}" aria-label="${t(isMuted() ? 'sound.on' : 'sound.off')}">${isMuted() ? ICON_SOUND_OFF : ICON_SOUND_ON}</button>
       <button class="btn ghost" data-go="title">${t('menu.title')}</button>
-    </div>
+    </div></div>
   </div>`);
 }
 
@@ -412,6 +418,46 @@ function shop() {
     <p class="hint">${t('shop.mock')}</p></div>`);
 }
 
+// ------------------------------------------------------------ profil : avatar, pseudo et statistiques
+
+const mmss = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+
+function profileScreen() {
+  const s = profile.stats, a = profile.avatar;
+  const avatars = [...HERO_IDS.map(h => ({ hero: h, skin: undefined as SkinId | undefined })), ...SKINS.map(k => ({ hero: k.hero, skin: k.id as SkinId | undefined }))];
+  const syms = s.syms.R + s.syms.P + s.syms.S, duels = s.duels.won + s.duels.lost + s.duels.tied;
+  const fav = favoriteHero(s);
+  const tile = (v: string | number, k: UiKey) => `<div class="pf-tile"><b>${v}</b><span>${t(k)}</span></div>`;
+  show('profile', `<div class="screen profile-screen">
+    <header>${back()}<h2>${t('pf.title')}</h2></header>
+    <div class="pf-body">
+      <section class="pf-id">
+        <div class="pf-pic dt-pic">${heroPic(a.hero, a.skin)}</div>
+        <label class="pf-name"><small>${t('pf.name')}</small>
+          <input id="pfname" maxlength="${NAME_MAX}" placeholder="${t('pf.defaultName')}" value="${esc(profile.name)}" spellcheck="false" autocomplete="off"></label>
+        <small>${t('pf.avatar')}</small>
+        <div class="pf-avatars">${avatars.map(v => `<button class="${v.hero === a.hero && v.skin === a.skin ? 'on' : ''}" data-avatar="${v.hero}:${v.skin ?? ''}"
+          title="${v.skin ? t(`skin.${v.skin}`) : heroTxt(v.hero).name}"><i>${heroPic(v.hero, v.skin)}</i></button>`).join('')}</div>
+        <p class="hint">${t('pf.local')}</p>
+      </section>
+      <section class="pf-stats">
+        <div class="pf-tiles">
+          ${tile(s.games, 'pf.games')}${tile(s.wins, 'pf.wins')}${tile(s.losses, 'pf.losses')}${tile(`${pctOf(s.wins, s.games)} %`, 'pf.winrate')}
+          ${tile(s.bestStreak, 'pf.best')}${tile(s.streak > 0 ? `+${s.streak}` : s.streak, 'pf.streak')}${tile(`${pctOf(s.duels.won, duels)} %`, 'pf.duels')}${tile(s.fastestWin ? mmss(s.fastestWin) : '–', 'pf.fastest')}
+          ${tile(s.dealt, 'pf.dealt')}${tile(s.games ? Math.round(s.dealt / s.games) : 0, 'pf.dealtAvg')}${tile(s.draws, 'pf.draws')}${tile(s.forfeits, 'pf.forfeits')}
+        </div>
+        <div class="pf-cols">
+          <div><h3>${t('pf.syms')}</h3>
+            ${(['R', 'P', 'S'] as const).map(k => `<div class="bar sym-${k}"><span>${symName(k)}</span><i style="width:${pctOf(s.syms[k], syms)}%"></i><b>${pctOf(s.syms[k], syms)}%</b></div>`).join('')}
+            <h3>${t('pf.bot')}</h3><p class="pf-bot">${DIFFS.map(d => `<span>${diffName(d)} <b>${s.vsBot[d] ?? 0}</b></span>`).join('')}</p></div>
+          <div><h3>${t('pf.heroes')}</h3>
+            ${HERO_IDS.map(h => { const x = s.heroes[h] ?? { games: 0, wins: 0 }; return `<div class="pf-hero sym-${HEROES[h].sym}${h === fav ? ' fav' : ''}"><i class="dt-pic">${HERO_ICON[h]}</i>
+              <b>${heroTxt(h).name}</b><span>${t('pf.heroLine', { g: x.games, w: x.wins, p: pctOf(x.wins, x.games) })}</span>${h === fav ? `<em>${t('pf.fav')}</em>` : ''}</div>`; }).join('')}</div>
+        </div>
+      </section>
+    </div></div>`);
+}
+
 const volSlider = (id: string, label: string, v: number) => `<label class="set-row"><span>${label}</span>
   <input type="range" id="${id}" min="0" max="100" step="5" value="${v}"><b id="${id}-v">${v} %</b></label>`;
 
@@ -429,8 +475,11 @@ function settings() {
 
 function end(r: MatchResult) {
   const won = r.winner === 0;
-  const record = JSON.parse(store.get('record') || '{"w":0,"l":0}');
-  if (r.winner !== 'draw') { won ? record.w++ : record.l++; store.set('record', JSON.stringify(record)); }
+  profile.stats = recordGame(profile.stats, {
+    outcome: won ? 'win' : r.winner === 'draw' ? 'draw' : 'loss', forfeit: r.forfeit, hero: r.hero, diff, seconds: r.seconds,
+    syms: r.stats.syms, duels: { won: r.stats.wins, lost: r.stats.losses, tied: r.stats.ties }, dealt: r.stats.dealt,
+  });
+  saveProfile(profile);
   let gained = 0;
   if (won) { const res = rewardWin(wallet); wallet = res.wallet; gained = res.gained; saveWallet(wallet); }
   const cashLine = !won ? '' : gained > 0
@@ -524,6 +573,7 @@ function go(to: string) {
   else if (to === 'ranked') ranked();
   else if (to === 'ranked-ladder') ranked('ladder');
   else if (to === 'settings') settings();
+  else if (to === 'profile') profileScreen();
   else if (to === 'tuto') launchTuto();
   else if (to === 'builder-back') leaveBuilder();
 }
@@ -561,6 +611,7 @@ overlay.addEventListener('click', e => {
     saveDecks(decks);
     sfx.click(); leaveBuilder();
   }
+  else if (q('[data-avatar]')) { const [hero, skin] = q('[data-avatar]')!.dataset.avatar!.split(':'); profile.avatar = { hero: hero as HeroId, skin: skin || undefined }; saveProfile(profile); sfx.select(); profileScreen(); }
   else if (q('[data-lang]')) { setLang(q('[data-lang]')!.dataset.lang as Lang); sfx.click(); settings(); }
   else if (q('#mute')) { applyMute(!isMuted()); sfx.click(); menu(); }
   else if (q('#again')) { sfx.lock(); launch(); }
@@ -622,6 +673,7 @@ overlay.addEventListener('mouseover', e => {
 overlay.addEventListener('input', e => {
   const el = e.target as HTMLInputElement;
   if (el.id === 'deckname' && draft) draft.name = el.value;
+  if (el.id === 'pfname') { profile.name = cleanName(el.value); saveProfile(profile); }
   if (el.id === 'vol-sfx' || el.id === 'vol-music') {
     const v = Number(el.value);
     overlay.querySelector(`#${el.id}-v`)!.textContent = `${v} %`;
@@ -655,7 +707,7 @@ addEventListener('keydown', e => {
   if (overlay.querySelector('.zoom')) { closeZoom(); return; }
   if (screen === 'game') { overlay.hidden ? askForfeit() : closeForfeit(); return; }
   if (screen === 'builder') go('builder-back');
-  else if (screen === 'play' || screen === 'collection' || screen === 'shop' || screen === 'ranked' || screen === 'settings') go('menu');
+  else if (screen === 'play' || screen === 'collection' || screen === 'shop' || screen === 'ranked' || screen === 'profile' || screen === 'settings') go('menu');
 });
 
 // ------------------------------------------------------------ zoom d'une carte de la collection
