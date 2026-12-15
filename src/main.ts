@@ -1,4 +1,5 @@
 import './style.css';
+import './shop.css';
 import type { Difficulty } from './engine/ai';
 import { deckProblems } from './engine/engine';
 import { CARDS, HEROES } from './engine/data';
@@ -466,52 +467,49 @@ function untilMidnight() {
  * Bouton d'achat avec son prix. Trop cher : il reste cliquable (pour pouvoir réagir), mais refuse
  * avec une secousse et un buzzer au lieu d'acheter (voir `denyBuy`).
  */
-function buyBtn(n: number, attr: string, cls = '') {
+function buyBtn(n: number, attr: string) {
   const ok = wallet.cash >= n;
-  return `<button class="sh-buy ${cls} ${ok ? 'ok' : 'poor'}" ${ok ? attr : `data-poor="${n}" aria-disabled="true"`}
+  return `<button class="sp-buy ${ok ? 'ok' : 'poor'}" ${ok ? attr : `data-poor="${n}" aria-disabled="true"`}
     aria-label="${ok ? t('shop.buy') : t('shop.poor', { n: n - wallet.cash })}"><span>${t('shop.buy')}</span><span class="price">${ICON_CASH}<b>${n}</b></span></button>`;
 }
 
 function shop() {
-  const earned = CASH.dailyCap - leftToday(wallet);
   const packs: { id: PackId; sym: Sym; best?: boolean }[] = [{ id: 'basic', sym: 'P' }, { id: 'hero', sym: 'R' }, { id: 'mega', sym: 'S', best: true }];
   const ph = packHero ?? currentDeck()?.hero ?? 'colosse';
   const left = PITY - collectionState.sinceHolo;
-  const prog = progress(collectionState);
   const tab = (id: ShopTab, label: string) => `<button class="${shopTab === id ? 'on' : ''}" data-stab="${id}">${label}</button>`;
-  const sachet = (sym: Sym, n: number) => `<div class="sh-sachet sym-${sym}"><div class="pk-top"><i></i></div>
-    <div class="pk-body"><span class="pk-ico">${SYM_ICON[sym]}</span><em>×${n}</em></div><i class="sh-glare"></i></div>`;
+  const sachet = (sym: Sym, n: number) => `<div class="sp-sachet sym-${sym}"><div class="sp-sachet-top"></div>
+    <div class="sp-sachet-body"><span class="sp-sachet-ico">${SYM_ICON[sym]}</span><em>×${n}</em></div></div>`;
 
-  const store = `<div class="sh-store">
-    <section class="sh-packs">
-      <div class="sh-label"><h3>${t('shop.packs')}</h3>
-        <div class="sh-pity" title="${t('odds.pity', { n: PITY })}"><span>${t('shop.pity', { n: left })}</span>
-          <div class="sh-segs">${Array.from({ length: PITY }, (_, i) => `<i class="${i < collectionState.sinceHolo ? 'on' : ''}"></i>`).join('')}</div></div></div>
-      <div class="sh-shelf">${packs.map((p, i) => `<article class="sh-pack sym-${p.sym} ${p.best ? 'best' : ''}" style="--d:${i}">
-        ${p.best ? `<span class="sh-ribbon">${t('shop.best')}</span>` : ''}
-        <div class="sh-show">${sachet(p.sym, PACKS[p.id].size)}<i class="sh-floor"></i></div>
+  // Vitrine : deux rangées alignées sur la même grille de 3 colonnes (paquets, puis cartes du jour).
+  const store = `<div class="sp-store sp-pane">
+    <div class="sp-head"><h3>${t('shop.packs')}</h3>
+      <span class="sp-chip" title="${t('odds.pity', { n: PITY })}">${t('shop.pity', { n: left })}
+        <i class="sp-segs">${Array.from({ length: PITY }, (_, i) => `<i class="${i < collectionState.sinceHolo ? 'on' : ''}"></i>`).join('')}</i></span></div>
+    <div class="sp-grid">${packs.map(p => `<article class="sp-tile sp-pack sym-${p.sym} ${p.best ? 'best' : ''}">
+      ${p.best ? `<span class="sp-ribbon">${t('shop.best')}</span>` : ''}
+      <div class="sp-art">${sachet(p.sym, PACKS[p.id].size)}</div>
+      <div class="sp-info">
         <h4>${t(`shop.pack.${p.id}`)}</h4><p>${t(`shop.pack.${p.id}.sub`)}</p>
         ${p.id === 'hero' ? `<div class="ph-pick">${HERO_IDS.map(h => `<button class="${h === ph ? 'on' : ''}" data-packhero="${h}" title="${heroTxt(h).name}">${HERO_ICON[h]}</button>`).join('')}</div>` : ''}
-        ${buyBtn(PACKS[p.id].cost, `data-buypack="${p.id}"`, 'big')}</article>`).join('')}</div>
-    </section>
-    <aside class="sh-daily">
-      <div class="sh-label"><h3>${t('shop.daily')}</h3></div>
-      <div class="sh-offers">${dailyOffers().map(o => `<div class="sh-offer fin-${o.finish}">
-        <div class="sh-plinth">${cardHTML(o.id, `f-${o.finish}`, `data-zoom="${o.id}"`)}</div>
-        <b class="sh-fin">${t(`fin.${o.finish}`)}</b>
-        ${hasFinish(collectionState, o.id, o.finish) ? `<span class="sh-owned">${t('shop.owned')}</span>` : buyBtn(o.price, `data-buyfin="${o.id}:${o.finish}"`)}</div>`).join('')}</div>
-      <div class="sh-timer"><span>${t('shop.refresh')}</span><b id="shTimer">${untilMidnight()}</b></div>
-      <div class="sh-earn"><div><span>${t('cash.today', { n: earned, max: CASH.dailyCap })}</span><em>${t('cash.rule', { n: CASH.perWin, max: CASH.dailyCap })}</em></div>
-        <div class="sh-segs cash">${Array.from({ length: CASH.dailyCap / CASH.perWin }, (_, i) => `<i class="${i < earned / CASH.perWin ? 'on' : ''}"></i>`).join('')}</div>
-        <span class="sh-prog">${t('shop.progress', { got: prog.got, total: prog.total })}</span></div>
-    </aside>
+        ${buyBtn(PACKS[p.id].cost, `data-buypack="${p.id}"`)}
+      </div></article>`).join('')}</div>
+    <div class="sp-head"><h3>${t('shop.daily')}</h3>
+      <span class="sp-chip">${t('shop.refresh')} <b id="shTimer">${untilMidnight()}</b></span></div>
+    <div class="sp-grid">${dailyOffers().map(o => `<article class="sp-tile sp-offer fin-${o.finish}">
+      <div class="sp-art">${cardHTML(o.id, `f-${o.finish}`, `data-zoom="${o.id}"`)}</div>
+      <div class="sp-info">
+        <span class="sp-pill fin-${o.finish}">${t(`fin.${o.finish}`)}</span>
+        <h4>${esc(cardName(o.id))}</h4><p>${t('shop.dailyNote')}</p>
+        ${hasFinish(collectionState, o.id, o.finish) ? `<span class="sp-owned">${t('shop.owned')}</span>` : buyBtn(o.price, `data-buyfin="${o.id}:${o.finish}"`)}
+      </div></article>`).join('')}</div>
   </div>`;
 
-  const skins = `<section class="sh-pane"><p class="sub">${t('shop.skins.sub')}</p><div class="skins">${SKINS.map(k => `<div class="skin sym-${HEROES[k.hero].sym}" style="--skin-bg:${k.bg}">
+  const skins = `<section class="sp-pane"><p class="sub">${t('shop.skins.sub')}</p><div class="skins">${SKINS.map(k => `<div class="skin sym-${HEROES[k.hero].sym}" style="--skin-bg:${k.bg}">
       <div class="skin-pics"><i class="before">${HERO_ICON[k.hero]}</i><span>→</span><i>${heroPic(k.hero, k.id)}</i></div>
       <h4>${t(`skin.${k.id}`)}</h4><p>${heroTxt(k.hero).name}</p><span class="tag">${t('shop.skinFree')}</span></div>`).join('')}</div></section>`;
 
-  const odds = `<div class="shop-body sh-pane">
+  const odds = `<div class="shop-body sp-pane">
       <section><h3>${t('shop.finishes')}</h3><p class="sub">${t('shop.finishes.sub')}</p><div class="finishes">${FINISHES.map(f => `<div class="offer">
         ${cardHTML('golem', `f-${f.id}`)}<b>${t(`fin.${f.id}`)}</b>
         ${f.id === 'full' ? `<em>${t('fin.fullHint')}</em>` : ''}<span class="tag">${t(f.id === 'normal' ? 'shop.base' : f.id === 'full' ? 'shop.packOnly' : 'shop.packOrDaily')}</span></div>`).join('')}</div></section>
@@ -522,11 +520,12 @@ function shop() {
         <p class="sub">${t('odds.mega')}<br>${t('odds.pity', { n: PITY })}<br>${t('odds.refund', { a: REFUND.normal, b: REFUND.stripe, c: REFUND.holo, d: REFUND.full })}<br>${t('odds.note')}</p></section>
     </div>`;
 
-  show('shop', `<div class="screen shop-screen tab-${shopTab}"><header>${back()}<h2 class="sh-title">${t('shop.title')}</h2>
-      <nav class="tabs sh-tabs">${tab('store', t('shop.tab.store'))}${tab('skins', t('shop.skins'))}${tab('odds', t('shop.tab.odds'))}</nav>${cashBadge()}</header>
+  show('shop', `<div class="screen shop-screen tab-${shopTab}"><header class="sp-top"><div class="sp-left">${back()}<h2>${t('shop.title')}</h2></div>
+      <nav class="tabs sp-tabs">${tab('store', t('shop.tab.store'))}${tab('skins', t('shop.skins'))}${tab('odds', t('shop.tab.odds'))}</nav>
+      <div class="sp-right">${devCashButton() /* DEV_CASH */}${cashBadge()}</div></header>
     ${shopTab === 'store' ? store : shopTab === 'skins' ? skins : odds}
-    <p class="hint">${t('shop.cosmetic')}</p>
-    ${devCashButton() /* DEV_CASH */}</div>`);
+    ${shopTab === 'store' ? '' : `<p class="hint">${t('shop.cosmetic')}</p>`}
+    </div>`);
   // Compte à rebours des offres du jour ; à minuit, la vitrine se renouvelle d'elle-même.
   clearInterval(shopTimer);
   const day = dayKey();
