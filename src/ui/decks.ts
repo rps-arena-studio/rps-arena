@@ -1,6 +1,7 @@
 import { deckProblems } from '../engine/engine';
 import { CARDS, HEROES } from '../engine/data';
 import { RULES, type HeroId } from '../engine/types';
+import { cardName, hero, t } from '../i18n';
 
 // Decks du joueur, sauvegardés dans le navigateur (localStorage) en attendant les comptes en ligne.
 
@@ -9,8 +10,8 @@ export interface SavedDeck { id: string; name: string; hero: HeroId; cards: stri
 const KEY = 'rps-arena:decks';
 export const HERO_IDS: HeroId[] = ['colosse', 'assassin', 'druide'];
 
-function starter(hero: HeroId): SavedDeck {
-  return { id: 'start-' + hero, name: `${HEROES[hero].name.replace(/^(Le |L')/, '')} de départ`, hero, cards: [...HEROES[hero].deck] };
+function starter(id: HeroId): SavedDeck {
+  return { id: 'start-' + id, name: t('deck.starter', { hero: hero(id).short }), hero: id, cards: [...HEROES[id].deck] };
 }
 
 export function loadDecks(): SavedDeck[] {
@@ -29,7 +30,7 @@ export const isValid = (d: SavedDeck) => deckProblems(d.hero, d.cards).length ==
 
 /** Cartes qu'un héros peut mettre dans son deck : universelles + les siennes. */
 export const poolFor = (hero: HeroId) => Object.values(CARDS).filter(c => !c.hero || c.hero === hero)
-  .sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
+  .sort((a, b) => a.cost - b.cost || cardName(a.id).localeCompare(cardName(b.id)));
 
 export const copies = (cards: readonly string[], id: string) => cards.filter(c => c === id).length;
 export const canAdd = (d: SavedDeck, id: string) =>

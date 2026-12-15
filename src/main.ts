@@ -2,12 +2,13 @@ import './style.css';
 import type { Difficulty } from './engine/ai';
 import { deckProblems } from './engine/engine';
 import { CARDS, HEROES } from './engine/data';
-import { RULES, SYM_NAME, type CardKind, type HeroId, type Sym } from './engine/types';
+import { RULES, type CardKind, type HeroId, type Sym } from './engine/types';
 import { canAdd, copies, HERO_IDS, isValid, loadDecks, newDeckId, poolFor, saveDecks, type SavedDeck } from './ui/decks';
 import { isMuted, setMuted, setSfxVolume, sfx } from './ui/audio';
 import { setMusicMuted, setMusicVolume, setTrack } from './ui/music';
 import { startBackground } from './ui/background';
-import { cardHTML, cardKeywords, GameView, KEYWORDS, type MatchResult } from './ui/game';
+import { cardHTML, cardKeywords, GameView, type MatchResult } from './ui/game';
+import { cardName, deckLabel, diffName, fromEngine, getLang, hero as heroTxt, keywords, langName, LANGS, setLang, symName, t, type Lang } from './i18n';
 import { TUTORIAL } from './ui/tutorial';
 import { CARD_ICON, HERO_ICON, ICON_SOUND_OFF, ICON_SOUND_ON, SYM_ICON } from './ui/icons';
 
@@ -47,7 +48,7 @@ const store = {
 };
 
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const KIND_NAME: Record<CardKind, string> = { unit: 'Unités', spell: 'Sorts', trap: 'Pièges', relic: 'Reliques' };
+const KINDS: CardKind[] = ['unit', 'spell', 'trap', 'relic'];
 const DIFFS: Difficulty[] = ['facile', 'normal', 'difficile'];
 
 type Screen = 'title' | 'menu' | 'play' | 'collection' | 'builder' | 'shop' | 'settings' | 'game' | 'end';
@@ -92,18 +93,19 @@ function clearGame() {
   stage.classList.remove('deciding');
 }
 
-const back = (to = 'menu') => `<button class="btn ghost backbtn" data-go="${to}">← Retour</button>`;
-const soon = `<span class="soon">bientôt</span>`;
+const back = (to = 'menu') => `<button class="btn ghost backbtn" data-go="${to}">${t('back')}</button>`;
+const soon = () => `<span class="soon">${t('soon')}</span>`;
+const logo = () => `<span class="l-R">${symName('R')}</span><span class="l-P">${symName('P')}</span><span class="l-S">${symName('S')}</span>`;
 
 // ------------------------------------------------------------ écran titre
 
 function title() {
   clearGame();
   show('title', `<div class="title-screen">
-    <h1 class="logo big"><span class="l-R">Pierre</span><span class="l-P">Feuille</span><span class="l-S">Ciseaux</span></h1>
+    <h1 class="logo big">${logo()}</h1>
     <div class="arena">ARENA</div>
-    <p class="press">Appuie sur une touche</p>
-    <p class="ver">Prototype v0.1</p>
+    <p class="press">${t('title.press')}</p>
+    <p class="ver">${t('title.version')}</p>
   </div>`);
 }
 
@@ -112,17 +114,17 @@ function title() {
 function menu() {
   clearGame();
   show('menu', `<div class="mainmenu">
-    <h1 class="logo"><span class="l-R">Pierre</span><span class="l-P">Feuille</span><span class="l-S">Ciseaux</span><small>ARENA</small></h1>
+    <h1 class="logo">${logo()}<small>ARENA</small></h1>
     <div class="blades">
-      <button class="blade sym-R main" data-go="play"><i>${SYM_ICON.R}</i><b>Jouer</b><span>Choisis ton deck et ton mode</span></button>
-      <button class="blade sym-P" data-go="collection"><i>${SYM_ICON.P}</i><b>Collection</b><span>Cartes et decks</span></button>
-      <button class="blade sym-S" data-go="shop"><i>${SYM_ICON.S}</i><b>Boutique</b><span>Paquets de cartes</span>${soon}</button>
+      <button class="blade sym-R main" data-go="play"><i>${SYM_ICON.R}</i><b>${t('menu.play')}</b><span>${t('menu.play.sub')}</span></button>
+      <button class="blade sym-P" data-go="collection"><i>${SYM_ICON.P}</i><b>${t('menu.collection')}</b><span>${t('menu.collection.sub')}</span></button>
+      <button class="blade sym-S" data-go="shop"><i>${SYM_ICON.S}</i><b>${t('menu.shop')}</b><span>${t('menu.shop.sub')}</span>${soon()}</button>
     </div>
     <div class="row">
-      <button class="btn play" data-go="tuto">Tutoriel</button>
-      <button class="btn ghost" data-go="settings">Paramètres</button>
-      <button class="btn ghost iconbtn" id="mute" title="${isMuted() ? 'Activer le son' : 'Couper le son'}" aria-label="${isMuted() ? 'Activer le son' : 'Couper le son'}">${isMuted() ? ICON_SOUND_OFF : ICON_SOUND_ON}</button>
-      <button class="btn ghost" data-go="title">Écran titre</button>
+      <button class="btn play" data-go="tuto">${t('menu.tuto')}</button>
+      <button class="btn ghost" data-go="settings">${t('menu.settings')}</button>
+      <button class="btn ghost iconbtn" id="mute" title="${t(isMuted() ? 'sound.on' : 'sound.off')}" aria-label="${t(isMuted() ? 'sound.on' : 'sound.off')}">${isMuted() ? ICON_SOUND_OFF : ICON_SOUND_ON}</button>
+      <button class="btn ghost" data-go="title">${t('menu.title')}</button>
     </div>
   </div>`);
 }
@@ -139,29 +141,29 @@ function deckTile(d: SavedDeck, picked: boolean, attr: string) {
   const ok = isValid(d);
   return `<button class="decktile sym-${HEROES[d.hero].sym} ${picked ? 'picked' : ''} ${ok ? '' : 'invalid'}" ${attr}>
     <div class="dt-pic">${HERO_ICON[d.hero]}</div>
-    <div class="dt-info"><b>${esc(d.name)}</b><span>${HEROES[d.hero].name} · ${d.cards.length}/${RULES.deckSize}${ok ? '' : ' · incomplet'}</span>
+    <div class="dt-info"><b>${esc(deckLabel(d))}</b><span>${heroTxt(d.hero).name} · ${d.cards.length}/${RULES.deckSize}${ok ? '' : t('play.incomplete')}</span>
     <div class="pips">${symPips(d.cards)}</div></div></button>`;
 }
 
 function play() {
   const cur = currentDeck();
   show('play', `<div class="screen play-screen">
-    <header>${back()}<h2>Jouer</h2></header>
+    <header>${back()}<h2>${t('play.title')}</h2></header>
     <div class="cols">
       <section class="pickdeck">
-        <h3>1. Ton deck</h3>
-        <div class="decklist">${decks.map(d => deckTile(d, d.id === cur?.id, isValid(d) ? `data-pick="${d.id}"` : `data-edit="${d.id}" title="Deck incomplet : clique pour le terminer"`)).join('')}</div>
-        <button class="btn ghost" data-go="collection">Gérer mes decks</button>
+        <h3>${t('play.deck')}</h3>
+        <div class="decklist">${decks.map(d => deckTile(d, d.id === cur?.id, isValid(d) ? `data-pick="${d.id}"` : `data-edit="${d.id}" title="${t('play.finishDeck')}"`)).join('')}</div>
+        <button class="btn ghost" data-go="collection">${t('play.manage')}</button>
       </section>
       <section class="modes">
-        <h3>2. Le mode</h3>
+        <h3>${t('play.mode')}</h3>
         <div class="mode on sym-P">
-          <div class="m-head"><b>Contre l'IA</b><span>Entraîne ta lecture contre un bot.</span></div>
-          <div class="diff">${DIFFS.map(x => `<button data-diff="${x}" class="${x === diff ? 'on' : ''}">${x}</button>`).join('')}</div>
-          <button class="btn play" id="launch" ${cur ? '' : 'disabled'}>Lancer</button>
+          <div class="m-head"><b>${t('play.ai')}</b><span>${t('play.ai.sub')}</span></div>
+          <div class="diff">${DIFFS.map(x => `<button data-diff="${x}" class="${x === diff ? 'on' : ''}">${diffName(x)}</button>`).join('')}</div>
+          <button class="btn play" id="launch" ${cur ? '' : 'disabled'}>${t('play.launch')}</button>
         </div>
-        <div class="mode off"><div class="m-head"><b>Partie rapide</b><span>Contre un joueur, sans enjeu.</span></div>${soon}</div>
-        <div class="mode off"><div class="m-head"><b>Classé</b><span>Grimpe les rangs, saison après saison.</span></div>${soon}</div>
+        <div class="mode off"><div class="m-head"><b>${t('play.quick')}</b><span>${t('play.quick.sub')}</span></div>${soon()}</div>
+        <div class="mode off"><div class="m-head"><b>${t('play.ranked')}</b><span>${t('play.ranked.sub')}</span></div>${soon()}</div>
       </section>
     </div>
   </div>`);
@@ -201,9 +203,9 @@ function tutoEnd(r: MatchResult) {
   screen = 'end';
   overlay.hidden = false;
   overlay.innerHTML = `<div class="panel end won">
-    <h2>Tutoriel terminé</h2>
-    <p>Tu connais les bases : symboles, unités, cartes, pièges, ultime et chrono.</p>
-    <div class="row"><button class="btn play" data-go="play">Jouer contre le bot</button><button class="btn ghost" data-menu>Menu</button></div>
+    <h2>${t('tutoEnd.title')}</h2>
+    <p>${t('tutoEnd.text')}</p>
+    <div class="row"><button class="btn play" data-go="play">${t('tutoEnd.play')}</button><button class="btn ghost" data-menu>${t('menu')}</button></div>
   </div>`;
 }
 
@@ -212,34 +214,34 @@ function tutoEnd(r: MatchResult) {
 function collection(tab: 'cards' | 'decks' = 'cards') {
   const cards = Object.values(CARDS)
     .filter(c => (colKind === 'all' || c.kind === colKind) && (colHero === 'all' || !c.hero || c.hero === colHero))
-    .sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
+    .sort((a, b) => a.cost - b.cost || cardName(a.id).localeCompare(cardName(b.id)));
   const chip = (attr: string, on: boolean, label: string) => `<button class="fchip ${on ? 'on' : ''}" ${attr}>${label}</button>`;
   const body = tab === 'cards'
     ? `<div class="filters">
-        ${chip('data-kind="all"', colKind === 'all', 'Tout')}${(Object.keys(KIND_NAME) as CardKind[]).map(k => chip(`data-kind="${k}"`, colKind === k, KIND_NAME[k])).join('')}
+        ${chip('data-kind="all"', colKind === 'all', t('col.all'))}${KINDS.map(k => chip(`data-kind="${k}"`, colKind === k, t(`kinds.${k}`))).join('')}
         <i class="sep"></i>
-        ${chip('data-chero="all"', colHero === 'all', 'Tous héros')}${HERO_IDS.map(h => chip(`data-chero="${h}"`, colHero === h, HEROES[h].name)).join('')}
+        ${chip('data-chero="all"', colHero === 'all', t('col.allHeroes'))}${HERO_IDS.map(h => chip(`data-chero="${h}"`, colHero === h, heroTxt(h).name)).join('')}
       </div>
-      <div class="colgrid">${cards.map(c => cardHTML(c.id, c.hero ? 'hero-card' : '', `data-zoom="${c.id}"`)).join('') || '<p class="hint">Aucune carte.</p>'}</div>
-      <p class="hint">${Object.keys(CARDS).length} cartes. Les paquets arriveront avec la boutique : pour l'instant tout est débloqué.</p>`
+      <div class="colgrid">${cards.map(c => cardHTML(c.id, c.hero ? 'hero-card' : '', `data-zoom="${c.id}"`)).join('') || `<p class="hint">${t('col.none')}</p>`}</div>
+      <p class="hint">${t('col.count', { n: Object.keys(CARDS).length })}</p>`
     : `<div class="decklist wide">${decks.map(d => deckTile(d, false, `data-edit="${d.id}"`)).join('')}
-        <button class="decktile newdeck" data-newdeck><div class="dt-pic">+</div><div class="dt-info"><b>Nouveau deck</b><span>Choisis un héros</span></div></button></div>`;
+        <button class="decktile newdeck" data-newdeck><div class="dt-pic">+</div><div class="dt-info"><b>${t('col.newDeck')}</b><span>${t('col.newDeck.sub')}</span></div></button></div>`;
   show('collection', `<div class="screen collection-screen">
-    <header>${back()}<h2>Collection</h2>
-      <nav class="tabs"><button class="${tab === 'cards' ? 'on' : ''}" data-tab="cards">Cartes</button><button class="${tab === 'decks' ? 'on' : ''}" data-tab="decks">Mes decks</button></nav>
+    <header>${back()}<h2>${t('col.title')}</h2>
+      <nav class="tabs"><button class="${tab === 'cards' ? 'on' : ''}" data-tab="cards">${t('col.cards')}</button><button class="${tab === 'decks' ? 'on' : ''}" data-tab="decks">${t('col.decks')}</button></nav>
     </header>${body}</div>`);
 }
 
 function heroPick() {
-  show('collection', `<div class="panel heropick"><h2>Nouveau deck : quel héros ?</h2>
+  show('collection', `<div class="panel heropick"><h2>${t('col.whichHero')}</h2>
     <div class="heroes">${HERO_IDS.map(id => {
-      const h = HEROES[id];
+      const h = HEROES[id], ht = heroTxt(id);
       return `<button class="herocard tilt sym-${h.sym}" data-newhero="${id}">
         <div class="face"><div class="hportrait">${HERO_ICON[id]}</div>
-        <h2>${h.name}</h2><div class="haff">${SYM_ICON[h.sym]} ${SYM_NAME[h.sym]} · ${h.hp} PV</div>
-        <p>${h.passive}</p><p class="hult"><b>${h.ultName}</b> : ${h.ultText}</p></div></button>`;
+        <h2>${ht.name}</h2><div class="haff">${SYM_ICON[h.sym]} ${symName(h.sym)} · ${t('hp', { hp: h.hp })}</div>
+        <p>${ht.passive}</p><p class="hult"><b>${ht.ultName}</b>${t('colon')}${ht.ultText}</p></div></button>`;
     }).join('')}</div>
-    <button class="btn ghost" data-tab="decks">Annuler</button></div>`);
+    <button class="btn ghost" data-tab="decks">${t('cancel')}</button></div>`);
 }
 
 // ------------------------------------------------------------ atelier (deck builder)
@@ -255,16 +257,16 @@ function builder() {
   const h = HEROES[d.hero];
   const pool = poolFor(d.hero);
   const problems = deckProblems(d.hero, d.cards);
-  const unique = [...new Set(d.cards)].sort((a, b) => CARDS[a].cost - CARDS[b].cost || CARDS[a].name.localeCompare(CARDS[b].name));
+  const unique = [...new Set(d.cards)].sort((a, b) => CARDS[a].cost - CARDS[b].cost || cardName(a).localeCompare(cardName(b)));
   const curve = [1, 2, 3, 4, 5].map(c => d.cards.filter(id => Math.min(5, CARDS[id].cost) === c).length);
   const maxC = Math.max(4, ...curve);
   const slots = Array.from({ length: RULES.deckSize }, (_, i) => `<i class="${i < d.cards.length ? 'full' : ''}"></i>`).join('');
   const exists = decks.some(x => x.id === d.id);
   show('builder', `<div class="screen builder sym-${h.sym}">
-    <header>${back('builder-back')}<h2>Atelier</h2><span class="b-herolabel">${SYM_ICON[h.sym]}${h.name}</span></header>
+    <header>${back('builder-back')}<h2>${t('b.title')}</h2><span class="b-herolabel">${SYM_ICON[h.sym]}${heroTxt(d.hero).name}</span></header>
     <div class="b-cols">
       <section class="b-pool">
-        <p class="hint">Glisse une carte dans ton deck, ou clique-la (${RULES.maxCopies} exemplaires max). Clic droit ou glisser hors du deck pour retirer.</p>
+        <p class="hint">${t('b.hint', { n: RULES.maxCopies })}</p>
         <div class="poolgrid">${pool.map(c => {
           const n = copies(d.cards, c.id);
           return `<div class="poolcard ${n ? 'has' : ''} ${canAdd(d, c.id) ? '' : 'maxed'}" data-add="${c.id}" draggable="${canAdd(d, c.id)}">
@@ -273,22 +275,22 @@ function builder() {
       </section>
       <aside class="b-deck" data-drop><div class="b-preview" hidden></div>
         <div class="b-hero"><div class="dt-pic">${HERO_ICON[d.hero]}</div>
-          <input id="deckname" maxlength="24" value="${esc(d.name)}" aria-label="Nom du deck" /></div>
-        <div class="slots" title="${d.cards.length} / ${RULES.deckSize} cartes">${slots}<b>${d.cards.length}/${RULES.deckSize}</b></div>
+          <input id="deckname" maxlength="24" value="${esc(deckLabel(d))}" aria-label="${t('b.name')}" /></div>
+        <div class="slots" title="${t('b.slots', { n: d.cards.length, max: RULES.deckSize })}">${slots}<b>${d.cards.length}/${RULES.deckSize}</b></div>
         <ul class="b-list">${unique.map(id => {
           const c = CARDS[id];
           return `<li class="k-${c.kind} ${c.unit?.sym ? 'sym-' + c.unit.sym : ''}" data-remove="${id}" draggable="true">
-            <span class="lc">${c.cost}</span><span class="li">${CARD_ICON[id] ?? ''}</span><span class="ln">${esc(c.name)}</span><span class="lx">×${copies(d.cards, id)}</span></li>`;
-        }).join('') || '<li class="empty">Deck vide : pioche dans les cartes à gauche.</li>'}</ul>
+            <span class="lc">${c.cost}</span><span class="li">${CARD_ICON[id] ?? ''}</span><span class="ln">${esc(cardName(id))}</span><span class="lx">×${copies(d.cards, id)}</span></li>`;
+        }).join('') || `<li class="empty">${t('b.empty')}</li>`}</ul>
         <div class="b-stats">
-          <div class="curve"><small>Énergie</small>${curve.map((n, i) => `<div><i style="height:${(n / maxC) * 100}%"></i><b>${n}</b><span>${i + 1}${i === 4 ? '+' : ''}</span></div>`).join('')}</div>
-          <div class="reveal"><small>Unités par symbole</small><div class="pips">${symPips(d.cards)}</div>
-            <p>Ton plateau est public : il annonce tes symboles préférés.</p></div>
+          <div class="curve"><small>${t('b.energy')}</small>${curve.map((n, i) => `<div><i style="height:${(n / maxC) * 100}%"></i><b>${n}</b><span>${i + 1}${i === 4 ? '+' : ''}</span></div>`).join('')}</div>
+          <div class="reveal"><small>${t('b.perSym')}</small><div class="pips">${symPips(d.cards)}</div>
+            <p>${t('b.public')}</p></div>
         </div>
-        <p class="problems ${problems.length ? 'bad' : ''}">${problems.length ? esc(problems[0]) : 'Deck prêt à jouer.'}</p>
+        <p class="problems ${problems.length ? 'bad' : ''}">${problems.length ? esc(fromEngine(problems[0])) : t('b.ready')}</p>
         <div class="row tight">
-          <button class="btn play" id="savedeck" ${problems.length ? 'disabled' : ''}>Enregistrer</button>
-          ${exists && decks.length > 1 ? '<button class="btn ghost danger" id="deldeck">Supprimer</button>' : ''}
+          <button class="btn play" id="savedeck" ${problems.length ? 'disabled' : ''}>${t('b.save')}</button>
+          ${exists && decks.length > 1 ? `<button class="btn ghost danger" id="deldeck">${t('b.delete')}</button>` : ''}
         </div>
       </aside>
     </div></div>`);
@@ -296,7 +298,7 @@ function builder() {
 
 function saveDraft() {
   if (!draft || deckProblems(draft.hero, draft.cards).length) return;
-  draft.name = draft.name.trim() || `Deck ${HEROES[draft.hero].name}`;
+  draft.name = draft.name.trim() || t('deck.default', { hero: heroTxt(draft.hero).short });
   const i = decks.findIndex(x => x.id === draft!.id);
   if (i >= 0) decks[i] = draft; else decks.push(draft);
   saveDecks(decks);
@@ -312,9 +314,9 @@ function leaveBuilder() {
 }
 
 function shop() {
-  show('shop', `<div class="screen shop-screen"><header>${back()}<h2>Boutique</h2></header>
-    <div class="shop-soon"><div class="crate">?</div><h3>Bientôt</h3>
-    <p>Ici tu ouvriras des paquets de cartes. Rien n'est à vendre pour l'instant : toutes les cartes sont débloquées.</p></div></div>`);
+  show('shop', `<div class="screen shop-screen"><header>${back()}<h2>${t('shop.title')}</h2></header>
+    <div class="shop-soon"><div class="crate">?</div><h3>${t('shop.soon')}</h3>
+    <p>${t('shop.text')}</p></div></div>`);
 }
 
 const volSlider = (id: string, label: string, v: number) => `<label class="set-row"><span>${label}</span>
@@ -323,11 +325,13 @@ const volSlider = (id: string, label: string, v: number) => `<label class="set-r
 function settings() {
   const slider = volSlider;
   show('settings', `<div class="panel settings">
-    <h2>Paramètres</h2>
-    ${slider('vol-sfx', 'Effets sonores', sfxPct)}
-    ${slider('vol-music', 'Musique', musicPct)}
-    <p class="hint">Réglages enregistrés sur cet appareil.</p>
-    <button class="btn play" data-back>OK</button></div>`);
+    <h2>${t('set.title')}</h2>
+    ${slider('vol-sfx', t('set.sfx'), sfxPct)}
+    ${slider('vol-music', t('set.music'), musicPct)}
+    <div class="set-row"><span>${t('set.lang')}</span>
+      <div class="langs">${LANGS.map(l => `<button class="fchip ${l === getLang() ? 'on' : ''}" data-lang="${l}" lang="${l}">${langName(l)}</button>`).join('')}</div></div>
+    <p class="hint">${t('set.saved')}</p>
+    <button class="btn play" data-back>${t('ok')}</button></div>`);
 }
 
 function end(r: MatchResult) {
@@ -341,18 +345,18 @@ function end(r: MatchResult) {
     screen = 'end';
     overlay.hidden = false;
     overlay.innerHTML = `<div class="panel end ${won ? 'won' : r.winner === 'draw' ? 'draw' : 'lost'}">
-      <h2>${won ? 'Victoire' : r.winner === 'draw' ? 'Égalité parfaite' : r.forfeit ? 'Abandon' : 'Défaite'}</h2>
-      <p>${HEROES[r.hero].name} contre ${HEROES[r.foe].name} · ${r.forfeit ? `abandon à la manche ${r.rounds}` : r.timeout ? 'fin du chrono, aux PV' : `KO à la manche ${r.rounds}, ${Math.floor(r.seconds / 60)}:${String(r.seconds % 60).padStart(2, '0')} de jeu`}</p>
+      <h2>${t(won ? 'end.win' : r.winner === 'draw' ? 'end.draw' : r.forfeit ? 'end.forfeit' : 'end.loss')}</h2>
+      <p>${t('end.vs', { a: heroTxt(r.hero).name, b: heroTxt(r.foe).name })} · ${r.forfeit ? t('end.byForfeit', { r: r.rounds }) : r.timeout ? t('end.byTime') : t('end.byKO', { r: r.rounds, time: `${Math.floor(r.seconds / 60)}:${String(r.seconds % 60).padStart(2, '0')}` })}</p>
       <div class="stats">
-        <div><b>${s.wins}</b><span>duels gagnés</span></div>
-        <div><b>${s.ties}</b><span>égalités</span></div>
-        <div><b>${s.losses}</b><span>duels perdus</span></div>
-        <div><b>${s.dealt}</b><span>dégâts infligés</span></div>
+        <div><b>${s.wins}</b><span>${t('end.wins')}</span></div>
+        <div><b>${s.ties}</b><span>${t('end.ties')}</span></div>
+        <div><b>${s.losses}</b><span>${t('end.losses')}</span></div>
+        <div><b>${s.dealt}</b><span>${t('end.dealt')}</span></div>
       </div>
-      <h3>Tes symboles</h3>
-      ${(['R', 'P', 'S'] as const).map(k => `<div class="bar sym-${k}"><span>${SYM_NAME[k]}</span><i style="width:${(s.syms[k] / total) * 100}%"></i><b>${Math.round((s.syms[k] / total) * 100)}%</b></div>`).join('')}
-      <p class="hint">Un joueur qui lit ces barres saura quoi contrer. Varier, c'est survivre.</p>
-      <div class="row"><button class="btn play" id="again">Rejouer</button><button class="btn ghost" data-menu>Menu</button></div>
+      <h3>${t('end.syms')}</h3>
+      ${(['R', 'P', 'S'] as const).map(k => `<div class="bar sym-${k}"><span>${symName(k)}</span><i style="width:${(s.syms[k] / total) * 100}%"></i><b>${Math.round((s.syms[k] / total) * 100)}%</b></div>`).join('')}
+      <p class="hint">${t('end.hint')}</p>
+      <div class="row"><button class="btn play" id="again">${t('end.again')}</button><button class="btn ghost" data-menu>${t('menu')}</button></div>
     </div>`;
   }, 600);
 }
@@ -368,10 +372,10 @@ function askForfeit() {
   if (tutoMode) { menu(); return; }
   overlay.hidden = false;
   overlay.innerHTML = `<div class="panel confirm">
-    <h2>Voulez-vous vraiment abandonner ?</h2>
-    <p>La partie compte comme une défaite. Le chrono continue pendant que tu réfléchis.</p>
-    <div class="row"><button class="btn ghost" id="ffNo">Non, je reste</button>
-    <button class="btn danger" id="ffYes" disabled>Oui <b class="ffn">2</b></button></div></div>`;
+    <h2>${t('ff.title')}</h2>
+    <p>${t('ff.text')}</p>
+    <div class="row"><button class="btn ghost" id="ffNo">${t('ff.no')}</button>
+    <button class="btn danger" id="ffYes" disabled>${t('ff.yes')} <b class="ffn">2</b></button></div></div>`;
   let n = 2;
   clearInterval(ffTimer);
   ffTimer = window.setInterval(() => {
@@ -379,7 +383,7 @@ function askForfeit() {
     if (!yes) { clearInterval(ffTimer); return; }
     n--;
     if (n > 0) { yes.querySelector('.ffn')!.textContent = String(n); sfx.tick(); }
-    else { clearInterval(ffTimer); yes.disabled = false; yes.textContent = 'Oui, abandonner'; yes.classList.add('armed'); sfx.trap(); }
+    else { clearInterval(ffTimer); yes.disabled = false; yes.textContent = t('ff.yesArmed'); yes.classList.add('armed'); sfx.trap(); }
   }, 1000);
 }
 
@@ -402,11 +406,11 @@ function gameSettings() {
   sfx.click();
   overlay.hidden = false;
   overlay.innerHTML = `<div class="panel settings">
-    <h2>Paramètres</h2>
-    ${volSlider('vol-sfx', 'Effets sonores', sfxPct)}
-    ${volSlider('vol-music', 'Musique', musicPct)}
-    <p class="hint">Le chrono continue pendant ce temps.</p>
-    <button class="btn play" id="setClose">Reprendre</button></div>`;
+    <h2>${t('set.title')}</h2>
+    ${volSlider('vol-sfx', t('set.sfx'), sfxPct)}
+    ${volSlider('vol-music', t('set.music'), musicPct)}
+    <p class="hint">${t('set.inGame')}</p>
+    <button class="btn play" id="setClose">${t('set.resume')}</button></div>`;
 }
 
 // ------------------------------------------------------------ entrées
@@ -444,7 +448,7 @@ overlay.addEventListener('click', e => {
   else if (kind) { colKind = kind.dataset.kind as CardKind | 'all'; sfx.click(); collection('cards'); }
   else if (ch) { colHero = ch.dataset.chero as HeroId | 'all'; sfx.click(); collection('cards'); }
   else if (q('[data-newdeck]')) { sfx.click(); heroPick(); }
-  else if (nh) { const hero = nh.dataset.newhero as HeroId; sfx.select(); openBuilder({ id: newDeckId(), name: "Nouveau deck", hero, cards: [] }, 'collection'); }
+  else if (nh) { const hero = nh.dataset.newhero as HeroId; sfx.select(); openBuilder({ id: newDeckId(), name: t('deck.new'), hero, cards: [] }, 'collection'); }
   else if (add && draft) { const id = add.dataset.add!; if (canAdd(draft, id)) { draft.cards.push(id); sfx.select(); builder(); } }
   else if (rem && draft) { const i = draft.cards.indexOf(rem.dataset.remove!); if (i >= 0) { draft.cards.splice(i, 1); sfx.click(); builder(); } }
   else if (q('#savedeck')) saveDraft();
@@ -453,6 +457,7 @@ overlay.addEventListener('click', e => {
     saveDecks(decks);
     sfx.click(); leaveBuilder();
   }
+  else if (q('[data-lang]')) { setLang(q('[data-lang]')!.dataset.lang as Lang); sfx.click(); settings(); }
   else if (q('#mute')) { applyMute(!isMuted()); sfx.click(); menu(); }
   else if (q('#again')) { sfx.lock(); launch(); }
   else if (q('[data-back]') || q('[data-menu]')) { sfx.click(); menu(); }
@@ -558,8 +563,8 @@ function openZoom(id: string) {
   const el = document.createElement('div');
   el.className = 'zoom';
   el.innerHTML = `<div class="zoom-card">${cardHTML(id, 'big zoomed')}
-    ${kws.length ? `<aside class="kwtip">${kws.map(k => `<p><b>${k}</b>${KEYWORDS[k]}</p>`).join('')}</aside>` : ''}</div>
-    <p class="zoom-hint">Clique à côté ou Échap pour fermer</p>`;
+    ${kws.length ? `<aside class="kwtip">${kws.map(k => `<p><b>${k}</b>${keywords()[k]}</p>`).join('')}</aside>` : ''}</div>
+    <p class="zoom-hint">${t('zoom.close')}</p>`;
   overlay.appendChild(el);
 }
 function closeZoom() { overlay.querySelector('.zoom')?.remove(); }
