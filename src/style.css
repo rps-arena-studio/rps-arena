@@ -638,9 +638,33 @@ body[data-screen=title] #sympat { opacity: .5; }
 * { font-size-adjust: .62 !important; font-synthesis: none; }
 
 /* Glisser-déposer : zone de carte en pointillés, emplacements qui s'allument pendant le glisser. */
-.dropzone { width: 100px; height: 136px; display: grid; place-items: center; text-align: center; border: 3px dashed #ffffff40;
+.playzone { width: 100px; height: 136px; display: grid; place-items: center; text-align: center; border: 3px dashed #ffffff40;
   background: #0000001f; color: #ffffff66; font-size: 14px; line-height: 1.1; }
-#stage.dragging #myPlay .dropzone { border-color: var(--gold); color: var(--gold); animation: pulse .5s infinite alternate; }
+#stage.dragging #myPlay .playzone { border-color: var(--gold); color: var(--gold); animation: pulse .5s infinite alternate; }
 #stage.drag-unit #myUnits .unit.empty { border-color: var(--gold); background: #ffcc3318; }
-.over .dropzone, #myUnits .unit.empty.over { background: #ffcc3340 !important; scale: 1.05; }
+.over .playzone, #myUnits .unit.empty.over { background: #ffcc3340 !important; scale: 1.05; }
 .hand .card[draggable=true] { cursor: grab; }
+
+/* Couleurs des cartes : héros = couleur du héros, unités communes = gris neutre, sinon couleur du type. */
+.card.tint-R .face { background: var(--dither), #c45a1a; }
+.card.tint-P .face { background: var(--dither), #168a4e; }
+.card.tint-S .face { background: var(--dither), #b8166a; }
+.card.k-unit.tint-neutral .face { background: var(--dither), #5c5a6e; }
+.ctext .kw { font-weight: 400; color: #8a1a3a; -webkit-text-stroke: .5px #8a1a3a; }
+.card.zoomed .ctext { font-size: 9.5px; overflow: visible; }
+
+/* Zoom d'une carte de la collection, avec la bulle des mots-clés au survol. */
+.colgrid .card { cursor: zoom-in; }
+.zoom { position: absolute; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background: #0a0612d9; animation: fadeIn .15s; }
+.zoom-card { position: relative; width: 343px; height: 478px; animation: zoomIn .35s cubic-bezier(.2, 1.6, .4, 1); }
+.card.zoomed { position: absolute; left: 0; top: 0; transform: scale(2.6); transform-origin: 0 0; cursor: default; }
+.card.zoomed .face { animation: idle 3.2s ease-in-out infinite; box-shadow: var(--shine), 4px 4px 0 #000c; }
+.kwtip { position: absolute; left: calc(100% + 28px); top: 40px; width: 300px; display: flex; flex-direction: column; gap: 10px;
+  opacity: 0; translate: -12px 0; transition: opacity .15s, translate .15s; pointer-events: none; }
+.zoom-card:hover .kwtip { opacity: 1; translate: 0 0; }
+.kwtip p { margin: 0; padding: 10px 12px; background: #f4ead8; color: var(--ink); border: 4px solid var(--ink); box-shadow: 6px 6px 0 #000; font-size: 18px; line-height: 1.15; }
+.kwtip b { display: block; font-weight: 400; font-size: 22px; color: #8a1a3a; }
+.zoom-hint { margin: 0; color: var(--dim); font-size: 18px; }
+@keyframes zoomIn { from { scale: .4; rotate: -8deg; opacity: 0; } }
+@keyframes fadeIn { from { opacity: 0; } }

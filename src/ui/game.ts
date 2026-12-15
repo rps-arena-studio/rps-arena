@@ -40,15 +40,28 @@ export interface MatchResult {
 
 interface Selection { sym?: Sym; target: Target; card?: number; trapSym?: Sym; ult: boolean }
 
+/** Mots-clés : en gras sur les cartes, définis dans la bulle du zoom de la collection. */
+export const KEYWORDS: Record<string, string> = {
+  'Résonance': "Effet bonus de l'unité, déclenché chaque fois que tu gagnes le duel avec le symbole indiqué.",
+  'Garde': 'Protège ton héros : les attaques du duel qui le visent frappent d’abord cette unité.',
+  'Relique': 'Reste en jeu toute la partie et applique son effet en continu.',
+  'Piège': 'Carte posée en secret, déclenchée quand l’adversaire fait le bon choix.',
+};
+const KW_RE = new RegExp(`(^|[^\\p{L}])(${Object.keys(KEYWORDS).join('|')})(?![\\p{L}])`, 'gu');
+export const kwText = (t: string) => esc(t).replace(KW_RE, '$1<b class="kw">$2</b>');
+export const cardKeywords = (id: string) => Object.keys(KEYWORDS).filter(k => new RegExp(`(^|[^\\p{L}])${k}(?![\\p{L}])`, 'u').test(CARDS[id].text));
+
 export function cardHTML(id: string, extra = '', attrs = '') {
   const d = CARDS[id];
   const sym = d.unit?.sym ?? '';
   const tag = d.unit ? `${KIND[d.kind]} ${d.unit.sym ? SYM_NAME[d.unit.sym] : 'neutre'} · ${d.unit.hp} PV` : KIND[d.kind];
-  return `<div class="card tilt k-${d.kind} ${sym ? 'sym-' + sym : ''} ${extra}" ${attrs}>
+  // Couleur : carte d'un héros = couleur du héros ; unité commune = gris neutre ; sinon couleur du type.
+  const tint = d.hero ? `tint-${HEROES[d.hero].sym}` : d.unit ? 'tint-neutral' : '';
+  return `<div class="card tilt k-${d.kind} ${sym ? 'sym-' + sym : ''} ${tint} ${extra}" ${attrs}>
     <div class="face"><div class="cost">${d.cost}</div>
     <div class="art">${CARD_ICON[id] ?? ''}</div>
     <div class="cname">${esc(d.name)}</div>
-    <div class="ctext">${esc(d.text)}</div>
+    <div class="ctext">${kwText(d.text)}</div>
     <div class="ctag">${tag}</div></div></div>`;
 }
 
@@ -525,7 +538,7 @@ export class GameView {
     // Ton plan se lit directement sur le terrain : ton symbole face visible, ta carte à côté.
     const card = this.sel.card !== undefined ? p.hand[this.sel.card] : null;
     this.setSlot('#mySlot', this.sel.sym ?? null, !!this.sel.sym, 'preview');
-    $('#myPlay', st).innerHTML = card ? this.playHTML(card, this.sel.target, this.me, this.sel.trapSym) : '<div class="dropzone">Glisse<br>une carte</div>';
+    $('#myPlay', st).innerHTML = card ? this.playHTML(card, this.sel.target, this.me, this.sel.trapSym) : '<div class="playzone">Glisse<br>une carte</div>';
     this.showPreview(null);
     const tp = $('#trapPick', st);
     tp.hidden = !(card && CARDS[card].needsSym);

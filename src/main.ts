@@ -6,7 +6,7 @@ import { RULES, SYM_NAME, type CardKind, type HeroId, type Sym } from './engine/
 import { canAdd, copies, HERO_IDS, isValid, loadDecks, newDeckId, poolFor, saveDecks, type SavedDeck } from './ui/decks';
 import { isMuted, setMuted, sfx } from './ui/audio';
 import { startBackground } from './ui/background';
-import { cardHTML, GameView, type MatchResult } from './ui/game';
+import { cardHTML, cardKeywords, GameView, KEYWORDS, type MatchResult } from './ui/game';
 import { CARD_ICON, HERO_ICON, SYM_ICON } from './ui/icons';
 
 // Symboles qui flottent librement derrière l'écran d'accueil : chaque particule a sa propre
@@ -180,7 +180,7 @@ function collection(tab: 'cards' | 'decks' = 'cards') {
         <i class="sep"></i>
         ${chip('data-chero="all"', colHero === 'all', 'Tous héros')}${HERO_IDS.map(h => chip(`data-chero="${h}"`, colHero === h, HEROES[h].name)).join('')}
       </div>
-      <div class="colgrid">${cards.map(c => cardHTML(c.id, c.hero ? 'hero-card' : '')).join('') || '<p class="hint">Aucune carte.</p>'}</div>
+      <div class="colgrid">${cards.map(c => cardHTML(c.id, c.hero ? 'hero-card' : '', `data-zoom="${c.id}"`)).join('') || '<p class="hint">Aucune carte.</p>'}</div>
       <p class="hint">${Object.keys(CARDS).length} cartes. Les paquets arriveront avec la boutique : pour l'instant tout est débloqué.</p>`
     : `<div class="decklist wide">${decks.map(d => deckTile(d, false, `data-edit="${d.id}"`)).join('')}
         <button class="decktile newdeck" data-newdeck><div class="dt-pic">+</div><div class="dt-info"><b>Nouveau deck</b><span>Choisis un héros</span></div></button></div>`;
@@ -375,6 +375,9 @@ overlay.addEventListener('click', e => {
   const btn = q('[data-go]'), pick = q('[data-pick]'), edit = q('[data-edit]'), dif = q('[data-diff]');
   const tab = q('[data-tab]'), kind = q('[data-kind]'), ch = q('[data-chero]'), nh = q('[data-newhero]');
   const add = q('[data-add]'), rem = q('[data-remove]');
+  if (q('.zoom')) { if (!q('.zoom .card')) closeZoom(); return; }
+  const zc = q('[data-zoom]');
+  if (zc) { openZoom(zc.dataset.zoom!); return; }
   if (q('#ffNo')) { sfx.click(); closeForfeit(); return; }
   if (q('#ffYes')) { if (!(q('#ffYes') as HTMLButtonElement).disabled) { closeForfeit(); view?.forfeit(); } return; }
   if (btn) go(btn.dataset.go!);
@@ -475,9 +478,25 @@ function enterFromTitle() {
 addEventListener('keydown', e => {
   if (screen === 'title' && !e.repeat) { e.preventDefault(); enterFromTitle(); return; }
   if (e.key !== 'Escape' || (e.target as HTMLElement).tagName === 'INPUT') return;
+  if (overlay.querySelector('.zoom')) { closeZoom(); return; }
   if (screen === 'game') { overlay.hidden ? askForfeit() : closeForfeit(); return; }
   if (screen === 'builder') go('builder-back');
   else if (screen === 'play' || screen === 'collection' || screen === 'shop' || screen === 'rules') go('menu');
 });
+
+// ------------------------------------------------------------ zoom d'une carte de la collection
+
+function openZoom(id: string) {
+  closeZoom();
+  sfx.select();
+  const kws = cardKeywords(id);
+  const el = document.createElement('div');
+  el.className = 'zoom';
+  el.innerHTML = `<div class="zoom-card">${cardHTML(id, 'big zoomed')}
+    ${kws.length ? `<aside class="kwtip">${kws.map(k => `<p><b>${k}</b>${KEYWORDS[k]}</p>`).join('')}</aside>` : ''}</div>
+    <p class="zoom-hint">Clique à côté ou Échap pour fermer</p>`;
+  overlay.appendChild(el);
+}
+function closeZoom() { overlay.querySelector('.zoom')?.remove(); }
 
 title();
