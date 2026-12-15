@@ -280,16 +280,14 @@ Elle doit également refléter l'identité du héros.
 
 ## 9. La fin de partie et la mort subite
 
-Pour éviter que les parties ne s'éternisent, un système de mort subite a été envisagé.
+Une partie dure exactement 3 minutes : 15 manches de 12 secondes (9 s pour choisir, 3 s de révélation). Il n'y a pas de bouton Valider, donc le nombre de manches est connu d'avance et le chrono se déduit du numéro de manche (le serveur en ligne n'aura qu'à compter les manches).
 
-À partir d'environ 3 minutes :
+Mort subite sur les 3 dernières manches :
 - Les dégâts augmentent de 50 %.
 - Les dégâts augmentent ensuite de 10 % supplémentaires par manche.
 - Les soins sont réduits de moitié.
 
-La durée maximale envisagée est de 4 minutes.
-
-Si aucun joueur n'a encore été éliminé à la limite, le premier duel non nul pourrait devenir décisif.
+Si aucun héros n'est éliminé à 0:00, les PV des deux héros descendent ensemble, un par un : celui qui a le moins de PV tombe en premier et perd. À PV égaux, c'est un match nul.
 
 L'objectif est de garantir des parties rapides et de maintenir une tension croissante.
 

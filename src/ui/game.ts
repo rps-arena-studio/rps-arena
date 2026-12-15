@@ -1,9 +1,9 @@
 import { aiChoose, type Difficulty } from '../engine/ai';
 import { CARDS, HEROES } from '../engine/data';
-import { cardBlockReason, estimateWinDamage, newGame, resolveRound, startRound } from '../engine/engine';
+import { cardBlockReason, isSuddenDeath, newGame, resolveRound, startRound, timeLeft } from '../engine/engine';
 import {
   RULES, SYMS, SYM_NAME, TIMING,
-  type Choice, type GameState, type HeroId, type PlayerState, type Side, type Step, type Sym, type Target, type Unit,
+  type Choice, type GameEvent, type GameState, type HeroId, type PlayerState, type Side, type Step, type Sym, type Target, type Unit,
 } from '../engine/types';
 import { sfx } from './audio';
 import { Fx } from './fx';
@@ -14,6 +14,16 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const KIND: Record<string, string> = { unit: 'Unité', spell: 'Sort', trap: 'Piège', relic: 'Relique' };
 const SYM_COLOR: Record<Sym, string> = { R: '#ff9a3c', P: '#41e08a', S: '#ff4fa3' };
+const BEATEN: Record<Sym, Sym> = { R: 'S', P: 'R', S: 'P' };
+/** Effet d'une unité en quelques mots, lisible sur le plateau. */
+const UNIT_EFFECT: Record<Unit['ability'], string> = {
+  golem: 'Gagne en Pierre : +2 dégâts',
+  dryade: 'Gagne en Feuille : soin 3',
+  faucheur: 'Gagne en Ciseaux : 2 dégâts à l’unité la plus faible',
+  sentinelle: 'Garde : encaisse les duels à la place du héros',
+};
+/** Durée max des animations d'une manche : la révélation dure TIMING.reveal secondes en tout. */
+const ANIM_BUDGET = TIMING.reveal * 1000 - 350;
 
 export interface MatchResult {
   winner: Side | 'draw';
@@ -21,6 +31,8 @@ export interface MatchResult {
   foe: HeroId;
   rounds: number;
   seconds: number;
+  /** La partie s'est terminée au chrono (aucun KO). */
+  timeout: boolean;
   stats: { wins: number; losses: number; ties: number; dealt: number; syms: Record<Sym, number> };
 }
 
@@ -38,20 +50,37 @@ export function cardHTML(id: string, extra = '', attrs = '') {
     <div class="ctag">${tag}</div></div></div>`;
 }
 
+/** Durée de base de l'animation d'un événement (ms), avant compression dans le budget de la manche. */
+function baseDuration(ev: GameEvent): number {
+  switch (ev.t) {
+    case 'reveal': return 650;
+    case 'card': return 450;
+    case 'trap': return 450;
+    case 'ult': return 750;
+    case 'duel': return 550;
+    case 'damage': return 380;
+    case 'heal': return 300;
+    case 'summon': return 280;
+    case 'death': return 320;
+    case 'info': return ev.text === 'Fin de partie' ? 0 : 450;
+    case 'timeout': return 0; // hors budget : c'est la fin de la partie
+  }
+}
+
 export class GameView {
   private g!: GameState;
   private me: Side = 0;
   private foe: Side = 1;
   private sel: Selection = { target: { type: 'hero' }, ult: false };
   private phase: 'decide' | 'resolve' | 'over' = 'decide';
-  private startedAt = 0;
+  /** Instant (performance.now) où la manche en cours a commencé. */
   private roundStart = 0;
   private botChoice: Choice | null = null;
-  private botReadyAt = 0;
-  private playerLocked = false;
   private raf = 0;
   private rng = { seed: 1 };
   private fx: Fx;
+  private speed = 1;
+  private bannerTimer: ReturnType<typeof setTimeout> | undefined;
   private stats: MatchResult['stats'] = { wins: 0, losses: 0, ties: 0, dealt: 0, syms: { R: 0, P: 0, S: 0 } };
   private lastTick = -1;
   private keyHandler = (e: KeyboardEvent) => this.onKey(e);
@@ -73,10 +102,8 @@ export class GameView {
     const seed = (Math.random() * 2 ** 32) >>> 0;
     this.rng = { seed: seed ^ 0x9e3779b9 };
     this.g = newGame([this.hero, this.foeHero], seed);
-    this.startedAt = performance.now();
     this.onHeat(0);
-    this.log(`Manche 1. ${HEROES[this.hero].name} contre ${HEROES[this.foeHero].name}.`, 'sys');
-    this.beginDecision();
+    this.beginDecision(performance.now());
     this.loop();
   }
 
@@ -86,41 +113,42 @@ export class GameView {
     this.phase = 'over';
   }
 
-  private elapsed() { return (performance.now() - this.startedAt) / 1000; }
-
   // ---------------------------------------------------------------- layout
 
   private layout() {
+    const slot = (id: string) => `<div class="slot" id="${id}"><div class="flip"><div class="back"></div><div class="front"></div></div></div>`;
     return `
     <canvas id="fx"></canvas>
-    <section class="hero-panel foe" id="foeHero" data-target="hero"></section>
-    <section class="units foe" id="foeUnits"></section>
-    <section class="foe-side" id="foeSide"></section>
-    <section class="reads" id="reads"></section>
-    <section class="arena">
-      <div class="clock" id="clock">0:00</div>
-      <div class="sd" id="sd"></div>
-      <div class="duel">
-        <div class="slot" id="mySlot"><div class="flip"><div class="back"></div><div class="front"></div></div></div>
+    <section class="hpanel foe" id="foeHero"></section>
+    <section class="hpanel me" id="myHero"></section>
+    <section class="board">
+      <div class="row foe" id="foeUnits"></div>
+      <div class="arena">
+        <div class="act me" id="myPlay"></div>
+        ${slot('mySlot')}
         <div class="vs">VS</div>
-        <div class="slot" id="foeSlot"><div class="flip"><div class="back"></div><div class="front"></div></div></div>
+        ${slot('foeSlot')}
+        <div class="act foe" id="foePlay"></div>
+        <div class="banner" id="banner"></div>
       </div>
-      <div class="timer"><i id="timerBar"></i></div>
-      <div class="banner" id="banner"></div>
+      <div class="row me" id="myUnits"></div>
     </section>
-    <section class="log" id="log"><h3>Journal</h3><div id="logList"></div></section>
-    <section class="units me" id="myUnits"></section>
-    <section class="plan" id="plan"></section>
-    <section class="hero-panel me" id="myHero"></section>
     <section class="syms" id="syms"></section>
-    <section class="hand" id="hand"></section>
-    <section class="actions">
-      <button id="ultBtn" class="btn ult" title="Ultime (U)"></button>
-      <button id="lockBtn" class="btn lock" title="Valider (Espace)">Valider</button>
+    <section class="side-r">
+      <div class="foe-hand" id="foeHand"></div>
+      <div class="clock" id="clock">
+        <div class="time" id="time">3:00</div>
+        <div class="round" id="roundNo"></div>
+        <div class="pick"><i id="pickBar"></i></div>
+        <div class="sd" id="sd"></div>
+      </div>
+      <div class="peek" id="preview"></div>
     </section>
+    <section class="hand" id="hand"></section>
+    <div class="toast" id="toast"></div>
     <div class="trap-pick" id="trapPick" hidden>
-      <span>Piéger quel symbole ?</span>
-      ${SYMS.map(s => `<button data-trap="${s}" class="tp sym-${s}">${SYM_ICON[s]}<b>${SYM_NAME[s]}</b></button>`).join('')}
+      <span>Piéger</span>
+      ${SYMS.map(s => `<button data-trap="${s}" class="tp sym-${s}" title="${SYM_NAME[s]}">${SYM_ICON[s]}</button>`).join('')}
     </div>`;
   }
 
@@ -128,14 +156,13 @@ export class GameView {
     const st = this.stage;
     st.addEventListener('click', e => {
       const el = e.target as HTMLElement;
+      if (this.phase !== 'decide') return;
       const symBtn = el.closest<HTMLElement>('[data-sym]');
       const cardEl = el.closest<HTMLElement>('[data-hand]');
       const foeT = el.closest<HTMLElement>('#foeHero, #foeUnits [data-uid]');
       const trapBtn = el.closest<HTMLElement>('[data-trap]');
-      if (this.phase !== 'decide' || this.playerLocked) return;
       if (trapBtn) {
         this.sel.trapSym = trapBtn.dataset.trap as Sym;
-        $('#trapPick', st).hidden = true;
         sfx.select();
         this.renderDecision();
       } else if (symBtn) this.pickSym(symBtn.dataset.sym as Sym);
@@ -143,12 +170,13 @@ export class GameView {
       else if (foeT) {
         const uid = foeT.dataset.uid;
         this.sel.target = uid ? { type: 'unit', uid: Number(uid) } : { type: 'hero' };
-        if (this.sel.card !== undefined && cardBlockReason(this.g, this.me, this.sel.card, this.sel.target)) this.sel.card = undefined;
+        if (this.sel.card !== undefined && cardBlockReason(this.g, this.me, this.sel.card, this.sel.target)) {
+          this.sel.card = undefined;
+          this.sel.trapSym = undefined;
+        }
         sfx.click();
         this.renderDecision();
-      } else if (el.closest('#ultBtn')) {
-        if (this.g.players[this.me].ult >= RULES.ultMax) { this.sel.ult = !this.sel.ult; sfx.select(); this.renderDecision(); }
-      } else if (el.closest('#lockBtn')) this.lock();
+      } else if (el.closest('#ultBtn')) this.toggleUlt();
     });
     // Inclinaison 3D des cartes sous la souris.
     st.addEventListener('pointermove', e => {
@@ -157,12 +185,18 @@ export class GameView {
       const r = el.getBoundingClientRect();
       const x = (e.clientX - r.left) / r.width - 0.5;
       const y = (e.clientY - r.top) / r.height - 0.5;
-      el.style.setProperty('--ry', `${x * 22}deg`);
-      el.style.setProperty('--rx', `${-y * 22}deg`);
+      el.style.setProperty('--ry', `${x * 18}deg`);
+      el.style.setProperty('--rx', `${-y * 18}deg`);
       el.style.setProperty('--gx', `${(x + 0.5) * 100}%`);
       el.style.setProperty('--gy', `${(y + 0.5) * 100}%`);
     });
+    st.addEventListener('pointerover', e => {
+      const c = (e.target as HTMLElement).closest<HTMLElement>('[data-card]');
+      if (c) this.showPreview(c.dataset.card!);
+    });
     st.addEventListener('pointerout', e => {
+      const c = (e.target as HTMLElement).closest<HTMLElement>('[data-card]');
+      if (c && !c.contains(e.relatedTarget as Node) && this.g) this.showPreview(null);
       const el = (e.target as HTMLElement).closest<HTMLElement>('.tilt');
       if (el && !el.contains(e.relatedTarget as Node)) { el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); }
     });
@@ -170,13 +204,19 @@ export class GameView {
   }
 
   private onKey(e: KeyboardEvent) {
-    if (this.phase !== 'decide' || this.playerLocked) return;
+    if (this.phase !== 'decide') return;
     const k = e.key.toLowerCase();
     if (k === '1' || k === 'a') this.pickSym('R');
     else if (k === '2' || k === 'z') this.pickSym('P');
     else if (k === '3' || k === 'e') this.pickSym('S');
-    else if (k === 'u') $('#ultBtn', this.stage).click();
-    else if (k === ' ' || k === 'enter') { e.preventDefault(); this.lock(); }
+    else if (k === 'u') this.toggleUlt();
+  }
+
+  private toggleUlt() {
+    if (this.g.players[this.me].ult < RULES.ultMax) return;
+    this.sel.ult = !this.sel.ult;
+    sfx.select();
+    this.renderDecision();
   }
 
   private pickSym(s: Sym) {
@@ -186,28 +226,23 @@ export class GameView {
   }
 
   private pickCard(i: number) {
-    if (this.sel.card === i) {
-      this.sel.card = undefined;
-      $('#trapPick', this.stage).hidden = true;
-    } else {
+    if (this.sel.card === i) this.sel.card = undefined;
+    else {
       const why = cardBlockReason(this.g, this.me, i, this.sel.target);
       if (why) { this.toast(why); return; }
       this.sel.card = i;
-      const def = CARDS[this.g.players[this.me].hand[i]];
-      if (def.needsSym) { this.sel.trapSym = undefined; $('#trapPick', this.stage).hidden = false; }
-      else $('#trapPick', this.stage).hidden = true;
+      this.sel.trapSym = undefined;
     }
     sfx.select();
     this.renderDecision();
   }
 
   private toast(msg: string) {
-    const b = $('#plan', this.stage);
-    b.classList.remove('warn');
-    void b.offsetWidth;
-    b.classList.add('warn');
-    b.dataset.warn = msg;
-    setTimeout(() => b.classList.remove('warn'), 1400);
+    const t = $('#toast', this.stage);
+    t.textContent = msg;
+    t.classList.remove('show');
+    void t.offsetWidth;
+    t.classList.add('show');
   }
 
   // ---------------------------------------------------------------- rendering
@@ -215,40 +250,58 @@ export class GameView {
   private renderHero(el: HTMLElement, p: PlayerState, side: Side) {
     const h = HEROES[p.hero];
     const pct = Math.max(0, p.hp / p.maxHp) * 100;
-    const ultPct = (p.ult / RULES.ultMax) * 100;
     const isMe = side === this.me;
+    const ready = p.ult >= RULES.ultMax;
     const targeted = !isMe && this.phase === 'decide' && this.sel.target.type === 'hero';
-    const hasGuard = p.units.some(u => u.ability === 'sentinelle');
     el.classList.toggle('targeted', targeted);
     el.classList.toggle('low', p.hp <= p.maxHp * 0.3);
+    const hist = p.history.slice(-6);
+    const extras = this.extras(p, isMe);
     el.innerHTML = `
-      <div class="portrait sym-${h.sym}">${HERO_ICON[p.hero]}<span class="aff" title="Affinité">${SYM_ICON[h.sym]}</span></div>
-      <div class="hinfo">
-        <div class="hname">${esc(h.name)} ${isMe ? '<em>toi</em>' : `<em>bot ${this.diff}</em>`}</div>
-        <div class="hp"><i style="width:${pct}%"></i><span>${ICON_HEART}${Math.max(0, p.hp)} / ${p.maxHp}</span></div>
-        <div class="ultbar ${p.ult >= RULES.ultMax ? 'ready' : ''}" title="${esc(h.ultName)} : ${esc(h.ultText)}"><i style="width:${ultPct}%"></i><span>${esc(h.ultName)} ${p.ult >= RULES.ultMax ? 'PRÊT' : p.ult + '%'}</span></div>
-        <div class="energy">${Array.from({ length: RULES.maxEnergy }, (_, i) => `<b class="${i < p.energy ? 'on' : ''}">${ICON_BOLT}</b>`).join('')}
-          ${p.hero === 'assassin' && p.streak > 0 ? `<span class="streak">Élan +${Math.min(3, p.streak)}</span>` : ''}
-          ${hasGuard ? '<span class="guard">Garde</span>' : ''}</div>
+      <div class="htop">
+        <div class="portrait sym-${h.sym}"><div class="pic">${HERO_ICON[p.hero]}</div><span class="aff">${SYM_ICON[h.sym]}</span></div>
+        <div class="hinfo">
+          <div class="hname">${esc(h.name)} <em>${isMe ? 'toi' : `bot ${this.diff}`}</em></div>
+          <div class="hp"><i style="width:${pct}%"></i><span>${ICON_HEART}${Math.max(0, p.hp)} / ${p.maxHp}</span></div>
+          <div class="energy" title="Énergie">${Array.from({ length: RULES.maxEnergy }, (_, i) => `<b class="${i < p.energy ? 'on' : ''}">${ICON_BOLT}</b>`).join('')}
+            ${p.hero === 'assassin' && p.streak > 0 ? `<span class="tagx">Élan +${Math.min(3, p.streak)}</span>` : ''}</div>
+        </div>
       </div>
+      <button class="ultbar ${ready ? 'ready' : ''} ${isMe && this.sel.ult ? 'armed' : ''} ${isMe ? 'mine' : ''}" ${isMe ? 'id="ultBtn"' : 'tabindex="-1"'} title="${esc(h.ultText)}">
+        <i style="width:${(p.ult / RULES.ultMax) * 100}%"></i>
+        <span><b>${esc(h.ultName)}</b>${ready ? (isMe ? (this.sel.ult ? ' · activé' : ' · prêt (U)') : ' · prêt') : ` · ${p.ult} %`}</span>
+      </button>
+      <p class="passive">${esc(h.passive)}</p>
+      ${extras ? `<div class="pips">${extras}</div>` : ''}
+      <div class="hist"><small>Derniers coups</small>${hist.map(s => `<span class="chip sym-${s}" title="${SYM_NAME[s]}">${SYM_ICON[s]}</span>`).join('') || '<em>aucun</em>'}</div>
       ${targeted ? '<div class="reticle"></div>' : ''}`;
   }
 
   private unitHTML(u: Unit, side: Side) {
     const targeted = side === this.foe && this.phase === 'decide' && this.sel.target.type === 'unit' && this.sel.target.uid === u.uid;
-    const d = CARDS[u.defId];
-    return `<div class="unit tilt ${u.sym ? 'sym-' + u.sym : 'neutral'} ${targeted ? 'targeted' : ''}" data-uid="${u.uid}" title="${esc(d.text)}">
-      <div class="face"><div class="uart">${CARD_ICON[u.defId]}</div>
-      <div class="uname">${esc(u.name)}</div>
-      ${u.sym ? `<div class="res" title="Résonance ${SYM_NAME[u.sym]}">${SYM_ICON[u.sym]}</div>` : '<div class="res guard">Garde</div>'}
-      <div class="uhp">${ICON_HEART}${Math.max(0, u.hp)}</div></div>
+    return `<div class="unit ${u.sym ? 'sym-' + u.sym : 'neutral'} ${targeted ? 'targeted' : ''} ${u.hp < u.maxHp ? 'hurt' : ''}" data-uid="${u.uid}" data-card="${u.defId}">
+      <div class="face">
+        <div class="uname">${esc(u.name)}</div>
+        <div class="uart">${CARD_ICON[u.defId]}</div>
+        <div class="ueff">${UNIT_EFFECT[u.ability]}</div>
+      </div>
+      ${u.sym ? `<div class="res" title="Résonance ${SYM_NAME[u.sym]}">${SYM_ICON[u.sym]}</div>` : '<div class="res guard" title="Garde">G</div>'}
+      <div class="uhp">${Math.max(0, u.hp)}</div>
       ${targeted ? '<div class="reticle"></div>' : ''}</div>`;
+  }
+
+  /** Reliques et piège : petites pastilles, le détail est dans l'infobulle. */
+  private extras(p: PlayerState, mine: boolean) {
+    const relics = p.relics.map(r => `<span class="pip relic" title="${esc(CARDS[r].name)} : ${esc(CARDS[r].text)}">${CARD_ICON[r] ?? ''}<b>${esc(CARDS[r].name)}</b></span>`);
+    const trap = p.trap ? `<span class="pip trap" title="${mine ? `Ton piège : ${SYM_NAME[p.trap]}` : 'Piège posé sur un symbole secret'}">${mine ? SYM_ICON[p.trap] : ''}<b>${mine ? `Piège ${SYM_NAME[p.trap]}` : 'Piège ?'}</b></span>` : '';
+    return relics.join('') + trap;
   }
 
   private renderBoard(players: [PlayerState, PlayerState]) {
     const st = this.stage;
     this.renderHero($('#myHero', st), players[this.me], this.me);
     this.renderHero($('#foeHero', st), players[this.foe], this.foe);
+    // Plateau : toujours 3 emplacements par joueur, les vides en pointillés.
     const units = (side: Side) => {
       const us = players[side].units.map(u => this.unitHTML(u, side));
       while (us.length < RULES.maxUnits) us.push('<div class="unit empty"></div>');
@@ -256,25 +309,19 @@ export class GameView {
     };
     $('#myUnits', st).innerHTML = units(this.me);
     $('#foeUnits', st).innerHTML = units(this.foe);
-
     const fp = players[this.foe];
-    $('#foeSide', st).innerHTML = `
-      <div class="backs">${fp.hand.map(() => '<i></i>').join('')}<span>${fp.hand.length} cartes · ${fp.deck.length} dans le deck</span></div>
-      <div class="badges">
-        ${fp.trap ? '<span class="badge trap" title="Un piège est posé sur un symbole secret">Piège posé ?</span>' : ''}
-        ${fp.relics.map(r => `<span class="badge relic" title="${esc(CARDS[r].text)}">${esc(CARDS[r].name)}</span>`).join('')}
-        <span class="badge ready ${this.botChoice && this.phase === 'decide' && performance.now() >= this.botReadyAt ? 'on' : ''}">Prêt</span>
-      </div>`;
+    const mp = players[this.me];
+    $('#foeHand', st).innerHTML = `<div class="backs">${fp.hand.map(() => '<i></i>').join('')}</div>
+      <span>Adversaire : ${fp.hand.length} en main · ${fp.deck.length} au deck</span>
+      <span>Toi : ${mp.deck.length} au deck · ${mp.discard.length} à remélanger</span>`;
+  }
 
-    // Lecture de l'adversaire : historique public + tendances.
-    const h = fp.history;
-    const counts: Record<Sym, number> = { R: 0, P: 0, S: 0 };
-    h.forEach(s => counts[s]++);
-    const n = Math.max(1, h.length);
-    $('#reads', st).innerHTML = `<h3>Lecture de l'adversaire</h3>
-      <div class="hist">${h.slice(-8).map(s => `<span class="chip sym-${s}">${SYM_ICON[s]}</span>`).join('') || '<em>Aucun coup joué</em>'}</div>
-      ${SYMS.map(s => `<div class="bar sym-${s}"><span>${SYM_NAME[s]}</span><i style="width:${(counts[s] / n) * 100}%"></i><b>${h.length ? Math.round((counts[s] / n) * 100) : 0}%</b></div>`).join('')}
-      <p class="hint">Affinité : ${SYM_NAME[HEROES[fp.hero].sym]} (+2 dégâts). ${fp.units.filter(u => u.sym).map(u => `${esc(u.name)} résonne sur ${SYM_NAME[u.sym!]}`).join(', ') || 'Aucune unité qui résonne.'}</p>`;
+  /** Grand aperçu lisible de la carte survolée (main, unité, carte jouée), dans la colonne de droite. */
+  private showPreview(id: string | null) {
+    const el = $('#preview', this.stage);
+    const sel = this.phase === 'decide' && this.sel.card !== undefined ? this.g.players[this.me].hand[this.sel.card] : null;
+    const show = id ?? sel;
+    el.innerHTML = show ? cardHTML(show, 'big') : '<p class="phint">Survole une carte pour la lire.</p>';
   }
 
   private renderDecision() {
@@ -282,43 +329,35 @@ export class GameView {
     const p = this.g.players[this.me];
     this.renderBoard(this.g.players);
 
-    $('#syms', st).innerHTML = SYMS.map((s, i) => {
-      const dmg = estimateWinDamage(this.g, this.me, s);
-      return `<button class="symcard tilt sym-${s} ${this.sel.sym === s ? 'picked' : ''}" data-sym="${s}">
-        <div class="face">${SYM_ICON[s]}<b>${SYM_NAME[s]}</b><small>bat ${SYM_NAME[s === 'R' ? 'S' : s === 'P' ? 'R' : 'P']}</small>
-        <span class="dmg" title="Valeur estimée d'une victoire">≈${dmg}</span><kbd>${i + 1}</kbd></div></button>`;
-    }).join('');
+    $('#syms', st).innerHTML = SYMS.map((s, i) => `<button class="symcard tilt sym-${s} ${this.sel.sym === s ? 'picked' : ''}" data-sym="${s}" title="${SYM_NAME[s]} bat ${SYM_NAME[BEATEN[s]]} (touche ${i + 1})">
+        <div class="face">${SYM_ICON[s]}<b>${SYM_NAME[s]}</b><kbd>${i + 1}</kbd></div></button>`).join('');
 
     $('#hand', st).innerHTML = p.hand.map((id, i) => {
       const why = cardBlockReason(this.g, this.me, i, this.sel.target);
       const picked = this.sel.card === i;
-      return cardHTML(id, `${why ? 'blocked' : ''} ${picked ? 'picked' : ''}`, `data-hand="${i}" style="--i:${i};--n:${p.hand.length}" title="${why ? esc(why) : ''}"`);
+      return cardHTML(id, `${why ? 'blocked' : ''} ${picked ? 'picked' : ''}`, `data-hand="${i}" data-card="${id}" style="--i:${i};--n:${p.hand.length}" title="${why ? esc(why) : ''}"`);
     }).join('');
 
-    const ultBtn = $<HTMLButtonElement>('#ultBtn', st);
-    const h = HEROES[p.hero];
-    ultBtn.innerHTML = `<b>${esc(h.ultName)}</b><small>${p.ult >= RULES.ultMax ? (this.sel.ult ? 'activé' : 'prêt') : p.ult + '%'}</small>`;
-    ultBtn.disabled = p.ult < RULES.ultMax;
-    ultBtn.classList.toggle('on', this.sel.ult);
-    ultBtn.title = `${h.ultName} : ${h.ultText} (U)`;
-    const lockBtn = $<HTMLButtonElement>('#lockBtn', st);
-    lockBtn.disabled = !this.sel.sym || this.playerLocked;
-    lockBtn.textContent = this.playerLocked ? 'Prêt !' : 'Valider';
+    // Ton plan se lit directement sur le terrain : ton symbole face visible, ta carte à côté.
+    const card = this.sel.card !== undefined ? p.hand[this.sel.card] : null;
+    this.setSlot('#mySlot', this.sel.sym ?? null, !!this.sel.sym, 'preview');
+    $('#myPlay', st).innerHTML = card ? this.playHTML(card, this.sel.target, this.me, this.sel.trapSym) : '';
+    this.showPreview(null);
+    const tp = $('#trapPick', st);
+    tp.hidden = !(card && CARDS[card].needsSym);
+    tp.querySelectorAll<HTMLElement>('[data-trap]').forEach(b => b.classList.toggle('on', b.dataset.trap === this.sel.trapSym));
+  }
 
-    const t = this.sel.target;
-    const tName = t.type === 'hero' ? 'héros adverse' : this.g.players[this.foe].units.find(u => u.uid === t.uid)?.name ?? 'héros';
-    const card = this.sel.card !== undefined ? CARDS[p.hand[this.sel.card]] : null;
-    const mine = [
-      ...p.relics.map(r => `<span class="badge relic" title="${esc(CARDS[r].text)}">${esc(CARDS[r].name)}</span>`),
-      p.trap ? `<span class="badge trap" title="Ton piège secret">Piège : ${SYM_NAME[p.trap]}</span>` : '',
-    ].join('');
-    $('#plan', st).innerHTML = `<h3>Ton plan <span class="mine">${mine}</span></h3>
-      <p>Symbole : <b>${this.sel.sym ? SYM_NAME[this.sel.sym] : '—'}</b></p>
-      <p>Cible : <b>${esc(tName)}</b> <small>(clique un ennemi)</small></p>
-      <p>Carte : <b>${card ? esc(card.name) : 'aucune'}</b>${card?.needsSym ? ` → ${this.sel.trapSym ? SYM_NAME[this.sel.trapSym] : '<span class="need">choisis un symbole</span>'}` : ''}</p>
-      ${this.sel.ult ? `<p class="ultp">Ultime : <b>${esc(h.ultName)}</b></p>` : ''}
-`;
-    if (!card?.needsSym) $('#trapPick', st).hidden = true;
+  /** Carte jouée + cible, affichée à côté du symbole dans l'arène. */
+  private playHTML(id: string, target: Target, side: Side, trapSym?: Sym) {
+    const d = CARDS[id];
+    let to = '';
+    if (d.needsSym) to = side === this.me ? (trapSym ? `sur ${SYM_NAME[trapSym]}` : 'choisis un symbole') : '';
+    else if (target.type === 'unit' && (d.kind === 'spell')) {
+      const foe = this.g.players[side === this.me ? this.foe : this.me];
+      to = `→ ${foe.units.find(u => u.uid === target.uid)?.name ?? 'héros'}`;
+    }
+    return `${cardHTML(id, 'mini', `data-card="${id}"`)}${to ? `<small>${esc(to)}</small>` : ''}`;
   }
 
   private setSlot(id: string, sym: Sym | null, flipped: boolean, state = '') {
@@ -334,106 +373,80 @@ export class GameView {
     b.textContent = text;
     void b.offsetWidth;
     b.classList.add('show');
-    setTimeout(() => b.classList.remove('show'), ms);
-  }
-
-  private log(text: string, cls = '') {
-    const list = $('#logList', this.stage);
-    const row = document.createElement('p');
-    row.className = cls;
-    row.textContent = text;
-    list.prepend(row);
-    while (list.children.length > 40) list.lastChild!.remove();
+    clearTimeout(this.bannerTimer);
+    this.bannerTimer = setTimeout(() => b.classList.remove('show'), ms);
   }
 
   // ---------------------------------------------------------------- flow
 
-  private beginDecision() {
+  private beginDecision(at: number) {
     this.phase = 'decide';
-    this.playerLocked = false;
     this.sel = { target: { type: 'hero' }, ult: false };
-    this.roundStart = performance.now();
+    // Pas de rattrapage si l'onglet était en arrière-plan : on repart de maintenant.
+    this.roundStart = Math.max(at, performance.now() - 200);
     this.lastTick = -1;
-    // Le bot décide tout de suite, mais « se verrouille » après un délai humain.
     this.botChoice = aiChoose(this.g, this.foe, this.diff, this.rng);
-    this.botReadyAt = this.roundStart + 1500 + Math.random() * 5000;
-    this.setSlot('#mySlot', null, false);
-    this.setSlot('#foeSlot', null, false);
-    $('#trapPick', this.stage).hidden = true;
+    this.setSlot('#foeSlot', null, false, 'waiting');
+    $('#foePlay', this.stage).innerHTML = '';
     this.stage.classList.add('deciding');
+    if (this.g.round === TIMING.rounds - TIMING.suddenDeathRounds + 1) {
+      this.banner('Mort subite', 'info', 1400);
+      this.onHeat(0.75);
+    } else if (this.g.round === TIMING.rounds) this.banner('Dernière manche', 'info', 1400);
     this.renderDecision();
-  }
-
-  private lock() {
-    if (this.phase !== 'decide' || this.playerLocked) return;
-    if (!this.sel.sym) { this.toast('Choisis un symbole'); return; }
-    const p = this.g.players[this.me];
-    if (this.sel.card !== undefined && CARDS[p.hand[this.sel.card]].needsSym && !this.sel.trapSym) {
-      this.toast('Choisis le symbole à piéger'); $('#trapPick', this.stage).hidden = false; return;
-    }
-    this.playerLocked = true;
-    sfx.lock();
-    this.setSlot('#mySlot', null, false, 'locked');
-    this.renderDecision();
-    // Si le bot n'est pas encore prêt, il finit de réfléchir un court instant.
-    this.botReadyAt = Math.min(this.botReadyAt, performance.now() + 700);
   }
 
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop);
-    const now = performance.now();
-    const el = this.elapsed();
-    const mm = Math.floor(el / 60);
-    const ss = Math.floor(el % 60).toString().padStart(2, '0');
-    const clock = $('#clock', this.stage);
-    clock.textContent = `Manche ${this.g.round} · ${mm}:${ss}`;
-    const sd = $('#sd', this.stage);
-    if (el >= TIMING.decisiveAt) { sd.textContent = 'Duel décisif : le prochain gagnant remporte la partie'; this.onHeat(1); }
-    else if (el >= TIMING.suddenDeathAt) { sd.textContent = `Mort subite : dégâts ×${(1.5 + 0.1 * this.g.sdRounds).toFixed(1)}, soins ÷2`; this.onHeat(0.75); }
-    else if (el >= TIMING.suddenDeathAt - 20) { sd.textContent = `Mort subite dans ${Math.ceil(TIMING.suddenDeathAt - el)} s`; this.onHeat(0.25); }
-    else sd.textContent = '';
-
+    const into = (performance.now() - this.roundStart) / 1000;
+    const round = this.g.round;
+    const left = timeLeft(round, this.phase === 'decide' ? into : TIMING.choose + Math.min(into - TIMING.choose, TIMING.reveal));
+    const st = this.stage;
+    const secs = Math.ceil(left);
+    $('#time', st).textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+    $('#roundNo', st).textContent = `Manche ${Math.min(round, TIMING.rounds)} / ${TIMING.rounds}`;
+    const sd = isSuddenDeath(round);
+    $('#clock', st).classList.toggle('sudden', sd);
+    $('#sd', st).textContent = sd ? 'Mort subite · dégâts ×1,5' : '';
     if (this.phase !== 'decide') return;
-    const left = TIMING.decision - (now - this.roundStart) / 1000;
-    $('#timerBar', this.stage).style.width = `${Math.max(0, left / TIMING.decision) * 100}%`;
-    $('#timerBar', this.stage).classList.toggle('hurry', left < 3);
-    const sec = Math.ceil(left);
-    if (left < 3.5 && sec !== this.lastTick && !this.playerLocked) { this.lastTick = sec; sfx.tick(); }
-    const ready = now >= this.botReadyAt;
-    const badge = this.stage.querySelector('.badge.ready');
-    if (badge && ready !== badge.classList.contains('on')) {
-      badge.classList.toggle('on', ready);
-      if (ready) this.setSlot('#foeSlot', null, false, 'locked');
-    }
-    if (left <= 0 && !this.playerLocked) {
-      if (!this.sel.sym) {
-        this.sel.sym = SYMS[Math.floor(Math.random() * 3)];
-        this.log('Temps écoulé : symbole tiré au hasard.', 'warn');
-      }
-      const p = this.g.players[this.me];
-      if (this.sel.card !== undefined && CARDS[p.hand[this.sel.card]].needsSym && !this.sel.trapSym) this.sel.trapSym = this.sel.sym;
-      this.playerLocked = true;
-      this.botReadyAt = Math.min(this.botReadyAt, now);
-    }
-    if (this.playerLocked && now >= this.botReadyAt) void this.resolve();
+
+    const pickLeft = TIMING.choose - into;
+    const bar = $('#pickBar', st);
+    bar.style.width = `${Math.max(0, pickLeft / TIMING.choose) * 100}%`;
+    bar.classList.toggle('hurry', pickLeft < 3);
+    const sec = Math.ceil(pickLeft);
+    if (pickLeft < 3.5 && sec !== this.lastTick) { this.lastTick = sec; sfx.tick(); }
+    if (pickLeft <= 0) void this.resolve();
   };
 
   private async resolve() {
     this.phase = 'resolve';
     this.stage.classList.remove('deciding');
     $('#trapPick', this.stage).hidden = true;
-    const mine: Choice = { sym: this.sel.sym!, target: this.sel.target, card: this.sel.card, trapSym: this.sel.trapSym, ult: this.sel.ult };
+    if (!this.sel.sym) {
+      this.sel.sym = SYMS[Math.floor(Math.random() * 3)];
+      this.toast('Temps écoulé : symbole au hasard');
+    }
+    sfx.lock();
+    const mine: Choice = { sym: this.sel.sym, target: this.sel.target, card: this.sel.card, trapSym: this.sel.trapSym, ult: this.sel.ult };
     const choices: [Choice, Choice] = this.me === 0 ? [mine, this.botChoice!] : [this.botChoice!, mine];
     this.stats.syms[mine.sym]++;
-    const steps = resolveRound(this.g, choices, this.elapsed());
+    const steps = resolveRound(this.g, choices);
     $('#hand', this.stage).querySelectorAll('.picked').forEach(c => c.classList.add('played'));
+    // Toutes les animations tiennent dans la révélation : la manche dure toujours 12 s.
+    const total = steps.reduce((acc, s) => acc + baseDuration(s.ev), 0);
+    this.speed = Math.min(1, ANIM_BUDGET / Math.max(1, total));
     await this.play(steps);
+    if ((this.phase as string) === 'over') return; // partie quittée pendant la révélation
     if (this.g.winner !== null) return this.finish();
-    await wait(450);
+    const next = this.roundStart + (TIMING.choose + TIMING.reveal) * 1000;
+    await wait(Math.max(0, next - performance.now()));
+    if ((this.phase as string) === 'over') return;
     startRound(this.g);
-    this.log(`Manche ${this.g.round}.`, 'sys');
-    this.beginDecision();
+    this.beginDecision(next);
   }
+
+  private pause(ms: number) { return wait(ms * this.speed); }
 
   private targetEl(side: Side, t: Target): Element | null {
     const isMe = side === this.me;
@@ -441,10 +454,9 @@ export class GameView {
     return this.stage.querySelector(`${isMe ? '#myUnits' : '#foeUnits'} [data-uid="${t.uid}"]`);
   }
 
-  private who(side: Side) { return side === this.me ? 'Toi' : 'Bot'; }
-
   private async play(steps: Step[]) {
     for (const { ev, snap } of steps) {
+      const d = baseDuration(ev);
       switch (ev.t) {
         case 'reveal': {
           const [a, b] = [ev.syms[this.me], ev.syms[this.foe]];
@@ -452,56 +464,57 @@ export class GameView {
           this.setSlot('#foeSlot', b, true);
           sfx.reveal();
           this.fx.shake(6);
-          this.log(`Toi : ${SYM_NAME[a]} · Bot : ${SYM_NAME[b]}`);
           this.renderBoard(snap);
-          await wait(750);
+          await this.pause(d);
           break;
         }
         case 'card': {
-          const d = CARDS[ev.cardId];
-          this.showPlayedCard(ev.side, ev.cardId);
-          this.log(`${this.who(ev.side)} joue ${d.name}.`, ev.side === this.me ? 'me' : 'foe');
+          const side = ev.side === this.me ? 'me' : 'foe';
+          const box = $(side === 'me' ? '#myPlay' : '#foePlay', this.stage);
+          if (side === 'foe') box.innerHTML = this.playHTML(ev.cardId, this.botChoice!.target, this.foe);
+          box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop');
+          sfx.summon();
           this.renderBoard(snap);
-          await wait(650);
+          await this.pause(d);
           break;
         }
         case 'trap': {
-          this.banner('Embuscade !', 'trap', 800);
+          this.banner('Embuscade !', 'trap', 700);
           sfx.trap();
-          this.log(`Embuscade sur ${SYM_NAME[ev.sym]} déclenchée par ${ev.side === this.me ? 'toi' : 'le bot'} !`, 'warn');
-          await wait(500);
+          await this.pause(d);
           break;
         }
         case 'ult': {
           const h = HEROES[ev.hero];
-          this.banner(h.ultName, `ult ${ev.side === this.me ? 'me' : 'foe'}`, 1100);
+          this.banner(h.ultName, `ult ${ev.side === this.me ? 'me' : 'foe'}`, 900);
           sfx.ult();
           this.fx.shake(18);
           const c = this.fx.center($(ev.side === this.me ? '#myHero' : '#foeHero', this.stage));
           this.fx.burst(c.x, c.y, SYM_COLOR[h.sym], 60, 10);
-          this.log(`${this.who(ev.side)} déclenche ${h.ultName} !`, 'warn');
-          await wait(900);
+          await this.pause(d);
           break;
         }
         case 'duel': {
           const w = ev.winner;
+          const ms = snap[this.me].history.at(-1)!;
+          const fs = snap[this.foe].history.at(-1)!;
           if (w === null) {
-            this.banner('Égalité', 'tie');
+            this.banner('Égalité', 'tie', 700);
             sfx.tie();
-            this.setSlot('#mySlot', snap[this.me].history.at(-1)!, true, 'tie');
-            this.setSlot('#foeSlot', snap[this.foe].history.at(-1)!, true, 'tie');
+            this.setSlot('#mySlot', ms, true, 'tie');
+            this.setSlot('#foeSlot', fs, true, 'tie');
             this.stats.ties++;
           } else {
             const iWin = w === this.me;
-            this.banner(ev.feint !== undefined ? (iWin ? 'Feinte gagnante' : 'Feinte adverse') : iWin ? 'Duel gagné' : 'Duel perdu', iWin ? 'win' : 'lose');
+            this.banner(ev.feint !== undefined ? (iWin ? 'Feinte gagnante' : 'Feinte adverse') : iWin ? 'Gagné' : 'Perdu', iWin ? 'win' : 'lose', 700);
             iWin ? sfx.win() : sfx.lose();
-            this.setSlot('#mySlot', snap[this.me].history.at(-1)!, true, iWin ? 'winner' : 'loser');
-            this.setSlot('#foeSlot', snap[this.foe].history.at(-1)!, true, iWin ? 'loser' : 'winner');
+            this.setSlot('#mySlot', ms, true, iWin ? 'winner' : 'loser');
+            this.setSlot('#foeSlot', fs, true, iWin ? 'loser' : 'winner');
             const c = this.fx.center($(iWin ? '#mySlot' : '#foeSlot', this.stage));
             this.fx.burst(c.x, c.y, SYM_COLOR[snap[w].history.at(-1)!], 40, 9);
             iWin ? this.stats.wins++ : this.stats.losses++;
           }
-          await wait(700);
+          await this.pause(d);
           break;
         }
         case 'damage': {
@@ -515,64 +528,81 @@ export class GameView {
           }
           sfx.hit(ev.amount >= 7);
           if (ev.side === this.foe) this.stats.dealt += ev.amount;
-          const tn = ev.target.type === 'hero' ? (ev.side === this.me ? 'à ton héros' : 'au héros adverse') : ev.side === this.me ? 'à ton unité' : 'à une unité adverse';
-          this.log(`${ev.source} : ${ev.amount} dégâts ${tn}.`, ev.side === this.me ? 'foe' : 'me');
-          await wait(120);
+          await this.pause(d * 0.3);
           this.renderBoard(snap);
-          await wait(330);
+          await this.pause(d * 0.7);
           break;
         }
         case 'heal': {
           const el = this.targetEl(ev.side, ev.target);
           if (el) { const c = this.fx.center(el); this.fx.float(c.x, c.y - 20, `+${ev.amount}`, 'heal'); this.fx.burst(c.x, c.y, '#41e08a', 14, 3); }
           sfx.heal();
-          this.log(`${ev.source} : +${ev.amount} PV (${this.who(ev.side).toLowerCase()}).`, ev.side === this.me ? 'me' : 'foe');
           this.renderBoard(snap);
-          await wait(380);
+          await this.pause(d);
           break;
         }
         case 'summon': {
           this.renderBoard(snap);
-          const el = this.stage.querySelector(`[data-uid="${ev.uid}"]`);
-          el?.classList.add('summoned');
+          this.stage.querySelector(`[data-uid="${ev.uid}"]`)?.classList.add('summoned');
           sfx.summon();
-          await wait(350);
+          await this.pause(d);
           break;
         }
         case 'death': {
           const el = this.stage.querySelector(`[data-uid="${ev.uid}"]`);
           if (el) { const c = this.fx.center(el); this.fx.burst(c.x, c.y, '#ffffff', 40, 8); el.classList.add('dying'); }
           sfx.hit(true);
-          await wait(380);
+          await this.pause(d);
           this.renderBoard(snap);
           break;
         }
         case 'info':
-          if (ev.text !== 'Fin de partie') { this.banner(ev.text, 'info', 800); this.log(ev.text, 'warn'); await wait(600); }
+          if (ev.text !== 'Fin de partie') { this.banner(ev.text, 'info', 700); await this.pause(d); }
+          break;
+        case 'timeout':
+          await this.drain(snap, ev.hp);
           break;
       }
     }
     this.renderBoard(this.g.players);
   }
 
-  private showPlayedCard(side: Side, id: string) {
-    const wrap = document.createElement('div');
-    wrap.className = `played-card ${side === this.me ? 'me' : 'foe'}`;
-    wrap.innerHTML = cardHTML(id);
-    this.stage.appendChild(wrap);
-    sfx.summon();
-    setTimeout(() => wrap.remove(), 1300);
+  /** Fin du chrono : les PV des deux héros descendent ensemble, un par un ; le premier à 0 perd. */
+  private async drain(snap: [PlayerState, PlayerState], hp: [number, number]) {
+    this.banner('Temps écoulé', 'info', 1200);
+    await wait(1100);
+    const steps = Math.max(0, Math.min(hp[0], hp[1]));
+    const tick = Math.max(45, Math.min(140, 1800 / Math.max(1, steps)));
+    const view = structuredClone(snap) as [PlayerState, PlayerState];
+    for (let k = 1; k <= steps; k++) {
+      view[0].hp = hp[0] - k;
+      view[1].hp = hp[1] - k;
+      this.renderBoard(view);
+      sfx.tick();
+      await wait(tick);
+    }
+    const loser = hp[0] === hp[1] ? null : hp[0] < hp[1] ? 0 : 1;
+    if (loser === null) { this.banner('Égalité', 'tie', 1200); sfx.tie(); }
+    else {
+      const el = $(loser === this.me ? '#myHero' : '#foeHero', this.stage);
+      const c = this.fx.center(el);
+      this.fx.burst(c.x, c.y, '#ffffff', 60, 10);
+      this.fx.shake(20);
+      sfx.hit(true);
+    }
+    await wait(900);
   }
 
   private finish() {
+    if (this.phase === 'over') return;
     this.phase = 'over';
     cancelAnimationFrame(this.raf);
     this.onHeat(0);
     removeEventListener('keydown', this.keyHandler);
+    const timeout = this.g.round >= TIMING.rounds && this.g.players.every(p => p.hp > 0);
     this.onEnd({
       winner: this.g.winner!, hero: this.hero, foe: this.foeHero, rounds: this.g.round,
-      seconds: Math.round(this.elapsed()), stats: this.stats,
+      seconds: this.g.round * (TIMING.choose + TIMING.reveal), timeout, stats: this.stats,
     });
   }
 }
-

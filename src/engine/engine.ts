@@ -1,7 +1,7 @@
 import { CARDS, HEROES } from './data';
 import { shuffle } from './rng';
 import {
-  BEATS, RULES, SYM_NAME, TIMING, other,
+  BEATS, MATCH_SECONDS, ROUND_SECONDS, RULES, SYM_NAME, TIMING, other,
   type Choice, type GameEvent, type GameState, type HeroId, type PlayerState,
   type Side, type Step, type Target, type Unit,
 } from './types';
@@ -12,7 +12,7 @@ function makePlayer(hero: HeroId, rngState: { seed: number }): PlayerState {
   return {
     hero, hp: def.hp, maxHp: def.hp, energy: RULES.startEnergy, ult: 0,
     deck: deck.slice(RULES.startHand), hand: deck.slice(0, RULES.startHand),
-    units: [], relics: [], trap: null, history: [], streak: 0,
+    units: [], relics: [], trap: null, history: [], streak: 0, discard: [],
   };
 }
 
@@ -27,6 +27,13 @@ export function newGame(heroes: [HeroId, HeroId], seed = Date.now() >>> 0): Game
 export function startRound(g: GameState): void {
   g.round++;
   for (const p of g.players) {
+    if (p.deck.length === 0 && p.discard.length > 0) {
+      // Deck vide : les sorts et pièges joués sont remélangés (graine de la partie, donc déterministe).
+      const rng = { seed: g.seed };
+      p.deck = shuffle(p.discard, rng);
+      p.discard = [];
+      g.seed = rng.seed;
+    }
     if (p.deck.length > 0 && p.hand.length < RULES.maxHand) p.hand.push(p.deck.shift()!);
     p.energy = Math.min(RULES.maxEnergy, p.energy + 1);
     if (p.relics.includes('bosquet')) for (const u of p.units) u.hp = Math.min(u.maxHp, u.hp + 1);
@@ -66,18 +73,27 @@ export function sanitizeChoice(g: GameState, side: Side, c: Choice): Choice {
 
 interface RoundFlags { shield: number; feint: boolean; charge: number; ronces: boolean; exec: boolean }
 
+/** La manche `round` (à partir de 1) se joue-t-elle en mort subite ? */
+export function isSuddenDeath(round: number): boolean {
+  return round > TIMING.rounds - TIMING.suddenDeathRounds;
+}
+
+/** Secondes restantes au décompte de la partie, `into` secondes après le début de la manche `round`. */
+export function timeLeft(round: number, into = 0): number {
+  return Math.max(0, MATCH_SECONDS - (round - 1) * ROUND_SECONDS - into);
+}
+
 /**
- * Résout une manche. `elapsed` = temps de jeu écoulé en secondes (mort subite).
+ * Résout une manche. La mort subite et la fin du chrono dépendent seulement de `g.round`.
  * Mute l'état et renvoie la liste des étapes à animer.
  */
-export function resolveRound(g: GameState, rawChoices: [Choice, Choice], elapsed: number): Step[] {
+export function resolveRound(g: GameState, rawChoices: [Choice, Choice]): Step[] {
   const steps: Step[] = [];
   const P = g.players;
   const choices: [Choice, Choice] = [sanitizeChoice(g, 0, rawChoices[0]), sanitizeChoice(g, 1, rawChoices[1])];
   const emit = (ev: GameEvent) => steps.push({ ev, snap: structuredClone(P) as [PlayerState, PlayerState] });
 
-  const sudden = elapsed >= TIMING.suddenDeathAt;
-  const decisive = elapsed >= TIMING.decisiveAt;
+  const sudden = isSuddenDeath(g.round);
   const dmgMult = sudden ? 1.5 + 0.1 * g.sdRounds : 1;
   const healMult = sudden ? 0.5 : 1;
   if (sudden) g.sdRounds++;
@@ -144,6 +160,7 @@ export function resolveRound(g: GameState, rawChoices: [Choice, Choice], elapsed
       p.energy -= CARDS[id].cost;
       p.hand.splice(c.card, 1);
       played[s] = id;
+      if (CARDS[id].kind === 'spell' || CARDS[id].kind === 'trap') p.discard.push(id);
     }
     if (c.ult) p.ult = 0;
     p.history.push(c.sym);
@@ -264,11 +281,6 @@ export function resolveRound(g: GameState, rawChoices: [Choice, Choice], elapsed
     P[l].streak = 0;
     pw.ult = Math.min(RULES.ultMax, pw.ult + RULES.ultWin);
     P[l].ult = Math.min(RULES.ultMax, P[l].ult + RULES.ultLoss);
-
-    if (decisive && P[l].hp > 0) {
-      P[l].hp = 0;
-      emit({ t: 'info', side: l, text: 'Duel décisif !' });
-    }
   } else {
     for (const s of [0, 1] as Side[]) {
       P[s].ult = Math.min(RULES.ultMax, P[s].ult + RULES.ultTie);
@@ -286,6 +298,12 @@ export function resolveRound(g: GameState, rawChoices: [Choice, Choice], elapsed
   if (dead0 && dead1) g.winner = 'draw';
   else if (dead0) g.winner = 1;
   else if (dead1) g.winner = 0;
+  else if (g.round >= TIMING.rounds) {
+    // Fin du chrono sans KO : le héros qui a le moins de PV perd.
+    const hp: [number, number] = [P[0].hp, P[1].hp];
+    g.winner = hp[0] === hp[1] ? 'draw' : hp[0] > hp[1] ? 0 : 1;
+    emit({ t: 'timeout', hp });
+  }
   if (g.winner !== null) emit({ t: 'info', side: null, text: 'Fin de partie' });
   return steps;
 }

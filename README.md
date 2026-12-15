@@ -17,7 +17,7 @@ npm run build        # build web dans dist/
 npm run build:single # un seul fichier HTML autonome dans dist-single/
 ```
 
-Contrôles : `1` `2` `3` (ou `A` `Z` `E`) pour le symbole, clic sur un ennemi pour la cible, clic sur une carte pour la jouer, `U` pour l'ultime, `Espace` pour valider.
+Contrôles : `1` `2` `3` (ou `A` `Z` `E`) pour le symbole, clic sur un ennemi pour la cible, clic sur une carte pour la jouer, `U` (ou clic sur ton portrait) pour l'ultime. Pas de validation : chaque manche dure 12 s, la partie 3:00.
 
 ## Organisation du code
 

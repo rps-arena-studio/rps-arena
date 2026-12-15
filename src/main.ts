@@ -64,15 +64,15 @@ function rules() {
   overlay.innerHTML = `<div class="panel rules">
     <h2>Les règles en 30 secondes</h2>
     <ol>
-      <li><b>Chaque manche, 10 secondes</b> pour choisir en secret un symbole (1, 2, 3), une cible (clique un ennemi) et au plus une carte. Valide avec Espace.</li>
+      <li><b>Une partie = 3:00 = 15 manches de 12 s.</b> Pendant 9 s, choisis en secret un symbole (1, 2, 3), une cible (clique un ennemi) et au plus une carte. Pas de bouton Valider : tu peux changer d'avis jusqu'au bout, puis tout est révélé des deux côtés.</li>
       <li><b>Pierre bat Ciseaux, Ciseaux bat Feuille, Feuille bat Pierre.</b> Le gagnant inflige 5 dégâts à sa cible, +2 si c'est le symbole de son héros.</li>
       <li><b>Égalité</b> : pas de dégâts, mais l'ultime se charge plus vite et certaines cartes en profitent (Feinte, Sève du Druide).</li>
       <li><b>Unités</b> (3 max) : chacune a un symbole et se déclenche quand tu gagnes avec ce symbole (Résonance). Ton plateau est public : il révèle ce que tu as envie de jouer.</li>
-      <li><b>Énergie</b> : 2 au départ, +1 par manche, max 5. Une carte par manche. Les pièges posent un symbole secret qui punit l'adversaire.</li>
-      <li><b>Ultime</b> : se charge avec les duels (victoire +20, défaite +10, égalité +15, unité tuée +10). Touche U.</li>
-      <li><b>Mort subite à 3:00</b> : dégâts ×1,5 puis +10 % par manche, soins divisés par 2. <b>À 4:00</b>, le prochain duel gagné termine la partie.</li>
+      <li><b>Énergie</b> : 2 au départ, +1 par manche, max 5. Une carte par manche, une pioche par manche. Deck vide : tes sorts joués sont remélangés. Les pièges posent un symbole secret qui punit l'adversaire.</li>
+      <li><b>Ultime</b> : l'anneau autour de ton portrait (victoire +20, défaite +10, égalité +15, unité tuée +10). Plein : clique ton portrait ou touche U.</li>
+      <li><b>Mort subite</b> sur les 3 dernières manches : dégâts ×1,5 puis +10 % par manche, soins divisés par 2. <b>À 0:00</b> sans KO, le héros qui a le moins de PV perd (match nul à égalité).</li>
     </ol>
-    <p class="hint">Le panneau « Lecture de l'adversaire » montre son historique : c'est là que se gagne la partie.</p>
+    <p class="hint">Les derniers symboles de l'adversaire sont affichés à côté de son portrait : c'est là que se gagne la partie.</p>
     <button class="btn play" data-back>Compris</button></div>`;
 }
 
@@ -103,7 +103,7 @@ function end(r: MatchResult) {
     overlay.hidden = false;
     overlay.innerHTML = `<div class="panel end ${won ? 'won' : r.winner === 'draw' ? 'draw' : 'lost'}">
       <h2>${won ? 'Victoire' : r.winner === 'draw' ? 'Égalité parfaite' : 'Défaite'}</h2>
-      <p>${HEROES[r.hero].name} contre ${HEROES[r.foe].name} · ${r.rounds} manches · ${Math.floor(r.seconds / 60)}:${String(r.seconds % 60).padStart(2, '0')}</p>
+      <p>${HEROES[r.hero].name} contre ${HEROES[r.foe].name} · ${r.timeout ? 'fin du chrono, aux PV' : `KO à la manche ${r.rounds}, ${Math.floor(r.seconds / 60)}:${String(r.seconds % 60).padStart(2, '0')} de jeu`}</p>
       <div class="stats">
         <div><b>${s.wins}</b><span>duels gagnés</span></div>
         <div><b>${s.ties}</b><span>égalités</span></div>
