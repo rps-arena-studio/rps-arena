@@ -7,19 +7,21 @@ import { canAdd, copies, HERO_IDS, isValid, loadDecks, newDeckId, poolFor, saveD
 import { isMuted, setMuted, setSfxVolume, sfx } from './ui/audio';
 import { setMusicMuted, setMusicVolume, setTrack } from './ui/music';
 import { startBackground } from './ui/background';
-import { cardHTML, cardKeywords, GameView, type MatchResult } from './ui/game';
+import { cardHTML, cardKeywords, GameView, setCardFinishes, type MatchResult } from './ui/game';
 import { cardName, deckLabel, diffName, fromEngine, getLang, hero as heroTxt, keywords, langName, LANGS, setLang, symName, t, type Lang } from './i18n';
 import { TUTORIAL } from './ui/tutorial';
 import type { UiKey } from './i18n/fr';
-import { FINISHES, SKINS, heroPic, type SkinId } from './ui/cosmetics';
+import { FINISHES, SKINS, heroPic, type Finish, type SkinId } from './ui/cosmetics';
 import { cleanName, favoriteHero, FRAMES, isUnlocked, loadProfile, NAME_MAX, newlyUnlocked, pctOf, recordGame, saveProfile, shownFrame, shownTitle, TITLES, type Goal } from './ui/profile';
-import { CASH, dayKey, leftToday, loadWallet, rewardWin, saveWallet } from './ui/wallet';
+import { CASH, credit, dayKey, leftToday, loadWallet, rewardWin, saveWallet, spend } from './ui/wallet';
+import { addFinish, addPack, canBeFull, has as hasFinish, loadCollection, PACKS, PITY, progress, REFUND, rollPack, saveCollection, shownFinish, type PackId } from './ui/packs';
+import { playOpening } from './ui/opening';
 import { RANK_IDS, RANKED, RANK_MIN, rankOf, type RankId } from './engine/ranks';
-import { CARD_ICON, HERO_ICON, ICON_CASH, RANK_ICON, ICON_SOUND_OFF, ICON_SOUND_ON, SYM_ICON } from './ui/icons';
+import { CARD_ICON, HERO_ICON, ICON_BOOK, ICON_CASH, ICON_EXIT, ICON_FRIENDS, ICON_GEAR, ICON_TROPHY, RANK_ICON, ICON_SOUND_OFF, ICON_SOUND_ON, SYM_ICON } from './ui/icons';
 import { createProfile, initAccount, isOnline, myEmail, myId, myProfile, needsUsername, onAccountChange, pushCosmetics, signIn, signOut, signUp } from './net/account';
 import {
-  challengeCancel, challengeRespond, challengeSend, friendRemove, friendRequest, friendRespond, friendsList, leaderboard, myRanked,
-  pendingChallenges, queueJoin, queueLeave, queuePoll, type BoardRow, type Challenge, type Friend, type MyRanked, type QueueMode,
+  challengeCancel, challengeRespond, challengeSend, challengeState, friendRemove, friendRequest, friendRespond, friendsList, leaderboard, myRanked,
+  heartbeat, pendingChallenges, queueJoin, queueLeave, queuePoll, type BoardRow, type Challenge, type Friend, type MyRanked, type QueueMode,
 } from './net/api';
 import { NetMatch } from './net/match';
 import { presenceOf, setPresence, startSocial, stopSocial } from './net/social';
@@ -79,6 +81,8 @@ let colHero: HeroId | 'all' = 'all';
 let draft: SavedDeck | null = null;
 let draftFrom: Screen = 'collection';
 let wallet = loadWallet();
+let collectionState = loadCollection();
+setCardFinishes(id => { const f = shownFinish(collectionState, id); return f === 'normal' ? '' : `f-${f}`; });
 let profile = loadProfile();
 
 // ---- son : réglages sauvegardés localement (volumes en pourcentage)
@@ -146,19 +150,22 @@ function menu() {
       <button class="blade sym-S" data-go="shop"><i>${SYM_ICON.S}</i><b>${t('menu.shop')}</b><span>${t('menu.shop.sub')}</span></button>
     </div>
     <div class="menu-foot">
-    <button class="pf-chip" data-go="profile" title="${t('pf.open')}">${avatar()}
-      <span><b>${esc(myName())}</b>${myTitle() ? `<em>${myTitle()}</em>` : ''}<small>${t('pf.chip', { w: profile.stats.wins, l: profile.stats.losses })}</small></span></button>
-    <button class="acc-chip ${isOnline() ? 'on' : ''}" data-go="account">${isOnline()
-      ? `<i class="dot menu"></i><span><b>${esc(myProfile()!.username)}</b><small>${t('fr.online')}</small></span>`
-      : `<i class="dot off"></i><span><b>${t('acc.chipOff')}</b><small>${t('acc.chipOffSub')}</small></span>`}</button>
-    <div class="row">
-      <button class="btn play" data-go="tuto">${t('menu.tuto')}</button>
-      <button class="btn ghost" data-go="friends">${t('menu.friends')} <b class="badge" hidden>0</b></button>
-      <button class="btn ghost" data-go="ranked">${t('menu.ranks')}</button>
-      <button class="btn ghost" data-go="settings">${t('menu.settings')}</button>
-      <button class="btn ghost iconbtn" id="mute" title="${t(isMuted() ? 'sound.on' : 'sound.off')}" aria-label="${t(isMuted() ? 'sound.on' : 'sound.off')}">${isMuted() ? ICON_SOUND_OFF : ICON_SOUND_ON}</button>
-      <button class="btn ghost" data-go="title">${t('menu.title')}</button>
-    </div></div>
+      <div class="plate">
+        <button class="pf-chip" data-go="profile" title="${t('pf.open')}">${avatar()}
+          <span><b>${esc(isOnline() ? myProfile()!.username : myName())}</b>${myTitle() ? `<em>${myTitle()}</em>` : ''}<small>${t('pf.chip', { w: profile.stats.wins, l: profile.stats.losses })}</small></span></button>
+        <button class="plate-net ${isOnline() ? 'on' : ''}" data-go="account" title="${t('acc.title')}"><i class="dot ${isOnline() ? 'menu' : 'off'}"></i>
+          <span>${isOnline() ? t('fr.online') : t('acc.chipOff')}</span><em>${isOnline() ? t('acc.manage') : t('acc.connect')}</em></button>
+      </div>
+      <nav class="dock">
+        <button class="dock-btn ${profile.stats.games === 0 ? 'hot' : ''}" data-go="tuto">${ICON_BOOK}<b>${t('menu.tuto')}</b></button>
+        <button class="dock-btn" data-go="friends">${ICON_FRIENDS}<b>${t('menu.friends')}</b><span class="badge" hidden>0</span></button>
+        <button class="dock-btn" data-go="ranked">${ICON_TROPHY}<b>${t('menu.ranks')}</b></button>
+        <button class="dock-btn" data-go="settings">${ICON_GEAR}<b>${t('menu.settings')}</b></button>
+        <i class="dock-sep"></i>
+        <button class="dock-btn sq" id="mute" title="${t(isMuted() ? 'sound.on' : 'sound.off')}" aria-label="${t(isMuted() ? 'sound.on' : 'sound.off')}">${isMuted() ? ICON_SOUND_OFF : ICON_SOUND_ON}</button>
+        <button class="dock-btn sq" data-go="title" title="${t('menu.title')}" aria-label="${t('menu.title')}">${ICON_EXIT}</button>
+      </nav>
+    </div>
   </div>`);
 }
 
@@ -323,8 +330,8 @@ function collection(tab: 'cards' | 'decks' = 'cards') {
         <i class="sep"></i>
         ${chip('data-chero="all"', colHero === 'all', t('col.allHeroes'))}${HERO_IDS.map(h => chip(`data-chero="${h}"`, colHero === h, heroTxt(h).name)).join('')}
       </div>
-      <div class="colgrid">${cards.map(c => cardHTML(c.id, c.hero ? 'hero-card' : '', `data-zoom="${c.id}"`)).join('') || `<p class="hint">${t('col.none')}</p>`}</div>
-      <p class="hint">${t('col.count', { n: Object.keys(CARDS).length })}</p>`
+      <div class="colgrid">${cards.map(c => cardHTML(c.id, `${c.hero ? 'hero-card' : ''} f-${shownFinish(collectionState, c.id)}`, `data-zoom="${c.id}" data-fin="1"`)).join('') || `<p class="hint">${t('col.none')}</p>`}</div>
+      <p class="hint">${t('col.count', { n: Object.keys(CARDS).length })} · ${t('col.finishes', progress(collectionState))}</p>`
     : `<div class="decklist wide">${decks.map(d => deckTile(d, false, `data-edit="${d.id}"`)).join('')}
         <button class="decktile newdeck" data-newdeck><div class="dt-pic">+</div><div class="dt-info"><b>${t('col.newDeck')}</b><span>${t('col.newDeck.sub')}</span></div></button></div>`;
   show('collection', `<div class="screen collection-screen">
@@ -424,46 +431,99 @@ function leaveBuilder() {
   if (draftFrom === 'play') play(); else collection('decks');
 }
 
+let packHero: HeroId | null = null;
+let opening = false;
+
+/** Offres du jour : 3 cartes dans une finition donnée, les mêmes pour tout le monde ce jour-là. */
+function dailyOffers(): { id: string; finish: Finish; price: number }[] {
+  const ids = Object.keys(CARDS);
+  let h = [...dayKey()].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const next = () => { h = (h * 16807 + 11) % 2147483647; return h; };
+  const out: { id: string; finish: Finish; price: number }[] = [];
+  const wanted: Finish[] = ['stripe', 'stripe', 'holo'];
+  while (out.length < wanted.length) {
+    const id = ids[next() % ids.length];
+    if (!out.some(o => o.id === id)) out.push({ id, finish: wanted[out.length], price: FINISHES.find(f => f.id === wanted[out.length])!.price! });
+  }
+  return out;
+}
+
 function shop() {
   const earned = CASH.dailyCap - leftToday(wallet);
   const price = (n: number) => `<span class="price">${ICON_CASH}<b>${n}</b></span>`;
-  const buy = (n: number) => `<button class="btn ${wallet.cash >= n ? 'play' : 'ghost'}" disabled title="${t('shop.mock')}">${t('shop.buy')} ${price(n)}</button>`;
-  const packs = [
-    { id: 'basic' as const, sym: 'P' as Sym, n: 5, cost: 100 },
-    { id: 'hero' as const, sym: 'R' as Sym, n: 5, cost: 150 },
-    { id: 'mega' as const, sym: 'S' as Sym, n: 12, cost: 300, best: true },
-  ];
-  // Cartes du jour : 3 cartes neutres tirées selon la date (même choix pour tout le monde ce jour-là).
-  const pool = Object.keys(CARDS).filter(id => !CARDS[id].hero);
-  let h = [...dayKey()].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
-  const daily: string[] = [];
-  // Carte de démonstration des finitions : une unité neutre avec une belle illustration.
-  const showcase = pool.find(id => id === 'golem' || (CARDS[id].unit && id !== 'sentinelle')) ?? pool[0];
-  while (daily.length < 3 && daily.length < pool.length) { const id = pool[h % pool.length]; h = (h * 16807 + 11) % 2147483647; if (!daily.includes(id)) daily.push(id); }
+  const buy = (n: number, attr: string) => `<button class="btn ${wallet.cash >= n ? 'play' : 'ghost'}" ${wallet.cash >= n ? attr : `disabled title="${t('shop.poor', { n: n - wallet.cash })}"`}>${t('shop.buy')} ${price(n)}</button>`;
+  const packs: { id: PackId; sym: Sym; best?: boolean }[] = [{ id: 'basic', sym: 'P' }, { id: 'hero', sym: 'R' }, { id: 'mega', sym: 'S', best: true }];
+  const ph = packHero ?? currentDeck()?.hero ?? 'colosse';
+  const left = PITY - collectionState.sinceHolo;
+  const prog = progress(collectionState);
   show('shop', `<div class="screen shop-screen"><header>${back()}<h2>${t('shop.title')}</h2>${cashBadge()}</header>
     <div class="shop-earn"><span>${t('cash.today', { n: earned, max: CASH.dailyCap })}</span>
       <div class="earnbar"><i style="width:${(earned / CASH.dailyCap) * 100}%"></i></div><em>${t('cash.rule', { n: CASH.perWin, max: CASH.dailyCap })}</em></div>
     <div class="shop-body">
       <section><h3>${t('shop.packs')}</h3><div class="packs">${packs.map(p => `<div class="pack sym-${p.sym}">
         ${p.best ? `<span class="soon">${t('shop.best')}</span>` : ''}
-        <div class="crate"><i>${SYM_ICON[p.sym]}</i><b>×${p.n}</b></div>
-        <h4>${t(`shop.pack.${p.id}`)}</h4><p>${t(`shop.pack.${p.id}.sub`)}</p>${buy(p.cost)}</div>`).join('')}</div></section>
-      <section class="daily"><h3>${t('shop.daily')}</h3><div class="dailies">${daily.map(id => `<div class="offer">${cardHTML(id, '', `data-zoom="${id}"`)}${buy(40)}</div>`).join('')}</div></section>
+        <div class="crate"><i>${SYM_ICON[p.sym]}</i><b>×${PACKS[p.id].size}</b></div>
+        <h4>${t(`shop.pack.${p.id}`)}</h4><p>${t(`shop.pack.${p.id}.sub`)}</p>
+        ${p.id === 'hero' ? `<div class="ph-pick">${HERO_IDS.map(h => `<button class="${h === ph ? 'on' : ''}" data-packhero="${h}" title="${heroTxt(h).name}">${HERO_ICON[h]}</button>`).join('')}</div>` : ''}
+        ${buy(PACKS[p.id].cost, `data-buypack="${p.id}"`)}</div>`).join('')}</div>
+        <p class="pity">${t('shop.pity', { n: left })} · ${t('shop.progress', { got: prog.got, total: prog.total })}</p></section>
+      <section class="daily"><h3>${t('shop.daily')}</h3><div class="dailies">${dailyOffers().map(o => `<div class="offer">${cardHTML(o.id, `f-${o.finish}`, `data-zoom="${o.id}"`)}
+        <b class="fin-${o.finish}">${t(`fin.${o.finish}`)}</b>
+        ${hasFinish(collectionState, o.id, o.finish) ? `<span class="tag">${t('shop.owned')}</span>` : buy(o.price, `data-buyfin="${o.id}:${o.finish}"`)}</div>`).join('')}</div></section>
     </div>
     <section><h3>${t('shop.skins')}</h3><p class="sub">${t('shop.skins.sub')}</p><div class="skins">${SKINS.map(k => `<div class="skin sym-${HEROES[k.hero].sym}" style="--skin-bg:${k.bg}">
       <div class="skin-pics"><i class="before">${HERO_ICON[k.hero]}</i><span>→</span><i>${heroPic(k.hero, k.id)}</i></div>
-      <h4>${t(`skin.${k.id}`)}</h4><p>${heroTxt(k.hero).name}</p>${buy(k.price)}</div>`).join('')}</div></section>
+      <h4>${t(`skin.${k.id}`)}</h4><p>${heroTxt(k.hero).name}</p><span class="tag">${t('shop.skinFree')}</span></div>`).join('')}</div></section>
     <div class="shop-body">
       <section><h3>${t('shop.finishes')}</h3><p class="sub">${t('shop.finishes.sub')}</p><div class="finishes">${FINISHES.map(f => `<div class="offer">
-        ${cardHTML(showcase, `f-${f.id}`)}<b>${t(`fin.${f.id}`)}</b>
-        ${f.id === 'full' ? `<em>${t('fin.fullHint')}</em><span class="tag">${t('shop.packOnly')}</span>` : f.price ? buy(f.price) : `<span class="tag">${t('shop.base')}</span>`}</div>`).join('')}</div></section>
+        ${cardHTML('golem', `f-${f.id}`)}<b>${t(`fin.${f.id}`)}</b>
+        ${f.id === 'full' ? `<em>${t('fin.fullHint')}</em>` : ''}<span class="tag">${t(f.id === 'normal' ? 'shop.base' : f.id === 'full' ? 'shop.packOnly' : 'shop.packOrDaily')}</span></div>`).join('')}</div></section>
       <section class="odds"><h3>${t('shop.odds')}</h3><p class="sub">${t('shop.odds.sub')}</p>
         ${FINISHES.map(f => `<div class="odd f-${f.id}"><b>${t(`fin.${f.id}`)}</b><div class="obar"><i style="width:${Math.max(1.5, f.chance * 100)}%"></i></div>
           <strong>${(f.chance * 100).toLocaleString(getLang(), { maximumFractionDigits: 1 })} %</strong>
           <span>${f.chance < .5 ? t('odds.oneIn', { n: Math.round(1 / f.chance) }) : ''} · ${t(f.units ? 'odds.units' : 'odds.all')}</span></div>`).join('')}
-        <p class="sub">${t('odds.mega')}<br>${t('odds.note')}</p></section>
+        <p class="sub">${t('odds.mega')}<br>${t('odds.pity', { n: PITY })}<br>${t('odds.refund', { a: REFUND.normal, b: REFUND.stripe, c: REFUND.holo, d: REFUND.full })}<br>${t('odds.note')}</p></section>
     </div>
-    <p class="hint">${t('shop.mock')}</p></div>`);
+    <p class="hint">${t('shop.cosmetic')}</p></div>`);
+}
+
+/** Achète et ouvre un paquet (avec l'animation). */
+async function buyPack(id: PackId) {
+  if (opening) return;
+  const paid = spend(wallet, PACKS[id].cost);
+  if (!paid) { toastMsg(t('shop.poor', { n: PACKS[id].cost - wallet.cash })); return; }
+  const hero = packHero ?? currentDeck()?.hero ?? 'colosse';
+  const pulls = rollPack(id, Math.random, collectionState.sinceHolo, hero);
+  const res = addPack(collectionState, pulls);
+  // Tout est enregistré avant l'animation : fermer l'onglet en pleine ouverture ne fait rien perdre.
+  collectionState = res.col;
+  wallet = credit(paid, res.refund);
+  saveCollection(collectionState);
+  saveWallet(wallet);
+  shop();
+  opening = true;
+  const sym: Sym = id === 'basic' ? 'P' : id === 'hero' ? 'R' : 'S';
+  const next = await playOpening(document.getElementById('wrap')!, {
+    pack: id, sym, results: res.results, refund: res.refund, againCost: wallet.cash >= PACKS[id].cost ? PACKS[id].cost : null,
+  });
+  opening = false;
+  if (next === 'again') void buyPack(id);
+  else if (next === 'collection') collection();
+  else shop();
+}
+
+function buyFinish(id: string, f: Finish) {
+  const offer = dailyOffers().find(o => o.id === id && o.finish === f);
+  if (!offer || hasFinish(collectionState, id, f)) return;
+  const paid = spend(wallet, offer.price);
+  if (!paid) { toastMsg(t('shop.poor', { n: offer.price - wallet.cash })); return; }
+  wallet = paid;
+  collectionState = addFinish(collectionState, id, f);
+  saveCollection(collectionState);
+  saveWallet(wallet);
+  sfx.win();
+  toastMsg(t('shop.gotFinish', { card: esc(cardName(id)), fin: t(`fin.${f}`) }));
+  shop();
 }
 
 // ------------------------------------------------------------ profil : avatar, pseudo et statistiques
@@ -733,7 +793,15 @@ function queueScreen() {
 
 let net: NetMatch | null = null;
 
+let launching = '';
 async function launchOnline(matchId: string) {
+  // Le même avis peut arriver deux fois (temps réel + filet de sécurité) : une seule ouverture.
+  if (launching === matchId || (net && net.id === matchId && screen === 'game')) return;
+  launching = matchId;
+  try { await openOnline(matchId); } finally { launching = ''; }
+}
+
+async function openOnline(matchId: string) {
   stopQueue(false);
   closePopup();
   clearGame();
@@ -838,8 +906,10 @@ function updateBadges() {
   if (b) { b.textContent = String(n); b.hidden = n === 0; }
 }
 
-const presenceTag = (id: string) => {
-  const p = presenceOf(id);
+/** Statut d'un ami : la base fait foi pour « en partie », le temps réel accélère « en ligne ». */
+const friendStatus = (f: Friend) => (f.in_game ? 'game' : presenceOf(f.user_id) ?? (f.online ? 'menu' : null));
+const presenceTag = (f: Friend) => {
+  const p = friendStatus(f);
   return `<span class="dot ${p ?? 'off'}">${t(p === 'game' ? 'fr.inGame' : p ? 'fr.online' : 'fr.offline')}</span>`;
 };
 
@@ -860,10 +930,11 @@ function friendsScreen() {
         <h3>${t('fr.list', { n: mine.length })}</h3>
         <ul class="f-list">${friends === null ? `<li class="hint">${t('fr.loading')}</li>` : mine.map(f => {
           const rk = rankLabel(f.rating ?? 0, f.ranked_games);
-          const p = presenceOf(f.user_id);
-          return row(f, `<button class="btn play small" data-challenge="${f.user_id}" data-name="${esc(f.username)}" ${p === 'menu' && d ? '' : 'disabled'}>${t('fr.challenge')}</button>
+          const p = friendStatus(f);
+          const tip = !d ? t('ch.noDeck') : p === 'game' ? t('fr.busyTip') : p ? '' : t('fr.offlineTip');
+          return row(f, `<button class="btn play small" data-challenge="${f.user_id}" data-name="${esc(f.username)}" ${d && p !== 'game' ? '' : 'disabled'} ${tip ? `title="${tip}"` : ''}>${t('fr.challenge')}</button>
             <button class="btn ghost small ${removing === f.user_id ? 'danger' : ''}" data-unfriend="${f.user_id}">${t(removing === f.user_id ? 'fr.removeConfirm' : 'fr.remove')}</button>`,
-            `${presenceTag(f.user_id)}<em class="f-rank">${rk.id ? RANK_ICON[rk.id] : ''}${rk.text}</em>
+            `${presenceTag(f)}<em class="f-rank">${rk.id ? RANK_ICON[rk.id] : ''}${rk.text}</em>
              <em class="f-h2h" title="${t('fr.h2hTip', { name: esc(f.username) })}">${t('fr.h2h', { w: f.wins, l: f.losses, d: f.draws })}</em>`);
         }).join('') || `<li class="hint">${t('fr.none')}</li>`}</ul>
         <p class="hint">${d ? t('fr.deck', { deck: esc(deckLabel(d)) }) : t('ch.noDeck')}</p>
@@ -903,7 +974,7 @@ async function friendAction(fn: () => Promise<unknown>) {
 
 // ---- défis : celui que j'ai envoyé, ceux que je reçois
 
-let outgoing: { id: string; name: string; until: number; timer: number } | null = null;
+let outgoing: { id: string; name: string; until: number; timer: number; away: boolean } | null = null;
 const incoming: Challenge[] = [];
 let shownIncoming: string | null = null;
 
@@ -919,8 +990,9 @@ async function sendChallenge(to: string, name: string) {
   if (!d) { play(); return; }
   try {
     const id = await challengeSend(to, d.hero, d.cards);
+    const f = friends?.find(x => x.user_id === to);
     closePopup();
-    outgoing = { id, name, until: Date.now() + 60_000, timer: window.setInterval(renderOutgoing, 500) };
+    outgoing = { id, name, until: Date.now() + 60_000, timer: window.setInterval(renderOutgoing, 500), away: !f || !friendStatus(f) };
     sfx.lock();
     renderOutgoing();
   } catch (e) { toastMsg(errText(e)); }
@@ -934,7 +1006,7 @@ function renderOutgoing() {
   if (txt) { txt.textContent = t('ch.waiting', { s }); return; }
   popup.hidden = false;
   popup.innerHTML = `<div class="panel challenge"><h2>${t('ch.sent', { name: esc(outgoing.name) })}</h2>
-    <p class="ch-wait">${t('ch.waiting', { s })}</p><p class="hint">${t('ch.friendly')}</p>
+    <p class="ch-wait">${t('ch.waiting', { s })}</p>${outgoing.away ? `<p class="hint">${t('ch.away', { name: esc(outgoing.name) })}</p>` : ''}<p class="hint">${t('ch.friendly')}</p>
     <div class="row"><button class="btn ghost" id="chCancel">${t('ch.cancel')}</button></div></div>`;
 }
 
@@ -1006,6 +1078,41 @@ function toastMsg(msg: string) {
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
 
+// ---- filet de sécurité : signe de vie, et défis relus même si le temps réel ne passe pas
+
+let lastBeat = 0;
+let lastFriends = 0;
+let ticking = false;
+async function socialTick() {
+  const me = myId();
+  if (!isOnline() || !me || ticking || document.hidden) return;
+  ticking = true;
+  try {
+    const now = Date.now();
+    // Un signe de vie raté ne doit pas empêcher de voir les défis : on l'ignore.
+    if (now - lastBeat > 30_000) { lastBeat = now; await heartbeat().catch(() => undefined); }
+    if (screen === 'friends' && now - lastFriends > 15_000) { lastFriends = now; refreshFriends(); }
+    if (outgoing) {
+      const c = await challengeState(outgoing.id);
+      if (c && c.status !== 'pending') onChallengeUpdate(c);
+    } else if (screen !== 'game' && !queueMode) {
+      const list = await pendingChallenges(me);
+      // Défis annulés par l'autre entre-temps : on les retire.
+      for (let i = incoming.length - 1; i >= 0; i--) {
+        if (!list.some(c => c.id === incoming[i].id)) {
+          const gone = incoming.splice(i, 1)[0];
+          if (shownIncoming === gone.id) closePopup();
+        }
+      }
+      list.reverse().forEach(onChallenge);
+      showIncoming();
+    }
+  } catch { /* réseau : on réessaiera au prochain tour */ }
+  ticking = false;
+}
+window.setInterval(() => void socialTick(), 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { lastBeat = 0; void socialTick(); } });
+
 // ---- démarrage : session enregistrée, temps réel, partie à reprendre
 
 function onAccount() {
@@ -1018,6 +1125,8 @@ function onAccount() {
     });
     refreshFriends(false);
     refreshMyRank();
+    lastBeat = 0;
+    void socialTick();
     void pendingChallenges(me).then(list => list.forEach(onChallenge)).catch(() => { /* rien */ });
   } else {
     stopSocial();
@@ -1113,9 +1222,22 @@ overlay.addEventListener('click', e => {
   const btn = q('[data-go]'), pick = q('[data-pick]'), edit = q('[data-edit]'), dif = q('[data-diff]');
   const tab = q('[data-tab]'), kind = q('[data-kind]'), ch = q('[data-chero]'), nh = q('[data-newhero]');
   const add = q('[data-add]'), rem = q('[data-remove]');
-  if (q('.zoom')) { if (!q('.zoom .card')) closeZoom(); return; }
+  const eq = q('[data-equip]');
+  if (eq) {
+    const id = overlay.querySelector<HTMLElement>('.zoom')!.dataset.card!;
+    collectionState = { ...collectionState, equip: { ...collectionState.equip, [id]: eq.dataset.equip as Finish } };
+    saveCollection(collectionState);
+    sfx.lock();
+    if (screen === 'collection') collection('cards');
+    openZoom(id, true);
+    return;
+  }
+  if (q('.zoom')) { if (!q('.zoom .card') && !q('.fin-pick')) closeZoom(); return; }
   const zc = q('[data-zoom]');
-  if (zc) { openZoom(zc.dataset.zoom!); return; }
+  if (zc) { openZoom(zc.dataset.zoom!, zc.dataset.fin === '1'); return; }
+  if (q('[data-buypack]')) { sfx.lock(); void buyPack(q('[data-buypack]')!.dataset.buypack as PackId); return; }
+  if (q('[data-packhero]')) { packHero = q('[data-packhero]')!.dataset.packhero as HeroId; sfx.click(); shop(); return; }
+  if (q('[data-buyfin]')) { const [id, f] = q('[data-buyfin]')!.dataset.buyfin!.split(':'); buyFinish(id, f as Finish); return; }
   if (q('#ffNo') || q('#setClose')) { sfx.click(); closeForfeit(); return; }
   if (q('#ffYes')) { if (!(q('#ffYes') as HTMLButtonElement).disabled) { closeForfeit(); view?.forfeit(); } return; }
   const rtab = q('[data-rtab]');
@@ -1273,15 +1395,21 @@ addEventListener('keydown', e => {
 
 // ------------------------------------------------------------ zoom d'une carte de la collection
 
-function openZoom(id: string) {
+function openZoom(id: string, finishes = false) {
   closeZoom();
   sfx.select();
   const kws = cardKeywords(id);
+  const cur = shownFinish(collectionState, id);
   const el = document.createElement('div');
   el.className = 'zoom';
-  el.innerHTML = `<div class="zoom-card">${cardHTML(id, 'big zoomed')}
+  el.dataset.card = id;
+  const picker = finishes ? `<div class="fin-pick"><small>${t('col.equip')}</small><div>${FINISHES.filter(f => f.id !== 'full' || canBeFull(id)).map(f => {
+    const own = hasFinish(collectionState, id, f.id);
+    return `<button class="fin-${f.id} ${f.id === cur ? 'on' : ''}" ${own ? `data-equip="${f.id}"` : `disabled title="${t('col.locked')}"`}>${own ? t(`fin.${f.id}`) : '?'}</button>`;
+  }).join('')}</div></div>` : '';
+  el.innerHTML = `<div class="zoom-card">${cardHTML(id, `big zoomed ${finishes ? `f-${cur}` : ''}`)}
     ${kws.length ? `<aside class="kwtip">${kws.map(k => `<p><b>${k}</b>${keywords()[k]}</p>`).join('')}</aside>` : ''}</div>
-    <p class="zoom-hint">${t('zoom.close')}</p>`;
+    ${picker}<p class="zoom-hint">${t('zoom.close')}</p>`;
   overlay.appendChild(el);
 }
 function closeZoom() { overlay.querySelector('.zoom')?.remove(); }

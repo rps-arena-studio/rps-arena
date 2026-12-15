@@ -9,7 +9,7 @@ La deuxième partie explique comment l'entretenir.
 - **Partie rapide** : file d'attente, adversaire de niveau proche. Une cote cachée existe (pour bien apparier) mais aucun rang n'est affiché.
 - **Partie classée** : même file, mais la cote compte. 5 matchs de placement, puis un rang (Bronze III → Champion, Gladiateur = top 50 Champion).
 - **Amis** : ajout par pseudo, demande à accepter. Pour chaque ami : en ligne / en partie / hors ligne, sa cote classée, et le bilan **victoires / défaites / nuls** entre vous deux (toutes parties confondues).
-- **Défi** : un ami en ligne reçoit une invitation (60 s pour accepter). La partie amicale ne change aucune cote.
+- **Défi** : on peut défier tout ami qui n'est pas déjà en partie (60 s pour accepter). S'il semble hors ligne, le défi part quand même et l'attend. La partie amicale ne change aucune cote.
 - **Classement** : les 100 meilleurs de la saison (après les placements), et sa propre place.
 
 ## 2. Fonctionnement
@@ -29,6 +29,15 @@ Si un joueur ferme l'onglet, la partie continue sans lui ; il la retrouve en rev
 ### Matchmaking
 
 La file est une table de la base. À chaque tentative, on cherche l'adversaire dont la cote est la plus proche dans une fenêtre qui s'élargit avec l'attente : ±150 points, +25 par seconde, puis n'importe qui après 30 s. Un joueur qui ne donne plus signe de vie depuis 12 s sort de la file. Un joueur ne peut être que dans une partie à la fois.
+
+### Présence des amis et défis
+
+Deux sources, pour ne jamais bloquer un défi à tort :
+
+1. le temps réel (canal `lobby`) dit instantanément qui est au menu ou en file ;
+2. la base : le jeu ouvert appelle `heartbeat()` toutes les 30 s ; `friends_list()` en déduit « en ligne » (signe de vie depuis moins de 75 s) et « en partie » (présent dans `active_players`). La table `presence` n'est lisible par personne directement.
+
+Le bouton Défier n'est grisé que si l'ami est **en partie**. Toutes les 5 s, le jeu vérifie aussi par la base les défis reçus et la réponse à son propre défi : si le temps réel décroche (onglet en veille, réseau d'entreprise, etc.), le défi arrive quand même.
 
 ### Cote : Glicko-2
 
@@ -63,7 +72,7 @@ Les rangs viennent de `src/engine/ranks.ts` (déjà utilisés par l'écran de cl
 
 ## 6. Priorité
 
-Priorité 2 de la feuille de route (« 1v1 en ligne entre amis ») et une bonne partie de la priorité 4 (ranked, Glicko-2, placements, rangs, saisons). Prochaines étapes possibles : historique des parties, revanche directe, abandon automatique des absents, saisons datées.
+Priorité 2 de la feuille de route (« 1v1 en ligne entre amis ») et une bonne partie de la priorité 4 (ranked, Glicko-2, placements, rangs, saisons). Prochaines étapes possibles : boosters et collection enregistrés sur le compte (aujourd'hui dans le navigateur, voir `boosters.md`), historique des parties, revanche directe, abandon automatique des absents, saisons datées.
 
 ---
 

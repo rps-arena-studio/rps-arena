@@ -54,9 +54,10 @@ Les deux associés travaillent surtout depuis claude.ai/code, sans terminal : c'
 ## Où on en est (v0.2)
 
 Fait : moteur complet, 3 héros, 14 cartes, bot 3 niveaux, interface arcade jouable, tests, CI, déploiement automatique.
-En ligne (Supabase) : comptes, parties rapides et classées avec matchmaking, arbitre serveur, amis + bilan V/D/N, défis, Glicko-2, placements, rangs, saisons, classement.
+En ligne (Supabase) : comptes, parties rapides et classées avec matchmaking, arbitre serveur, amis + bilan V/D/N, défis (présence par la base + secours toutes les 5 s), Glicko-2, placements, rangs, saisons, classement.
+Boosters cosmétiques (finitions Rayée / Holo / Full art, animation d'ouverture, collection) : `docs/boosters.md`. Collection et billets encore stockés dans le navigateur.
 Prochaines étapes, dans l'ordre :
 1. Faire jouer des humains en ligne, ajuster les chiffres (le Druide est un peu fort contre l'Assassin).
 2. Compléter le ranked : historique des parties, revanche, défaite auto des absents, mot de passe oublié.
-3. Deckbuilding simple, nouvelles cartes, sons et animations.
+3. Deckbuilding simple, nouvelles cartes, sons et animations ; collection et billets sur le compte en ligne.
 4. Build Steam via Electron ou Tauri.
