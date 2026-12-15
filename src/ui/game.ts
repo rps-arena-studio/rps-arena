@@ -105,6 +105,8 @@ export class GameView {
     private deck?: readonly string[],
     /** Script du tutoriel : combat entièrement guidé. */
     private tuto?: TutoScript,
+    /** Filtre CSS du skin choisi dans le deck (vide = apparence de base). */
+    private skin = '',
   ) {
     stage.innerHTML = this.layout();
     this.fx = new Fx($<HTMLCanvasElement>('#fx', stage), stage);
@@ -156,7 +158,7 @@ export class GameView {
     const side = (id: HeroId, cls: string, who: string) => {
       const h = HEROES[id], ht = heroTxt(id);
       return `<div class="vs-side ${cls} sym-${h.sym}">
-        <div class="vs-pic">${HERO_ICON[id]}</div>
+        <div class="vs-pic" style="${cls === 'me' ? `filter:${this.skin}` : ''}">${HERO_ICON[id]}</div>
         <div class="vs-who">${who}</div>
         <div class="vs-name">${esc(ht.name)}</div>
         <div class="vs-aff">${SYM_ICON[h.sym]}${symName(h.sym)} · ${t('hp', { hp: h.hp })}</div>
@@ -501,7 +503,7 @@ export class GameView {
     const extras = this.extras(p, isMe);
     el.innerHTML = `
       <div class="htop">
-        <div class="portrait sym-${h.sym}"><div class="pic">${HERO_ICON[p.hero]}</div><span class="aff">${SYM_ICON[h.sym]}</span>
+        <div class="portrait sym-${h.sym}"><div class="pic" style="${isMe ? `filter:${this.skin}` : ''}">${HERO_ICON[p.hero]}</div><span class="aff">${SYM_ICON[h.sym]}</span>
           <div class="ptip"><b>${t('g.passive', { name: esc(ht.name) })}</b>${esc(ht.passive)}</div></div>
         <div class="hinfo">
           <div class="hname">${esc(ht.name)} <em>${isMe ? t('g.youLow') : t('g.botLow', { d: diffName(this.diff) })}</em></div>

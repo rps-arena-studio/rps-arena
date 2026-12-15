@@ -41,7 +41,7 @@ export const ui = {
   'col.lockedHero': 'À débloquer',
   'deck.new': 'Nouveau deck', 'deck.default': 'Deck {hero}', 'deck.starter': '{hero} de départ',
   // atelier
-  'b.title': 'Atelier',
+  'b.skin': 'Skin du héros', 'b.skin.base': 'Classique', 'b.title': 'Atelier',
   'b.hint': 'Glisse une carte dans ton deck, ou clique-la ({n} exemplaires max). Clic droit ou glisser hors du deck pour retirer.',
   'b.name': 'Nom du deck', 'b.slots': '{n} / {max} cartes',
   'b.empty': 'Deck vide : pioche dans les cartes à gauche.',

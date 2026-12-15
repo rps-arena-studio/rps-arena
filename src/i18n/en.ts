@@ -33,7 +33,7 @@ export const en: Dict = {
     'col.whichHero': 'New deck: which hero?',
     'col.lockedHero': 'Locked',
     'deck.new': 'New deck', 'deck.default': '{hero} deck', 'deck.starter': 'Starter {hero}',
-    'b.title': 'Workshop',
+    'b.skin': 'Hero skin', 'b.skin.base': 'Classic', 'b.title': 'Workshop',
     'b.hint': 'Drag a card into your deck, or click it (max {n} copies). Right-click it or drag it out of the deck to remove it.',
     'b.name': 'Deck name', 'b.slots': '{n} / {max} cards',
     'b.empty': 'Empty deck: pick cards from the left.',

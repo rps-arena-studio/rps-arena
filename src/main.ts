@@ -10,7 +10,7 @@ import { startBackground } from './ui/background';
 import { cardHTML, cardKeywords, GameView, type MatchResult } from './ui/game';
 import { cardName, deckLabel, diffName, fromEngine, getLang, hero as heroTxt, keywords, langName, LANGS, setLang, symName, t, type Lang } from './i18n';
 import { TUTORIAL } from './ui/tutorial';
-import { FINISHES, SKINS } from './ui/cosmetics';
+import { FINISHES, SKINS, skinFilter } from './ui/cosmetics';
 import { CASH, dayKey, leftToday, loadWallet, rewardWin, saveWallet } from './ui/wallet';
 import { CARD_ICON, HERO_ICON, ICON_CASH, ICON_SOUND_OFF, ICON_SOUND_ON, SYM_ICON } from './ui/icons';
 
@@ -145,7 +145,7 @@ function symPips(cards: readonly string[]) {
 function deckTile(d: SavedDeck, picked: boolean, attr: string) {
   const ok = isValid(d);
   return `<button class="decktile sym-${HEROES[d.hero].sym} ${picked ? 'picked' : ''} ${ok ? '' : 'invalid'}" ${attr}>
-    <div class="dt-pic">${HERO_ICON[d.hero]}</div>
+    <div class="dt-pic" style="filter:${skinFilter(d.hero, d.skin)}">${HERO_ICON[d.hero]}</div>
     <div class="dt-info"><b>${esc(deckLabel(d))}</b><span>${heroTxt(d.hero).name} · ${d.cards.length}/${RULES.deckSize}${ok ? '' : t('play.incomplete')}</span>
     <div class="pips">${symPips(d.cards)}</div></div></button>`;
 }
@@ -185,7 +185,7 @@ function launch() {
   overlay.innerHTML = '';
   const others = HERO_IDS.filter(h => h !== d.hero);
   const foe = Math.random() < 0.25 ? d.hero : others[Math.floor(Math.random() * others.length)];
-  view = new GameView(stage, d.hero, foe, diff, h => bg.setHeat(h), end, d.cards);
+  view = new GameView(stage, d.hero, foe, diff, h => bg.setHeat(h), end, d.cards, undefined, skinFilter(d.hero, d.skin));
   void view.start();
 }
 
@@ -283,8 +283,10 @@ function builder() {
         }).join('')}</div>
       </section>
       <aside class="b-deck" data-drop><div class="b-preview" hidden></div>
-        <div class="b-hero"><div class="dt-pic">${HERO_ICON[d.hero]}</div>
+        <div class="b-hero"><div class="dt-pic" style="filter:${skinFilter(d.hero, d.skin)}">${HERO_ICON[d.hero]}</div>
           <input id="deckname" maxlength="24" value="${esc(deckLabel(d))}" aria-label="${t('b.name')}" /></div>
+        <div class="b-skins"><small>${t('b.skin')}</small>${[{ id: '', name: t('b.skin.base'), filter: '' }, ...SKINS.filter(k => k.hero === d.hero).map(k => ({ id: k.id, name: t(`skin.${k.hero}`), filter: k.filter }))]
+          .map(k => `<button class="${(d.skin ?? '') === k.id ? 'on' : ''}" data-skin="${k.id}" title="${k.name}"><i style="filter:${k.filter}">${HERO_ICON[d.hero]}</i><span>${k.name}</span></button>`).join('')}</div>
         <div class="slots" title="${t('b.slots', { n: d.cards.length, max: RULES.deckSize })}">${slots}<b>${d.cards.length}/${RULES.deckSize}</b></div>
         <ul class="b-list">${unique.map(id => {
           const c = CARDS[id];
@@ -502,6 +504,7 @@ overlay.addEventListener('click', e => {
   else if (nh) { const hero = nh.dataset.newhero as HeroId; sfx.select(); openBuilder({ id: newDeckId(), name: t('deck.new'), hero, cards: [] }, 'collection'); }
   else if (add && draft) { const id = add.dataset.add!; if (canAdd(draft, id)) { draft.cards.push(id); sfx.select(); builder(); } }
   else if (rem && draft) { const i = draft.cards.indexOf(rem.dataset.remove!); if (i >= 0) { draft.cards.splice(i, 1); sfx.click(); builder(); } }
+  else if (q('[data-skin]') && draft) { draft.skin = q('[data-skin]')!.dataset.skin || undefined; sfx.click(); builder(); }
   else if (q('#savedeck')) saveDraft();
   else if (q('#deldeck') && draft) {
     decks = decks.filter(x => x.id !== draft!.id);

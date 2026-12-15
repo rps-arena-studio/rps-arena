@@ -28,8 +28,11 @@ export function rollFinish(rng: () => number, isUnit: boolean): Finish {
 }
 
 /** Skins de héros : recoloration du sprite et décor de la vignette. */
-export const SKINS: { hero: HeroId; filter: string; bg: string; price: number }[] = [
-  { hero: 'colosse', filter: 'hue-rotate(-25deg) saturate(1.8) brightness(1.05)', bg: '#3a0a06', price: 800 },
-  { hero: 'assassin', filter: 'hue-rotate(160deg) saturate(1.6) brightness(1.15)', bg: '#06203a', price: 800 },
-  { hero: 'druide', filter: 'hue-rotate(70deg) saturate(.7) brightness(1.3)', bg: '#0e2a3e', price: 800 },
+export const SKINS: { id: string; hero: HeroId; filter: string; bg: string; price: number }[] = [
+  { id: 'magma', hero: 'colosse', filter: 'hue-rotate(-25deg) saturate(1.8) brightness(1.05)', bg: '#3a0a06', price: 800 },
+  { id: 'neon', hero: 'assassin', filter: 'hue-rotate(160deg) saturate(1.6) brightness(1.15)', bg: '#06203a', price: 800 },
+  { id: 'givre', hero: 'druide', filter: 'hue-rotate(70deg) saturate(.7) brightness(1.3)', bg: '#0e2a3e', price: 800 },
 ];
+
+/** Filtre CSS du skin choisi pour ce héros (chaîne vide = apparence de base). */
+export const skinFilter = (hero: HeroId, skin?: string) => SKINS.find(k => k.id === skin && k.hero === hero)?.filter ?? '';

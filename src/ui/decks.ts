@@ -5,7 +5,7 @@ import { cardName, hero, t } from '../i18n';
 
 // Decks du joueur, sauvegardés dans le navigateur (localStorage) en attendant les comptes en ligne.
 
-export interface SavedDeck { id: string; name: string; hero: HeroId; cards: string[] }
+export interface SavedDeck { id: string; name: string; hero: HeroId; cards: string[]; skin?: string }
 
 const KEY = 'rps-arena:decks';
 export const HERO_IDS: HeroId[] = ['colosse', 'assassin', 'druide'];
