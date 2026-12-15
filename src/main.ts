@@ -10,7 +10,7 @@ import { startBackground } from './ui/background';
 import { cardHTML, cardKeywords, GameView, type MatchResult } from './ui/game';
 import { cardName, deckLabel, diffName, fromEngine, getLang, hero as heroTxt, keywords, langName, LANGS, setLang, symName, t, type Lang } from './i18n';
 import { TUTORIAL } from './ui/tutorial';
-import { FINISHES, SKINS } from './ui/cosmetics';
+import { FINISHES, SKINS, heroPic } from './ui/cosmetics';
 import { CASH, dayKey, leftToday, loadWallet, rewardWin, saveWallet } from './ui/wallet';
 import { CARD_ICON, HERO_ICON, ICON_CASH, ICON_SOUND_OFF, ICON_SOUND_ON, SYM_ICON } from './ui/icons';
 
@@ -145,7 +145,7 @@ function symPips(cards: readonly string[]) {
 function deckTile(d: SavedDeck, picked: boolean, attr: string) {
   const ok = isValid(d);
   return `<button class="decktile sym-${HEROES[d.hero].sym} ${picked ? 'picked' : ''} ${ok ? '' : 'invalid'}" ${attr}>
-    <div class="dt-pic">${HERO_ICON[d.hero]}</div>
+    <div class="dt-pic">${heroPic(d.hero, d.skin)}</div>
     <div class="dt-info"><b>${esc(deckLabel(d))}</b><span>${heroTxt(d.hero).name} · ${d.cards.length}/${RULES.deckSize}${ok ? '' : t('play.incomplete')}</span>
     <div class="pips">${symPips(d.cards)}</div></div></button>`;
 }
@@ -185,7 +185,7 @@ function launch() {
   overlay.innerHTML = '';
   const others = HERO_IDS.filter(h => h !== d.hero);
   const foe = Math.random() < 0.25 ? d.hero : others[Math.floor(Math.random() * others.length)];
-  view = new GameView(stage, d.hero, foe, diff, h => bg.setHeat(h), end, d.cards);
+  view = new GameView(stage, d.hero, foe, diff, h => bg.setHeat(h), end, d.cards, undefined, heroPic(d.hero, d.skin));
   void view.start();
 }
 
@@ -239,15 +239,19 @@ function collection(tab: 'cards' | 'decks' = 'cards') {
 
 function heroPick() {
   show('collection', `<div class="panel heropick"><h2>${t('col.whichHero')}</h2>
-    <div class="heroes">${HERO_IDS.map(id => {
+    <div class="hgrid">${HERO_IDS.map(id => {
       const h = HEROES[id], ht = heroTxt(id);
-      return `<button class="herocard tilt sym-${h.sym}" data-newhero="${id}">
-        <div class="face"><div class="hportrait">${HERO_ICON[id]}</div>
-        <h2>${ht.name}</h2><div class="haff">${SYM_ICON[h.sym]} ${symName(h.sym)} · ${t('hp', { hp: h.hp })}</div>
-        <p>${ht.passive}</p><p class="hult"><b>${ht.ultName}</b>${t('colon')}${ht.ultText}</p></div></button>`;
-    }).join('')}</div>
+      return `<button class="hslot sym-${h.sym}" data-newhero="${id}">
+        <div class="hportrait">${HERO_ICON[id]}</div>
+        <b class="hname">${ht.name}</b><span class="haff">${SYM_ICON[h.sym]} ${symName(h.sym)} · ${t('hp', { hp: h.hp })}</span>
+        <div class="hbubble"><b>${ht.name}</b><p>${ht.passive}</p><p class="hult"><b>${ht.ultName}</b>${t('colon')}${ht.ultText}</p></div></button>`;
+    }).join('')}${Array.from({ length: 10 - HERO_IDS.length }, () => `<div class="hslot locked" aria-disabled="true" title="${t('col.lockedHero')}">
+        <div class="hportrait">${LOCKED_HERO}</div><b class="hname">???</b><span class="haff">${t('col.lockedHero')}</span></div>`).join('')}</div>
     <button class="btn ghost" data-tab="decks">${t('cancel')}</button></div>`);
 }
+
+// Silhouette d'un héros encore à débloquer (ombre + point d'interrogation).
+const LOCKED_HERO = `<svg viewBox="0 0 64 64" class="ico"><path fill="#0c0818" d="M32 8a12 12 0 1 1 0 24a12 12 0 1 1 0-24zM10 60c0-14 10-24 22-24s22 10 22 24z"/><text x="32" y="28" text-anchor="middle" font-size="16" font-weight="900" fill="#5a4c8a">?</text></svg>`;
 
 // ------------------------------------------------------------ atelier (deck builder)
 
@@ -279,8 +283,14 @@ function builder() {
         }).join('')}</div>
       </section>
       <aside class="b-deck" data-drop><div class="b-preview" hidden></div>
-        <div class="b-hero"><div class="dt-pic">${HERO_ICON[d.hero]}</div>
+        <div class="b-hero"><div class="dt-pic">${heroPic(d.hero, d.skin)}</div>
           <input id="deckname" maxlength="24" value="${esc(deckLabel(d))}" aria-label="${t('b.name')}" /></div>
+        ${(() => {
+          const opts: { id: string; name: string }[] = [{ id: '', name: t('b.skin.base') }, ...SKINS.filter(k => k.hero === d.hero).map(k => ({ id: k.id, name: t(`skin.${k.id}`) }))];
+          const cur = opts.find(k => k.id === (d.skin ?? '')) ?? opts[0];
+          return `<div class="b-skins"><small>${t('b.skin')}${t('colon')}<b>${cur.name}</b></small><div class="b-skinrow">${opts.map(k =>
+            `<button class="${k === cur ? 'on' : ''}" data-skin="${k.id}" title="${k.name}" aria-label="${k.name}"><i>${heroPic(d.hero, k.id)}</i></button>`).join('')}</div></div>`;
+        })()}
         <div class="slots" title="${t('b.slots', { n: d.cards.length, max: RULES.deckSize })}">${slots}<b>${d.cards.length}/${RULES.deckSize}</b></div>
         <ul class="b-list">${unique.map(id => {
           const c = CARDS[id];
@@ -345,8 +355,8 @@ function shop() {
       <section class="daily"><h3>${t('shop.daily')}</h3><div class="dailies">${daily.map(id => `<div class="offer">${cardHTML(id, '', `data-zoom="${id}"`)}${buy(40)}</div>`).join('')}</div></section>
     </div>
     <section><h3>${t('shop.skins')}</h3><p class="sub">${t('shop.skins.sub')}</p><div class="skins">${SKINS.map(k => `<div class="skin sym-${HEROES[k.hero].sym}" style="--skin-bg:${k.bg}">
-      <div class="skin-pics"><i class="before">${HERO_ICON[k.hero]}</i><span>→</span><i style="filter:${k.filter}">${HERO_ICON[k.hero]}</i></div>
-      <h4>${t(`skin.${k.hero}`)}</h4><p>${heroTxt(k.hero).name}</p>${buy(k.price)}</div>`).join('')}</div></section>
+      <div class="skin-pics"><i class="before">${HERO_ICON[k.hero]}</i><span>→</span><i>${heroPic(k.hero, k.id)}</i></div>
+      <h4>${t(`skin.${k.id}`)}</h4><p>${heroTxt(k.hero).name}</p>${buy(k.price)}</div>`).join('')}</div></section>
     <div class="shop-body">
       <section><h3>${t('shop.finishes')}</h3><p class="sub">${t('shop.finishes.sub')}</p><div class="finishes">${FINISHES.map(f => `<div class="offer">
         ${cardHTML(showcase, `f-${f.id}`)}<b>${t(`fin.${f.id}`)}</b>
@@ -498,6 +508,7 @@ overlay.addEventListener('click', e => {
   else if (nh) { const hero = nh.dataset.newhero as HeroId; sfx.select(); openBuilder({ id: newDeckId(), name: t('deck.new'), hero, cards: [] }, 'collection'); }
   else if (add && draft) { const id = add.dataset.add!; if (canAdd(draft, id)) { draft.cards.push(id); sfx.select(); builder(); } }
   else if (rem && draft) { const i = draft.cards.indexOf(rem.dataset.remove!); if (i >= 0) { draft.cards.splice(i, 1); sfx.click(); builder(); } }
+  else if (q('[data-skin]') && draft) { draft.skin = q('[data-skin]')!.dataset.skin || undefined; sfx.click(); builder(); }
   else if (q('#savedeck')) saveDraft();
   else if (q('#deldeck') && draft) {
     decks = decks.filter(x => x.id !== draft!.id);

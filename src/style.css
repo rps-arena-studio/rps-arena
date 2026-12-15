@@ -445,7 +445,22 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .colgrid::-webkit-scrollbar-thumb, .poolgrid::-webkit-scrollbar-thumb, .b-list::-webkit-scrollbar-thumb { background: var(--edge); border-radius: 0; }
 .collection-screen .hint { text-align: center; margin: 6px 0 0; }
 .heropick { width: 1120px; text-align: center; }
-.heropick .heroes { margin-bottom: 18px; }
+.heropick { width: 1060px; }
+.hgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin: 14px 0 18px; }
+.hslot { position: relative; height: 210px; padding: 12px 8px; border: 4px solid var(--ink); box-shadow: 6px 6px 0 #000c; background: var(--panel); display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.hslot.sym-R { background: var(--dither), #7a3010; } .hslot.sym-P { background: var(--dither), #0f5a32; } .hslot.sym-S { background: var(--dither), #6a0e3e; }
+.hslot .hportrait { width: 110px; height: 110px; margin: 0; }
+.hslot .hname { font-size: 18px; text-shadow: 0 3px 0 var(--ink); }
+.hslot .haff { margin: 0; font-size: 13px; }
+.hslot .haff .ico { width: 20px; height: 20px; }
+button.hslot:hover, button.hslot:focus-visible { translate: 0 -4px; box-shadow: 6px 6px 0 #000c, 0 0 0 4px var(--gold); z-index: 5; }
+.hslot.locked { background: #120c24; cursor: not-allowed; opacity: .75; }
+.hslot.locked .hname, .hslot.locked .haff { color: var(--dim); text-shadow: none; }
+.hbubble { display: none; position: absolute; top: calc(100% + 10px); left: 50%; translate: -50% 0; width: 300px; padding: 12px 14px; background: #1a1236; border: 4px solid var(--ink); box-shadow: 6px 6px 0 #000c; text-align: left; z-index: 20; pointer-events: none; }
+.hbubble::before { content: ''; position: absolute; top: -14px; left: 50%; translate: -50% 0; border: 10px solid transparent; border-bottom-color: var(--ink); border-top: 0; }
+.hbubble > b { display: block; color: var(--gold); margin-bottom: 4px; }
+.hbubble p { margin: 0 0 6px; font-size: 14px; color: #e6e0ff; }
+button.hslot:hover .hbubble, button.hslot:focus-visible .hbubble { display: block; }
 
 /* atelier */
 .b-cols { display: flex; gap: 24px; flex: 1; min-height: 0; }
@@ -543,7 +558,7 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .skin p { margin: 0 0 6px; color: #f3efffcc; font-size: 13px; }
 .finishes { display: flex; gap: 18px; }
 .finishes .offer { width: 150px; gap: 6px; text-align: center; }
-.finishes .offer b { font: 400 20px 'Jersey 10', sans-serif; text-transform: uppercase; }
+.finishes .offer > b { font: 400 20px 'Jersey 10', sans-serif; text-transform: uppercase; }
 .finishes .offer em { font-style: normal; font-size: 11px; color: var(--dim); }
 .shop-screen .tag { font-size: 12px; color: var(--dim); border: 2px dashed var(--edge); padding: 2px 8px; }
 .odds { flex: 1; }
@@ -822,3 +837,13 @@ body[data-screen=title] #sympat { opacity: .5; }
   --cur-aim: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='26' viewBox='0 0 15 13' shape-rendering='crispEdges'%3E%3Crect x='5' y='0' width='5' height='1' fill='%2314101f'/%3E%3Crect x='4' y='1' width='1' height='1' fill='%2314101f'/%3E%3Crect x='5' y='1' width='5' height='1' fill='%23ff4d6d'/%3E%3Crect x='10' y='1' width='1' height='1' fill='%2314101f'/%3E%3Crect x='3' y='2' width='1' height='1' fill='%2314101f'/%3E%3Crect x='4' y='2' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='5' y='2' width='5' height='1' fill='%2314101f'/%3E%3Crect x='10' y='2' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='11' y='2' width='1' height='1' fill='%2314101f'/%3E%3Crect x='2' y='3' width='1' height='1' fill='%2314101f'/%3E%3Crect x='3' y='3' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='4' y='3' width='1' height='1' fill='%2314101f'/%3E%3Crect x='10' y='3' width='1' height='1' fill='%2314101f'/%3E%3Crect x='11' y='3' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='12' y='3' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='4' width='1' height='1' fill='%2314101f'/%3E%3Crect x='2' y='4' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='3' y='4' width='1' height='1' fill='%2314101f'/%3E%3Crect x='7' y='4' width='1' height='1' fill='%2314101f'/%3E%3Crect x='11' y='4' width='1' height='1' fill='%2314101f'/%3E%3Crect x='12' y='4' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='13' y='4' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='5' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='5' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='2' y='5' width='1' height='1' fill='%2314101f'/%3E%3Crect x='6' y='5' width='1' height='1' fill='%2314101f'/%3E%3Crect x='7' y='5' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='8' y='5' width='1' height='1' fill='%2314101f'/%3E%3Crect x='12' y='5' width='1' height='1' fill='%2314101f'/%3E%3Crect x='13' y='5' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='14' y='5' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='6' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='6' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='2' y='6' width='1' height='1' fill='%2314101f'/%3E%3Crect x='5' y='6' width='1' height='1' fill='%2314101f'/%3E%3Crect x='6' y='6' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='7' y='6' width='1' height='1' fill='%23ffffff'/%3E%3Crect x='8' y='6' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='9' y='6' width='1' height='1' fill='%2314101f'/%3E%3Crect x='12' y='6' width='1' height='1' fill='%2314101f'/%3E%3Crect x='13' y='6' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='14' y='6' width='1' height='1' fill='%2314101f'/%3E%3Crect x='0' y='7' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='7' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='2' y='7' width='1' height='1' fill='%2314101f'/%3E%3Crect x='6' y='7' width='1' height='1' fill='%2314101f'/%3E%3Crect x='7' y='7' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='8' y='7' width='1' height='1' fill='%2314101f'/%3E%3Crect x='12' y='7' width='1' height='1' fill='%2314101f'/%3E%3Crect x='13' y='7' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='14' y='7' width='1' height='1' fill='%2314101f'/%3E%3Crect x='1' y='8' width='1' height='1' fill='%2314101f'/%3E%3Crect x='2' y='8' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='3' y='8' width='1' height='1' fill='%2314101f'/%3E%3Crect x='7' y='8' width='1' height='1' fill='%2314101f'/%3E%3Crect x='11' y='8' width='1' height='1' fill='%2314101f'/%3E%3Crect x='12' y='8' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='13' y='8' width='1' height='1' fill='%2314101f'/%3E%3Crect x='2' y='9' width='1' height='1' fill='%2314101f'/%3E%3Crect x='3' y='9' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='4' y='9' width='1' height='1' fill='%2314101f'/%3E%3Crect x='10' y='9' width='1' height='1' fill='%2314101f'/%3E%3Crect x='11' y='9' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='12' y='9' width='1' height='1' fill='%2314101f'/%3E%3Crect x='3' y='10' width='1' height='1' fill='%2314101f'/%3E%3Crect x='4' y='10' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='5' y='10' width='5' height='1' fill='%2314101f'/%3E%3Crect x='10' y='10' width='1' height='1' fill='%23ff4d6d'/%3E%3Crect x='11' y='10' width='1' height='1' fill='%2314101f'/%3E%3Crect x='4' y='11' width='1' height='1' fill='%2314101f'/%3E%3Crect x='5' y='11' width='5' height='1' fill='%23ff4d6d'/%3E%3Crect x='10' y='11' width='1' height='1' fill='%2314101f'/%3E%3Crect x='5' y='12' width='5' height='1' fill='%2314101f'/%3E%3C/svg%3E") 15 13, crosshair;
 }
 html, body { cursor: var(--cur); }
+
+/* atelier : choix du skin du héros (vignettes, autant qu'il en faut) */
+.b-skins { margin: 6px 0; }
+.b-skins small { display: block; color: var(--dim); margin-bottom: 4px; }
+.b-skins small b { color: var(--txt); }
+.b-skinrow { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 6px; }
+.b-skinrow button { flex: none; width: 44px; height: 44px; padding: 3px; border: 3px solid var(--ink); background: #2a2050; box-shadow: 3px 3px 0 #000c; }
+.b-skinrow button i { display: block; width: 100%; height: 100%; }
+.b-skinrow button i svg { width: 100%; height: 100%; }
+.b-skinrow button.on { background: var(--gold); }
