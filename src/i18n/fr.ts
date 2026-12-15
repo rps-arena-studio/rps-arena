@@ -10,7 +10,6 @@ export const ui = {
   'diff.facile': 'facile', 'diff.normal': 'normal', 'diff.difficile': 'difficile',
   'kind.unit': 'Unité', 'kind.spell': 'Sort', 'kind.trap': 'Piège', 'kind.relic': 'Relique',
   'kinds.unit': 'Unités', 'kinds.spell': 'Sorts', 'kinds.trap': 'Pièges', 'kinds.relic': 'Reliques',
-  'card.unitTag': '{kind} {sym} · {hp} PV', 'card.neutral': 'neutre',
   hp: '{hp} PV',
   // commun
   colon: ' : ', back: '← Retour', soon: 'bientôt', menu: 'Menu', ok: 'OK', cancel: 'Annuler',
