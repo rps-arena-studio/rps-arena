@@ -16,6 +16,13 @@ import { cleanName, favoriteHero, FRAMES, isUnlocked, loadProfile, NAME_MAX, new
 import { CASH, dayKey, leftToday, loadWallet, rewardWin, saveWallet } from './ui/wallet';
 import { RANK_IDS, RANKED, RANK_MIN, rankOf, type RankId } from './engine/ranks';
 import { CARD_ICON, HERO_ICON, ICON_CASH, RANK_ICON, ICON_SOUND_OFF, ICON_SOUND_ON, SYM_ICON } from './ui/icons';
+import { createProfile, initAccount, isOnline, myEmail, myId, myProfile, needsUsername, onAccountChange, pushCosmetics, signIn, signOut, signUp } from './net/account';
+import {
+  challengeCancel, challengeRespond, challengeSend, friendRemove, friendRequest, friendRespond, friendsList, leaderboard, myRanked,
+  pendingChallenges, queueJoin, queueLeave, queuePoll, type BoardRow, type Challenge, type Friend, type MyRanked, type QueueMode,
+} from './net/api';
+import { NetMatch } from './net/match';
+import { presenceOf, setPresence, startSocial, stopSocial } from './net/social';
 
 // Symboles qui flottent librement derrière l'écran d'accueil : chaque particule a sa propre
 // trajectoire en boucle (dérive + rotation), calculée une fois avec une graine fixe.
@@ -56,7 +63,8 @@ const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const KINDS: CardKind[] = ['unit', 'spell', 'trap', 'relic'];
 const DIFFS: Difficulty[] = ['facile', 'normal', 'difficile'];
 
-type Screen = 'title' | 'menu' | 'play' | 'collection' | 'builder' | 'shop' | 'ranked' | 'profile' | 'settings' | 'game' | 'end';
+type Screen = 'title' | 'menu' | 'play' | 'collection' | 'builder' | 'shop' | 'ranked' | 'profile' | 'settings' | 'game' | 'end'
+  | 'account' | 'friends' | 'queue';
 let screen: Screen = 'title';
 let diff: Difficulty = (store.get('diff') as Difficulty) || 'normal';
 let decks = loadDecks();
@@ -88,13 +96,18 @@ function show(s: Screen, html: string) {
   screen = s;
   document.body.dataset.screen = s;
   setTrack('menu');
+  setPresence('menu');
   overlay.hidden = false;
   overlay.innerHTML = html;
+  updateBadges();
+  showIncoming();
 }
 
 function clearGame() {
   view?.destroy();
   view = null;
+  net?.close();
+  net = null;
   tutoMode = false;
   stage.innerHTML = '';
   stage.classList.remove('deciding');
@@ -107,7 +120,6 @@ const cashBadge = () => `<div class="cash-badge" title="${t('cash.today', { n: C
 const avatar = (cls = '') => `<i class="dt-pic av ${cls} fr-${shownFrame(profile) || 'none'}">${heroPic(profile.avatar.hero, profile.avatar.skin)}</i>`;
 const myName = () => profile.name || t('pf.defaultName');
 const myTitle = () => { const id = shownTitle(profile); return id ? t(`ti.${id}` as UiKey) : ''; };
-const soon = () => `<span class="soon">${t('soon')}</span>`;
 const logo = () => `<span class="l-R">${symName('R')}</span><span class="l-P">${symName('P')}</span><span class="l-S">${symName('S')}</span>`;
 
 // ------------------------------------------------------------ écran titre
@@ -136,8 +148,12 @@ function menu() {
     <div class="menu-foot">
     <button class="pf-chip" data-go="profile" title="${t('pf.open')}">${avatar()}
       <span><b>${esc(myName())}</b>${myTitle() ? `<em>${myTitle()}</em>` : ''}<small>${t('pf.chip', { w: profile.stats.wins, l: profile.stats.losses })}</small></span></button>
+    <button class="acc-chip ${isOnline() ? 'on' : ''}" data-go="account">${isOnline()
+      ? `<i class="dot menu"></i><span><b>${esc(myProfile()!.username)}</b><small>${t('fr.online')}</small></span>`
+      : `<i class="dot off"></i><span><b>${t('acc.chipOff')}</b><small>${t('acc.chipOffSub')}</small></span>`}</button>
     <div class="row">
       <button class="btn play" data-go="tuto">${t('menu.tuto')}</button>
+      <button class="btn ghost" data-go="friends">${t('menu.friends')} <b class="badge" hidden>0</b></button>
       <button class="btn ghost" data-go="ranked">${t('menu.ranks')}</button>
       <button class="btn ghost" data-go="settings">${t('menu.settings')}</button>
       <button class="btn ghost iconbtn" id="mute" title="${t(isMuted() ? 'sound.on' : 'sound.off')}" aria-label="${t(isMuted() ? 'sound.on' : 'sound.off')}">${isMuted() ? ICON_SOUND_OFF : ICON_SOUND_ON}</button>
@@ -179,9 +195,21 @@ function play() {
           <div class="diff">${DIFFS.map(x => `<button data-diff="${x}" class="${x === diff ? 'on' : ''}">${diffName(x)}</button>`).join('')}</div>
           <button class="btn play" id="launch" ${cur ? '' : 'disabled'}>${t('play.launch')}</button>
         </div>
-        <div class="mode off"><div class="m-head"><b>${t('play.quick')}</b><span>${t('play.quick.sub')}</span></div>${soon()}</div>
-        <div class="mode off ranked-mode"><div class="m-head"><b>${t('play.ranked')}</b><span>${t('play.ranked.sub')}</span></div>${soon()}
-          <button class="btn ghost" data-go="ranked-ladder">${t('play.ranked.see')}</button></div>
+        <div class="mode on sym-S">
+          <div class="m-head"><b>${t('play.quick')}</b><span>${t('play.quick.sub')}</span></div>
+          <button class="btn play" data-queue="quick" ${cur ? '' : 'disabled'}>${t('play.search')}</button>
+        </div>
+        <div class="mode on ranked-mode sym-R"><div class="m-head"><b>${t('play.ranked')}</b><span>${t('play.ranked.sub')}</span></div>
+          ${(() => {
+            if (!isOnline()) return `<p class="hint">${t('acc.needed')}</p>`;
+            if (!myRank) return '';
+            const rk = rankLabel(myRank.rating, myRank.games, myRank.place);
+            return `<p class="m-rank">${rk.id ? RANK_ICON[rk.id] : ''}${myRank.games < RANKED.placements
+              ? t('rk.placements', { n: myRank.games, max: RANKED.placements })
+              : t('play.rankLine', { rank: rk.text, r: Math.round(myRank.rating) })}</p>`;
+          })()}
+          <div class="row tight"><button class="btn play" data-queue="ranked" ${cur ? '' : 'disabled'}>${t('play.search')}</button>
+          <button class="btn ghost" data-go="ranked-ladder">${t('play.ranked.see')}</button></div></div>
       </section>
     </div>
   </div>`);
@@ -198,6 +226,7 @@ function launch() {
   overlay.innerHTML = '';
   const others = HERO_IDS.filter(h => h !== d.hero);
   const foe = Math.random() < 0.25 ? d.hero : others[Math.floor(Math.random() * others.length)];
+  setPresence('game');
   view = new GameView(stage, d.hero, foe, diff, h => bg.setHeat(h), end, d.cards, undefined, heroPic(d.hero, d.skin),
     { pic: heroPic(profile.avatar.hero, profile.avatar.skin), name: myName(), title: myTitle(), frame: shownFrame(profile) || 'none' });
   void view.start();
@@ -232,27 +261,41 @@ function tutoEnd(r: MatchResult) {
 
 const rankName = (id: RankId, div = 0) => t(`rank.${id}`) + (div ? ' ' + ['', 'I', 'II', 'III'][div] : '');
 
-/** Classement d'exemple (pas encore de jeu en ligne) : quelques places choisies pour montrer tous les rangs. */
-const MOCK_BOARD: [number, string, HeroId, number, number, number][] = [
-  [1, 'Ciselune', 'assassin', 2164, 212, 98], [2, 'Granit_88', 'colosse', 2121, 187, 91], [3, 'Sève', 'druide', 2087, 240, 131],
-  [51, 'LameVive', 'assassin', 1868, 160, 104], [140, 'Feuillemorte', 'druide', 1742, 133, 96], [420, 'Kaillou', 'colosse', 1611, 98, 77],
-  [1200, 'Tranchant', 'assassin', 1522, 74, 61], [2600, 'Mousse', 'druide', 1331, 52, 49], [4100, 'Pierrot', 'colosse', 1141, 31, 34],
-  [6000, 'Galet', 'colosse', 1062, 18, 25],
-];
+/** Classement de la saison (chargé à l'ouverture de l'écran). */
+let board: BoardRow[] | null = null;
+let boardErr = false;
+
+function loadBoard() {
+  board = null;
+  boardErr = false;
+  void Promise.all([leaderboard(100), isOnline() ? myRanked() : Promise.resolve(null)])
+    .then(([b, me]) => { board = b; if (me) myRank = me; })
+    .catch(() => { boardErr = true; })
+    .finally(() => { if (screen === 'ranked' && overlay.querySelector('.rk-board')) ranked('board'); });
+}
 
 function ranked(tab: 'board' | 'ladder' = 'board') {
   const body = tab === 'board'
     ? `<div class="rk-board">
-        <div class="rk-me"><div class="rk-q">?</div><div><b>${t('rk.you')} · ${t('rk.unranked')}</b>
-          <span>${t('rk.placements', { n: 0, max: RANKED.placements })}</span></div><span class="soon">${t('soon')}</span></div>
-        <table class="rk-table"><thead><tr><th>${t('rk.place')}</th><th>${t('rk.player')}</th><th>${t('rk.rank')}</th><th>${t('rk.rating')}</th><th>${t('rk.wl')}</th></tr></thead>
-        <tbody>${MOCK_BOARD.map(([place, name, h, rating, w, l], i) => {
-          const r = rankOf(rating, place);
-          const gap = i > 0 && place - MOCK_BOARD[i - 1][0] > 1 ? '<tr class="gap"><td colspan="5">⋯</td></tr>' : '';
-          return `${gap}<tr class="rank-${r.id}"><td>${place}</td><td class="who">${HERO_ICON[h]}${esc(name)}</td>
-            <td class="rk-cell">${RANK_ICON[r.id]}${rankName(r.id, r.division)}</td><td>${rating}</td><td>${w} / ${l}</td></tr>`;
-        }).join('')}</tbody></table>
-        <p class="hint">${t('rk.mock')}</p></div>`
+        ${(() => {
+          if (!isOnline()) return `<div class="rk-me"><div class="rk-q">?</div><div><b>${t('rk.you')} · ${t('rk.unranked')}</b>
+            <span>${t('rk.loginToRank')}</span></div><button class="btn play small" data-go="account">${t('acc.login')}</button></div>`;
+          const m = myRank;
+          if (!m) return '';
+          const rk = rankLabel(m.rating, m.games, m.place);
+          return `<div class="rk-me ${rk.id ? 'rank-' + rk.id : ''}"><div class="rk-q">${rk.id ? RANK_ICON[rk.id] : '?'}</div>
+            <div><b>${esc(myProfile()!.username)} · ${rk.text}${rk.id ? ` · ${Math.round(m.rating)}` : ''}</b>
+            <span>${m.games < RANKED.placements ? t('rk.placements', { n: m.games, max: RANKED.placements })
+              : t('rk.myLine', { w: m.wins, l: m.losses, d: m.draws, p: m.place ?? '?' })}</span></div></div>`;
+        })()}
+        ${board === null ? `<p class="hint">${t(boardErr ? 'rk.fail' : 'rk.loading')}</p>` : board.length === 0 ? `<p class="hint rk-empty">${t('rk.empty')}</p>`
+          : `<div class="rk-scroll"><table class="rk-table"><thead><tr><th>${t('rk.place')}</th><th>${t('rk.player')}</th><th>${t('rk.rank')}</th><th>${t('rk.rating')}</th><th>${t('rk.wl')}</th></tr></thead>
+          <tbody>${board.map(row => {
+            const r = rankOf(row.rating, row.place);
+            const me = row.user_id === myId();
+            return `<tr class="rank-${r.id}${me ? ' me' : ''}"><td>${row.place}</td><td class="who">${HERO_ICON[row.avatar_hero] ?? ''}${esc(row.username)}</td>
+              <td class="rk-cell">${RANK_ICON[r.id]}${rankName(r.id, r.division)}</td><td>${Math.round(row.rating)}</td><td>${row.wins} / ${row.losses}</td></tr>`;
+          }).join('')}</tbody></table></div>`}</div>`
     : `<div class="rk-ladder">
         <div class="stairs">${RANK_IDS.map((id, i) => `<div class="step rank-${id}" style="--i:${i}">
           ${RANK_ICON[id]}<b>${rankName(id)}</b><span>${id === 'gladiator' ? t('rk.top', { n: RANKED.gladiatorSpots }) : t('rk.from', { n: RANK_MIN[id] })}</span><i></i></div>`).join('')}</div>
@@ -533,6 +576,466 @@ function end(r: MatchResult) {
 }
 
 
+// ------------------------------------------------------------ en ligne : compte
+
+const popup = document.getElementById('popup')!;
+let authMode: 'login' | 'signup' = 'login';
+let authMsg = '';
+let authBusy = false;
+/** Champs du formulaire, gardés quand l'écran se redessine (message d'erreur…). */
+const authForm = { name: '', email: '', pass: '' };
+/** Où aller une fois connecté (ex. retour à « Jouer »). */
+let afterLogin: (() => void) | null = null;
+const errText = (e: unknown) => {
+  const code = e instanceof Error ? e.message : String(e);
+  const key = `err.${code}` as UiKey;
+  return t(key) === key ? t('err.unknown') : t(key);
+};
+
+/** Exige un compte en ligne : sinon ouvre l'écran de connexion, puis revient à `then`. */
+function needAccount(then: () => void): boolean {
+  if (isOnline()) return true;
+  afterLogin = then;
+  authMsg = '';
+  accountScreen();
+  return false;
+}
+
+function accountScreen() {
+  if (!authForm.name) authForm.name = profile.name;
+  const value = (id: string) => esc(id === 'accName' ? authForm.name : id === 'accEmail' ? authForm.email : authForm.pass);
+  const field = (id: string, label: string, type: string, hint = '', extra = '') =>
+    `<label class="acc-field"><small>${label}</small><input id="${id}" type="${type}" ${extra} value="${value(id)}" spellcheck="false" autocomplete="${type === 'password' ? (authMode === 'signup' ? 'new-password' : 'current-password') : id === 'accEmail' ? 'email' : 'nickname'}">${hint ? `<em>${hint}</em>` : ''}</label>`;
+  let body: string;
+  if (isOnline()) {
+    body = `<p>${t('acc.loggedAs', { name: `<b>${esc(myProfile()!.username)}</b>` })}</p><p class="hint">${esc(myEmail())}</p>
+      <div class="row"><button class="btn ghost danger" id="accLogout">${t('acc.logout')}</button><button class="btn play" data-go="menu">${t('ok')}</button></div>`;
+  } else if (needsUsername()) {
+    body = `<h3>${t('acc.pickName')}</h3><p class="hint">${t('acc.pickName.sub')}</p>
+      ${field('accName', t('acc.username'), 'text', t('acc.usernameHint'), 'maxlength="16"')}
+      <p class="acc-msg">${authMsg}</p>
+      <div class="row tight"><button class="btn ghost" id="accLogout">${t('acc.logout')}</button><button class="btn play" id="accName-ok" data-submit ${authBusy ? 'disabled' : ''}>${t('acc.pickName.ok')}</button></div>`;
+  } else {
+    const signup = authMode === 'signup';
+    body = `<p class="hint">${t('acc.sub')}</p>
+      ${signup ? field('accName', t('acc.username'), 'text', t('acc.usernameHint'), 'maxlength="16"') : ''}
+      ${field('accEmail', t('acc.email'), 'email', '', 'maxlength="120"')}
+      ${field('accPass', t('acc.password'), 'password', signup ? t('acc.passwordHint') : '', 'maxlength="72"')}
+      <p class="acc-msg">${authMsg}</p>
+      <div class="row tight"><button class="btn ghost" data-go="menu">${t('back')}</button>
+        <button class="btn play" id="accGo" data-submit ${authBusy ? 'disabled' : ''}>${authBusy ? t('acc.wait') : t(signup ? 'acc.signup' : 'acc.login')}</button></div>
+      <button class="linkbtn" id="accSwitch">${t(signup ? 'acc.toLogin' : 'acc.toSignup')}</button>`;
+  }
+  show('account', `<div class="panel account"><h2>${t('acc.title')}</h2>${body}</div>`);
+  [...overlay.querySelectorAll<HTMLInputElement>('input')].find(i => !i.value)?.focus();
+}
+
+async function submitAccount() {
+  if (authBusy) return;
+  const val = (id: string) => overlay.querySelector<HTMLInputElement>('#' + id)?.value ?? '';
+  const name = val('accName').trim(), email = val('accEmail'), pass = val('accPass');
+  Object.assign(authForm, { name, email, pass });
+  authBusy = true;
+  authMsg = '';
+  accountScreen();
+  try {
+    if (needsUsername()) {
+      await createProfile(name);
+    } else if (authMode === 'signup') {
+      if (!/^[A-Za-z0-9_À-ÖØ-öø-ÿ-]{3,16}$/.test(name)) throw new Error('bad_username');
+      const r = await signUp(email, pass, name);
+      if (!r.ok) throw new Error(r.code);
+      if ('confirm' in r) { authMode = 'login'; authMsg = t('acc.confirm'); }
+    } else {
+      const r = await signIn(email, pass);
+      if (!r.ok) throw new Error(r.code);
+    }
+  } catch (e) { authMsg = `<span class="bad">${errText(e)}</span>`; }
+  authBusy = false;
+  if (isOnline()) {
+    authForm.pass = '';
+    sfx.win();
+    void pushCosmetics({ hero: profile.avatar.hero, skin: profile.avatar.skin, frame: shownFrame(profile), title: shownTitle(profile) });
+    const next = afterLogin ?? menu;
+    afterLogin = null;
+    next();
+  } else if (screen === 'account') accountScreen();
+}
+
+// ------------------------------------------------------------ en ligne : file d'attente
+
+let queueMode: QueueMode | null = null;
+let queueSince = 0;
+let queueTimer = 0;
+let myRank: MyRanked | null = null;
+
+function refreshMyRank() {
+  if (!isOnline()) { myRank = null; return; }
+  void myRanked().then(r => { myRank = r; if (screen === 'play') play(); }).catch(() => { /* hors ligne */ });
+}
+
+/** Rang affiché pour une cote (« Non classé » pendant les placements). */
+function rankLabel(rating: number, games: number, place?: number | null) {
+  if (games < RANKED.placements) return { id: null as RankId | null, text: t('rk.unranked') };
+  const r = rankOf(rating, place ?? undefined);
+  return { id: r.id, text: rankName(r.id, r.division) };
+}
+
+async function startQueue(mode: QueueMode) {
+  const d = currentDeck();
+  if (!d) { play(); return; }
+  if (!needAccount(() => void startQueue(mode))) return;
+  stopQueue(false);
+  queueMode = mode;
+  queueSince = Date.now();
+  queueScreen();
+  try {
+    const r = await queueJoin(mode, d.hero, d.cards);
+    if (queueMode !== mode) return;
+    if (r.status === 'match') return void launchOnline(r.match_id);
+  } catch (e) { stopQueue(false); toastMsg(errText(e)); play(); return; }
+  queueTimer = window.setInterval(() => void pollQueue(), 2000);
+}
+
+async function pollQueue() {
+  if (!queueMode) return;
+  if (screen === 'queue') queueScreen();
+  try {
+    const r = await queuePoll();
+    if (!queueMode) return;
+    if (r.status === 'match') launchOnline(r.match_id);
+    else if (r.status === 'idle') { const m = queueMode; stopQueue(false); void startQueue(m); }
+  } catch { /* coupure passagère : on réessaie au prochain tour */ }
+}
+
+function stopQueue(leave = true) {
+  clearInterval(queueTimer);
+  queueTimer = 0;
+  if (queueMode && leave) void queueLeave().catch(() => { /* rien */ });
+  queueMode = null;
+}
+
+function queueScreen() {
+  const s = Math.floor((Date.now() - queueSince) / 1000);
+  const html = `<div class="panel queue"><h2>${t('q.title')}</h2>
+    <p class="q-mode">${t(queueMode === 'ranked' ? 'play.ranked' : 'play.quick')}</p>
+    <div class="q-spin">${(['R', 'P', 'S'] as Sym[]).map((k, i) => `<i class="sym-${k}" style="--i:${i}">${SYM_ICON[k]}</i>`).join('')}</div>
+    <p class="q-time">${t('q.waited', { t: mmss(s) })}</p><p class="hint">${t('q.hint')}</p>
+    <div class="row"><button class="btn ghost" id="qCancel">${t('cancel')}</button></div></div>`;
+  if (screen === 'queue') {
+    const el = overlay.querySelector('.q-time');
+    if (el) { el.textContent = t('q.waited', { t: mmss(s) }); return; }
+  }
+  show('queue', html);
+}
+
+// ------------------------------------------------------------ en ligne : la partie
+
+let net: NetMatch | null = null;
+
+async function launchOnline(matchId: string) {
+  stopQueue(false);
+  closePopup();
+  clearGame();
+  net?.close();
+  show('queue', `<div class="panel queue"><h2>${t('q.found')}</h2><p>${t('net.connecting')}</p></div>`);
+  sfx.jingle();
+  let m: NetMatch;
+  try { m = await new NetMatch(matchId).open(); } catch (e) { toastMsg(`${t('net.openFail')} ${errText(e)}`); menu(); return; }
+  net = m;
+  const myHero = m.heroes()[m.me], foeHero = m.heroes()[m.me === 0 ? 1 : 0];
+  const d = currentDeck();
+  const pic = heroPic(myHero, d && d.hero === myHero ? d.skin : undefined);
+  screen = 'game';
+  document.body.dataset.screen = 'game';
+  setTrack('combat');
+  setPresence('game');
+  overlay.hidden = true;
+  overlay.innerHTML = '';
+  view = new GameView(stage, myHero, foeHero, diff, h => bg.setHeat(h), r => void onlineEnd(r, m), undefined, undefined, pic,
+    { pic: heroPic(profile.avatar.hero, profile.avatar.skin), name: myName(), title: myTitle(), frame: shownFrame(profile) || 'none' }, m);
+  void view.start();
+}
+
+async function onlineEnd(r: MatchResult, m: NetMatch) {
+  const won = r.winner === m.me;
+  const draw = r.winner === 'draw';
+  const before = profile.stats;
+  profile.stats = recordGame(profile.stats, {
+    outcome: won ? 'win' : draw ? 'draw' : 'loss', forfeit: r.forfeit, hero: r.hero, seconds: r.seconds,
+    syms: r.stats.syms, duels: { won: r.stats.wins, lost: r.stats.losses, tied: r.stats.ties }, dealt: r.stats.dealt,
+  });
+  saveProfile(profile);
+  const unlocks = [...newlyUnlocked(TITLES, before, profile.stats).map(id => t(`ti.${id}` as UiKey)),
+    ...newlyUnlocked(FRAMES, before, profile.stats).map(id => `${t('pf.frameSlot')} ${t(`fr.${id}` as UiKey)}`)];
+  let gained = 0;
+  if (won) { const res = rewardWin(wallet); wallet = res.wallet; gained = res.gained; saveWallet(wallet); }
+  won ? sfx.win() : sfx.lose();
+  const foe = m.foe();
+  const foeName = foe?.username ?? '?';
+  screen = 'end';
+  setPresence('menu');
+  overlay.hidden = false;
+  const panel = (extra: string) => `<div class="panel end ${won ? 'won' : draw ? 'draw' : 'lost'}">
+      <h2>${t(won ? 'end.win' : draw ? 'end.draw' : r.forfeit ? 'end.forfeit' : 'end.loss')}</h2>
+      <p class="end-mode">${t(`end.${m.mode}` as UiKey)} · ${t('end.vsName', { name: esc(foeName) })}</p>
+      <p>${t('end.vs', { a: heroTxt(r.hero).name, b: heroTxt(r.foe).name })} · ${r.forfeit ? t('end.byForfeit', { r: r.rounds }) : r.timeout ? t('end.byTime') : t('end.byKO', { r: r.rounds, time: mmss(r.seconds) })}</p>
+      ${extra}
+      ${won ? (gained > 0 ? `<div class="end-cash">${ICON_CASH}<b>${t('end.cash', { n: gained })}</b><span>${t('cash.today', { n: wallet.today, max: CASH.dailyCap })}</span></div>`
+        : `<div class="end-cash capped">${ICON_CASH}<span>${t('end.cashCap', { max: CASH.dailyCap })}</span></div>`) : ''}
+      ${unlocks.map(x => `<div class="end-unlock">${t('pf.unlock', { x })}</div>`).join('')}
+      <div class="stats">
+        <div><b>${r.stats.wins}</b><span>${t('end.wins')}</span></div><div><b>${r.stats.ties}</b><span>${t('end.ties')}</span></div>
+        <div><b>${r.stats.losses}</b><span>${t('end.losses')}</span></div><div><b>${r.stats.dealt}</b><span>${t('end.dealt')}</span></div>
+      </div>
+      <div class="row">${m.mode === 'friendly'
+        ? (foe ? `<button class="btn play" data-challenge="${esc(foe.id)}" data-name="${esc(foeName)}">${t('end.rematch')}</button>` : '')
+        : `<button class="btn play" data-queue="${m.mode}">${t('end.requeue')}</button>`}
+        <button class="btn ghost" data-menu>${t('menu')}</button></div></div>`;
+  overlay.innerHTML = panel(`<p class="hint">${t('fr.loading')}</p>`);
+  // Résultat officiel du serveur : cote, rang, bilan entre amis.
+  let extra = '';
+  try {
+    const fin = await m.final();
+    const mine = fin.ratingChange?.find(c => c.side === m.me);
+    if (mine && m.mode === 'ranked') {
+      const a = Math.round(mine.before.rating), b = Math.round(mine.after.rating), dlt = b - a;
+      extra += `<div class="end-rating"><b>${t('end.rating', { a, b, d: (dlt >= 0 ? '+' : '') + dlt })}</b>`;
+      const g = mine.after.games;
+      if (g < RANKED.placements) extra += `<span>${t('end.placement', { n: g, max: RANKED.placements })}</span>`;
+      else {
+        const rb = rankLabel(mine.before.rating, mine.before.games), ra = rankLabel(mine.after.rating, g);
+        if (g === RANKED.placements) extra += `<span class="up">${ra.id ? RANK_ICON[ra.id] : ''}${t('end.placed', { rank: ra.text })}</span>`;
+        else if (ra.text !== rb.text) extra += `<span class="${b > a ? 'up' : 'down'}">${ra.id ? RANK_ICON[ra.id] : ''}${t(b > a ? 'end.rankUp' : 'end.rankDown', { rank: ra.text })}</span>`;
+        else extra += `<span>${ra.id ? RANK_ICON[ra.id] : ''}${ra.text}</span>`;
+      }
+      extra += '</div>';
+      refreshMyRank();
+    }
+    if (foe) {
+      const f = (await friendsList()).find(x => x.user_id === foe.id && x.relation === 'friend');
+      if (f) extra += `<p class="end-h2h">${t('end.h2h', { name: esc(f.username), w: f.wins, l: f.losses, d: f.draws })}</p>`;
+    }
+  } catch { /* hors ligne : le résultat sera visible plus tard */ }
+  if (screen === 'end' && net === m) overlay.innerHTML = panel(extra);
+}
+
+// ------------------------------------------------------------ en ligne : amis et défis
+
+let friends: Friend[] | null = null;
+let friendsNote = '';
+let removing = '';
+
+function refreshFriends(rerender = true) {
+  if (!isOnline()) return;
+  void friendsList().then(f => { friends = f; if (rerender && screen === 'friends') friendsScreen(); updateBadges(); })
+    .catch(() => { /* hors ligne */ });
+}
+
+function updateBadges() {
+  const n = (friends ?? []).filter(f => f.relation === 'incoming').length;
+  const b = overlay.querySelector<HTMLElement>('[data-go="friends"] .badge');
+  if (b) { b.textContent = String(n); b.hidden = n === 0; }
+}
+
+const presenceTag = (id: string) => {
+  const p = presenceOf(id);
+  return `<span class="dot ${p ?? 'off'}">${t(p === 'game' ? 'fr.inGame' : p ? 'fr.online' : 'fr.offline')}</span>`;
+};
+
+function friendsScreen() {
+  if (!needAccount(() => friendsScreen())) return;
+  if (friends === null) refreshFriends();
+  const list = friends ?? [];
+  const pic = (f: Friend) => `<i class="dt-pic av fr-${FRAMES.some(x => x.id === f.frame) ? f.frame : 'none'}">${heroPic(f.avatar_hero, f.avatar_skin ?? undefined)}</i>`;
+  const row = (f: Friend, actions: string, sub = '') => `<li class="friend"><div class="f-id">${pic(f)}<span><b>${esc(f.username)}</b>${sub}</span></div><div class="f-act">${actions}</div></li>`;
+  const mine = list.filter(f => f.relation === 'friend');
+  const inc = list.filter(f => f.relation === 'incoming');
+  const out = list.filter(f => f.relation === 'outgoing');
+  const d = currentDeck();
+  show('friends', `<div class="screen friends-screen">
+    <header>${back()}<h2>${t('fr.title')}</h2><span class="f-me">${t('fr.me', { name: `<b>${esc(myProfile()!.username)}</b>` })}</span></header>
+    <div class="f-cols">
+      <section class="f-main">
+        <h3>${t('fr.list', { n: mine.length })}</h3>
+        <ul class="f-list">${friends === null ? `<li class="hint">${t('fr.loading')}</li>` : mine.map(f => {
+          const rk = rankLabel(f.rating ?? 0, f.ranked_games);
+          const p = presenceOf(f.user_id);
+          return row(f, `<button class="btn play small" data-challenge="${f.user_id}" data-name="${esc(f.username)}" ${p === 'menu' && d ? '' : 'disabled'}>${t('fr.challenge')}</button>
+            <button class="btn ghost small ${removing === f.user_id ? 'danger' : ''}" data-unfriend="${f.user_id}">${t(removing === f.user_id ? 'fr.removeConfirm' : 'fr.remove')}</button>`,
+            `${presenceTag(f.user_id)}<em class="f-rank">${rk.id ? RANK_ICON[rk.id] : ''}${rk.text}</em>
+             <em class="f-h2h" title="${t('fr.h2hTip', { name: esc(f.username) })}">${t('fr.h2h', { w: f.wins, l: f.losses, d: f.draws })}</em>`);
+        }).join('') || `<li class="hint">${t('fr.none')}</li>`}</ul>
+        <p class="hint">${d ? t('fr.deck', { deck: esc(deckLabel(d)) }) : t('ch.noDeck')}</p>
+      </section>
+      <aside class="f-side">
+        <h3>${t('fr.add')}</h3>
+        <div class="f-add"><input id="friendName" maxlength="16" placeholder="${t('fr.addPh')}" spellcheck="false" autocomplete="off">
+          <button class="btn play small" id="friendAdd" data-submit>${t('fr.addBtn')}</button></div>
+        <p class="acc-msg">${friendsNote}</p>
+        ${inc.length ? `<h3>${t('fr.incoming')}</h3><ul class="f-list">${inc.map(f => row(f,
+          `<button class="btn play small" data-faccept="${f.user_id}">${t('fr.accept')}</button><button class="btn ghost small" data-fdecline="${f.user_id}">${t('fr.decline')}</button>`)).join('')}</ul>` : ''}
+        ${out.length ? `<h3>${t('fr.outgoing')}</h3><ul class="f-list">${out.map(f => row(f,
+          `<button class="btn ghost small" data-unfriend="${f.user_id}">${t('fr.cancelReq')}</button>`)).join('')}</ul>` : ''}
+      </aside>
+    </div></div>`);
+}
+
+async function addFriend() {
+  const input = overlay.querySelector<HTMLInputElement>('#friendName');
+  const name = input?.value.trim() ?? '';
+  if (!name) return;
+  try {
+    const r = await friendRequest(name);
+    friendsNote = r === 'sent' ? t('fr.sent', { name: esc(name) }) : r === 'pending' ? t('fr.pending', { name: esc(name) })
+      : r === 'accepted' ? t('fr.nowFriends', { name: esc(name) }) : t('fr.already');
+    sfx.select();
+  } catch (e) { friendsNote = `<span class="bad">${errText(e)}</span>`; }
+  refreshFriends();
+  friendsScreen();
+}
+
+async function friendAction(fn: () => Promise<unknown>) {
+  try { await fn(); sfx.click(); } catch (e) { friendsNote = `<span class="bad">${errText(e)}</span>`; }
+  removing = '';
+  refreshFriends();
+}
+
+// ---- défis : celui que j'ai envoyé, ceux que je reçois
+
+let outgoing: { id: string; name: string; until: number; timer: number } | null = null;
+const incoming: Challenge[] = [];
+let shownIncoming: string | null = null;
+
+function closePopup() {
+  if (outgoing) { clearInterval(outgoing.timer); outgoing = null; }
+  shownIncoming = null;
+  popup.hidden = true;
+  popup.innerHTML = '';
+}
+
+async function sendChallenge(to: string, name: string) {
+  const d = currentDeck();
+  if (!d) { play(); return; }
+  try {
+    const id = await challengeSend(to, d.hero, d.cards);
+    closePopup();
+    outgoing = { id, name, until: Date.now() + 60_000, timer: window.setInterval(renderOutgoing, 500) };
+    sfx.lock();
+    renderOutgoing();
+  } catch (e) { toastMsg(errText(e)); }
+}
+
+function renderOutgoing() {
+  if (!outgoing) return;
+  const s = Math.ceil((outgoing.until - Date.now()) / 1000);
+  if (s <= 0) { void challengeCancel(outgoing.id).catch(() => { /* rien */ }); closePopup(); toastMsg(t('ch.expired')); return; }
+  const txt = popup.querySelector('.ch-wait');
+  if (txt) { txt.textContent = t('ch.waiting', { s }); return; }
+  popup.hidden = false;
+  popup.innerHTML = `<div class="panel challenge"><h2>${t('ch.sent', { name: esc(outgoing.name) })}</h2>
+    <p class="ch-wait">${t('ch.waiting', { s })}</p><p class="hint">${t('ch.friendly')}</p>
+    <div class="row"><button class="btn ghost" id="chCancel">${t('ch.cancel')}</button></div></div>`;
+}
+
+function onChallengeUpdate(c: Challenge) {
+  if (outgoing && c.id === outgoing.id) {
+    const name = outgoing.name;
+    if (c.status === 'accepted' && c.match_id) launchOnline(c.match_id);
+    else if (c.status === 'declined') { closePopup(); toastMsg(t('ch.declined', { name: esc(name) })); }
+    else if (c.status !== 'pending') closePopup();
+  }
+  // Défi reçu puis annulé par l'autre : on le retire.
+  const i = incoming.findIndex(x => x.id === c.id);
+  if (i >= 0 && c.status !== 'pending') {
+    incoming.splice(i, 1);
+    if (shownIncoming === c.id) { closePopup(); showIncoming(); }
+  }
+}
+
+function onChallenge(c: Challenge) {
+  if (c.status !== 'pending' || incoming.some(x => x.id === c.id)) return;
+  incoming.push(c);
+  if (!friends?.some(f => f.user_id === c.from_user)) refreshFriends(false);
+  showIncoming();
+}
+
+/** Affiche le prochain défi reçu encore valable (jamais pendant une partie). */
+function showIncoming() {
+  if (screen === 'game' || queueMode || outgoing || shownIncoming) return;
+  while (incoming.length && Date.parse(incoming[0].expires_at) < Date.now()) incoming.shift();
+  const c = incoming[0];
+  if (!c) return;
+  shownIncoming = c.id;
+  const name = friends?.find(f => f.user_id === c.from_user)?.username ?? t('ch.someone');
+  const d = currentDeck();
+  sfx.trap();
+  popup.hidden = false;
+  popup.innerHTML = `<div class="panel challenge incoming"><h2>${t('ch.incoming', { name: esc(name) })}</h2>
+    <p>${d ? t('ch.deck', { deck: esc(deckLabel(d)) }) : t('ch.noDeck')}</p><p class="hint">${t('ch.friendly')}</p>
+    <div class="row"><button class="btn ghost" data-chno="${c.id}">${t('ch.decline')}</button>
+    <button class="btn play" data-chyes="${c.id}" ${d ? '' : 'disabled'}>${t('ch.accept')}</button></div></div>`;
+}
+
+async function answerChallenge(id: string, accept: boolean) {
+  const d = currentDeck();
+  const i = incoming.findIndex(x => x.id === id);
+  if (i >= 0) incoming.splice(i, 1);
+  closePopup();
+  try {
+    const r = await challengeRespond(id, accept, d?.hero, d?.cards);
+    if (accept && r.match_id) return launchOnline(r.match_id);
+    if (accept && r.status === 'expired') toastMsg(t('ch.expired'));
+  } catch (e) { if (accept) toastMsg(errText(e)); }
+  showIncoming();
+}
+
+popup.addEventListener('click', e => {
+  const el = e.target as HTMLElement;
+  const q = (s: string) => el.closest<HTMLElement>(s);
+  if (q('#chCancel') && outgoing) { void challengeCancel(outgoing.id).catch(() => { /* rien */ }); sfx.click(); closePopup(); }
+  else if (q('[data-chyes]')) { sfx.lock(); void answerChallenge(q('[data-chyes]')!.dataset.chyes!, true); }
+  else if (q('[data-chno]')) { sfx.click(); void answerChallenge(q('[data-chno]')!.dataset.chno!, false); }
+});
+
+/** Petit message en haut de l'écran (erreurs, refus…). */
+function toastMsg(msg: string) {
+  let el = document.getElementById('notice');
+  if (!el) { el = document.createElement('div'); el.id = 'notice'; document.getElementById('wrap')!.appendChild(el); }
+  el.innerHTML = msg;
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+}
+
+// ---- démarrage : session enregistrée, temps réel, partie à reprendre
+
+function onAccount() {
+  const me = myId();
+  if (isOnline() && me) {
+    startSocial(me, {
+      onChallenge, onChallengeUpdate,
+      onFriendsChange: () => refreshFriends(),
+      onPresence: () => { if (screen === 'friends') friendsScreen(); },
+    });
+    refreshFriends(false);
+    refreshMyRank();
+    void pendingChallenges(me).then(list => list.forEach(onChallenge)).catch(() => { /* rien */ });
+  } else {
+    stopSocial();
+    friends = null;
+    myRank = null;
+  }
+}
+onAccountChange(onAccount);
+void initAccount().then(async () => {
+  if (!isOnline()) return;
+  // Partie en cours (onglet fermé, coupure…) : on la reprend.
+  try {
+    const r = await myRanked();
+    myRank = r;
+    if (r.active_match && screen !== 'game') { toastMsg(t('net.resume')); void launchOnline(r.active_match); }
+  } catch { /* hors ligne */ }
+});
+
 // ------------------------------------------------------------ abandon (tous les modes)
 
 let ffTimer = 0;
@@ -593,7 +1096,9 @@ function go(to: string) {
   else if (to === 'play') play();
   else if (to === 'collection') collection();
   else if (to === 'shop') shop();
-  else if (to === 'ranked') ranked();
+  else if (to === 'ranked') { loadBoard(); ranked(); }
+  else if (to === 'account') { authMsg = ''; accountScreen(); }
+  else if (to === 'friends') { friendsNote = ''; removing = ''; refreshFriends(); friendsScreen(); }
   else if (to === 'ranked-ladder') ranked('ladder');
   else if (to === 'settings') settings();
   else if (to === 'profile') profileScreen();
@@ -614,7 +1119,24 @@ overlay.addEventListener('click', e => {
   if (q('#ffNo') || q('#setClose')) { sfx.click(); closeForfeit(); return; }
   if (q('#ffYes')) { if (!(q('#ffYes') as HTMLButtonElement).disabled) { closeForfeit(); view?.forfeit(); } return; }
   const rtab = q('[data-rtab]');
-  if (rtab) { sfx.click(); ranked(rtab.dataset.rtab as 'board' | 'ladder'); return; }
+  if (rtab) { sfx.click(); if (rtab.dataset.rtab === 'board') loadBoard(); ranked(rtab.dataset.rtab as 'board' | 'ladder'); return; }
+  // ---- en ligne
+  if (q('#accSwitch')) { authMode = authMode === 'login' ? 'signup' : 'login'; authMsg = ''; sfx.click(); accountScreen(); return; }
+  if (q('#accLogout')) { sfx.click(); void signOut().then(() => { authMode = 'login'; menu(); }); return; }
+  if (q('#accGo') || q('#accName-ok')) { sfx.lock(); void submitAccount(); return; }
+  if (q('#qCancel')) { sfx.click(); stopQueue(); play(); return; }
+  if (q('[data-queue]')) { sfx.lock(); void startQueue(q('[data-queue]')!.dataset.queue as QueueMode); return; }
+  if (q('[data-challenge]')) { const b = q('[data-challenge]')!; sfx.click(); void sendChallenge(b.dataset.challenge!, b.dataset.name ?? ''); return; }
+  if (q('#friendAdd')) { sfx.click(); void addFriend(); return; }
+  if (q('[data-faccept]')) { void friendAction(() => friendRespond(q('[data-faccept]')!.dataset.faccept!, true)); return; }
+  if (q('[data-fdecline]')) { void friendAction(() => friendRespond(q('[data-fdecline]')!.dataset.fdecline!, false)); return; }
+  if (q('[data-unfriend]')) {
+    const id = q('[data-unfriend]')!.dataset.unfriend!;
+    const isFriend = friends?.some(f => f.user_id === id && f.relation === 'friend');
+    if (isFriend && removing !== id) { removing = id; sfx.click(); friendsScreen(); return; }
+    void friendAction(() => friendRemove(id));
+    return;
+  }
   if (btn) go(btn.dataset.go!);
   else if (pick) { deckId = pick.dataset.pick!; store.set('deck', deckId); sfx.select(); play(); }
   else if (edit) { const d = decks.find(x => x.id === edit.dataset.edit); if (d) { sfx.click(); openBuilder(d, screen); } }
@@ -634,9 +1156,9 @@ overlay.addEventListener('click', e => {
     saveDecks(decks);
     sfx.click(); leaveBuilder();
   }
-  else if (q('[data-avatar]')) { const [hero, skin] = q('[data-avatar]')!.dataset.avatar!.split(':'); profile.avatar = { hero: hero as HeroId, skin: skin || undefined }; saveProfile(profile); sfx.select(); profileScreen(); }
-  else if (q('[data-title]')) { profile.title = q('[data-title]')!.dataset.title!; saveProfile(profile); sfx.select(); profileScreen(); }
-  else if (q('[data-frame]')) { profile.frame = q('[data-frame]')!.dataset.frame!; saveProfile(profile); sfx.select(); profileScreen(); }
+  else if (q('[data-avatar]')) { const [hero, skin] = q('[data-avatar]')!.dataset.avatar!.split(':'); profile.avatar = { hero: hero as HeroId, skin: skin || undefined }; saveProfile(profile); syncCosmetics(); sfx.select(); profileScreen(); }
+  else if (q('[data-title]')) { profile.title = q('[data-title]')!.dataset.title!; saveProfile(profile); syncCosmetics(); sfx.select(); profileScreen(); }
+  else if (q('[data-frame]')) { profile.frame = q('[data-frame]')!.dataset.frame!; saveProfile(profile); syncCosmetics(); sfx.select(); profileScreen(); }
   else if (q('[data-lang]')) { setLang(q('[data-lang]')!.dataset.lang as Lang); sfx.click(); settings(); }
   else if (q('#mute')) { applyMute(!isMuted()); sfx.click(); menu(); }
   else if (q('#again')) { sfx.lock(); launch(); }
@@ -719,6 +1241,18 @@ overlay.addEventListener('pointermove', e => {
   el.style.setProperty('--rx', `${-((e.clientY - r.top) / r.height - 0.5) * 18}deg`);
 });
 
+/** Avatar, contour et titre visibles par les autres joueurs. */
+function syncCosmetics() {
+  void pushCosmetics({ hero: profile.avatar.hero, skin: profile.avatar.skin, frame: shownFrame(profile), title: shownTitle(profile) }).catch(() => { /* hors ligne */ });
+}
+
+// Entrée dans un champ : valide le formulaire (connexion, ajout d'ami).
+overlay.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || (e.target as HTMLElement).tagName !== 'INPUT') return;
+  const b = overlay.querySelector<HTMLButtonElement>('[data-submit]');
+  if (b && !b.disabled) { e.preventDefault(); b.click(); }
+});
+
 function enterFromTitle() {
   sfx.jingle();
   overlay.firstElementChild?.classList.add('leaving');
@@ -732,7 +1266,9 @@ addEventListener('keydown', e => {
   if (overlay.querySelector('.zoom')) { closeZoom(); return; }
   if (screen === 'game') { overlay.hidden ? askForfeit() : closeForfeit(); return; }
   if (screen === 'builder') go('builder-back');
-  else if (screen === 'play' || screen === 'collection' || screen === 'shop' || screen === 'ranked' || screen === 'profile' || screen === 'settings') go('menu');
+  else if (screen === 'queue') { stopQueue(); play(); }
+  else if (screen === 'play' || screen === 'collection' || screen === 'shop' || screen === 'ranked' || screen === 'profile' || screen === 'settings'
+    || screen === 'account' || screen === 'friends') go('menu');
 });
 
 // ------------------------------------------------------------ zoom d'une carte de la collection

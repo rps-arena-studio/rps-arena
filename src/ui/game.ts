@@ -10,6 +10,10 @@ import { Fx } from './fx';
 import { CARD_ICON, HERO_ICON, ICON_BOLT, ICON_HEART, ICON_SOUND_ON, SYM_ICON } from './icons';
 import { Coach, type TutoCtx, type TutoScript } from './tutorial';
 import { cardName, cardText, diffName, fromEngine, hero as heroTxt, keywords, symName, t } from '../i18n';
+import type { OnlineLink } from '../net/match';
+import type { UiKey } from '../i18n/fr';
+import { heroPic } from './cosmetics';
+import { FRAMES } from './profile';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel)!;
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -29,6 +33,8 @@ export interface MatchResult {
   timeout: boolean;
   /** Le joueur a abandonné. */
   forfeit?: boolean;
+  /** Partie en ligne (contre un joueur). */
+  online?: boolean;
   stats: { wins: number; losses: number; ties: number; dealt: number; syms: Record<Sym, number> };
 }
 
@@ -79,6 +85,8 @@ export class GameView {
   /** Instant (performance.now) où la manche en cours a commencé. */
   private roundStart = 0;
   private botChoice: Choice | null = null;
+  /** Choix révélé de l'adversaire pour la manche qui s'anime (cible de sa carte). */
+  private foeChoice: Choice | null = null;
   private raf = 0;
   private rng = { seed: 1 };
   private fx: Fx;
@@ -108,6 +116,8 @@ export class GameView {
     private myPic = '',
     /** Identité du joueur pour le face-à-face : photo de profil, contour, pseudo et titre. En jeu, on montre le héros joué. */
     private ident?: { pic: string; name: string; title: string; frame: string },
+    /** Partie en ligne : le serveur arbitre, l'adversaire est un joueur. */
+    private net?: OnlineLink,
   ) {
     stage.innerHTML = this.layout();
     this.fx = new Fx($<HTMLCanvasElement>('#fx', stage), stage);
@@ -125,6 +135,7 @@ export class GameView {
   }
 
   async start() {
+    if (this.net) return this.startOnline();
     const seed = (Math.random() * 2 ** 32) >>> 0;
     this.rng = { seed: seed ^ 0x9e3779b9 };
     this.g = newGame([this.hero, this.foeHero], seed, [this.deck]);
@@ -153,11 +164,57 @@ export class GameView {
 
   private quit() { return (this.phase as string) === 'over'; }
 
+  /** Nom de l'adversaire : son pseudo en ligne, sinon le bot et sa difficulté. */
+  private foeName() { return this.net ? this.net.foe()?.username ?? '?' : t('g.bot', { d: diffName(this.diff) }); }
+
+  /** Identité de l'adversaire en ligne pour le face-à-face. */
+  private foeIdent() {
+    const f = this.net?.foe();
+    if (!f) return undefined;
+    const key = `ti.${f.title}` as UiKey, title = f.title ? t(key) : '';
+    return { pic: heroPic(f.avatar_hero, f.avatar_skin ?? undefined), name: f.username, title: title === key ? '' : title, frame: FRAMES.some(x => x.id === f.frame) ? f.frame! : 'none' };
+  }
+
+  /** Partie en ligne : même déroulé, mais calé sur l'horloge du serveur (on peut aussi rejoindre en cours de route). */
+  private async startOnline() {
+    const net = this.net!;
+    this.me = net.me;
+    this.foe = this.me === 0 ? 1 : 0;
+    this.g = structuredClone(net.state());
+    this.onHeat(0);
+    this.stage.classList.add('pregame');
+    warmVoices();
+    const voices = loadVoices();
+    $('#roundNo', this.stage).textContent = t('g.round', { r: this.g.round, n: TIMING.rounds });
+    this.renderBoard(this.g.players);
+    if (net.phase() === 'mulligan') {
+      if (performance.now() < net.mullEnd() - 7000) await this.intro();
+      if (this.quit()) return;
+      await this.mulliganStep();
+    }
+    if (this.quit()) return;
+    await Promise.race([voices, wait(1500)]);
+    const r1 = net.roundStartAt(this.g.round);
+    // Le « 3, 2, 1, Fight! » tombe pile au début de la manche 1 (il dure 3,85 s).
+    if (this.g.round === 1 && r1 !== null && r1 - performance.now() > 3900) {
+      await wait(r1 - performance.now() - 3850);
+      if (this.quit()) return;
+      await this.countdown();
+    }
+    if (this.quit()) return;
+    this.stage.classList.remove('pregame');
+    const at = net.roundStartAt(this.g.round) ?? performance.now();
+    if (at > performance.now()) await wait(at - performance.now());
+    if (this.quit()) return;
+    this.beginDecision(at);
+    this.loop();
+  }
+
   // ---------------------------------------------------------------- avant-partie
 
   private async intro() {
     const side = (id: HeroId, cls: string, who: string) => {
-      const h = HEROES[id], ht = heroTxt(id), me = cls === 'me' ? this.ident : undefined;
+      const h = HEROES[id], ht = heroTxt(id), me = cls === 'me' ? this.ident : this.foeIdent();
       return `<div class="vs-side ${cls} sym-${h.sym}${me ? ' ident' : ''}">
         <div class="vs-pic${me ? ` av fr-${me.frame}` : ''}">${me ? me.pic : cls === 'me' && this.myPic ? this.myPic : HERO_ICON[id]}</div>
         ${me ? `<div class="vs-name">${esc(me.name)}</div><div class="vs-who">${esc(me.title) || '&nbsp;'}</div>`
@@ -166,7 +223,7 @@ export class GameView {
       </div>`;
     };
     const el = $('#intro', this.stage);
-    el.innerHTML = `${side(this.hero, 'me', t('g.you'))}<div class="vs-mid">VS</div>${side(this.foeHero, 'foe', t('g.bot', { d: diffName(this.diff) }))}`;
+    el.innerHTML = `${side(this.hero, 'me', t('g.you'))}<div class="vs-mid">VS</div>${side(this.foeHero, 'foe', this.foeName())}`;
     el.hidden = false;
     sfx.reveal();
     await wait(650);
@@ -197,7 +254,7 @@ export class GameView {
     el.hidden = false;
 
     await new Promise<void>(done => {
-      const end = performance.now() + RULES.mulliganSeconds * 1000;
+      const end = this.net ? this.net.mullEnd() : performance.now() + RULES.mulliganSeconds * 1000;
       const bar = $('.mtime i', el);
       const tick = () => {
         if (this.quit() || !el.isConnected) return done();
@@ -222,11 +279,25 @@ export class GameView {
     });
     if (this.quit()) return;
 
-    const replaced = mulligan(this.g, this.me, [...out]);
-    mulligan(this.g, this.foe, aiMulligan(this.g, this.foe));
-    out.clear();
+    let replaced: number[];
     $('#mOk', el).remove();
     $('.mtime', el).remove();
+    if (this.net) {
+      // En ligne : le serveur remplace les cartes quand les deux joueurs ont choisi (ou au chrono).
+      const wait = document.createElement('p');
+      wait.className = 'mwait';
+      wait.textContent = t('net.waitFoe');
+      el.appendChild(wait);
+      try { await this.net.submitMulligan([...out]); } catch { /* trop tard : on garde la main */ }
+      replaced = await this.net.waitRounds();
+      if (this.quit()) return;
+      wait.remove();
+      this.g = structuredClone(this.net.state());
+    } else {
+      replaced = mulligan(this.g, this.me, [...out]);
+      mulligan(this.g, this.foe, aiMulligan(this.g, this.foe));
+    }
+    out.clear();
     if (replaced.length) {
       sfx.summon();
       render(this.g.players[this.me].hand, replaced);
@@ -276,6 +347,7 @@ export class GameView {
   /** Abandon : défaite immédiate, dans tous les modes. */
   forfeit() {
     if (this.phase === 'over' || !this.g) return;
+    if (this.net) void this.net.forfeit();
     this.g.winner = this.foe;
     this.forfeited = true;
     this.finish();
@@ -507,7 +579,7 @@ export class GameView {
         <div class="portrait sym-${h.sym}"><div class="pic">${isMe && this.myPic ? this.myPic : HERO_ICON[p.hero]}</div><span class="aff">${SYM_ICON[h.sym]}</span>
           <div class="ptip"><b>${t('g.passive', { name: esc(ht.name) })}</b>${esc(ht.passive)}</div></div>
         <div class="hinfo">
-          <div class="hname">${esc(ht.name)} <em>${isMe ? t('g.youLow') : t('g.botLow', { d: diffName(this.diff) })}</em></div>
+          <div class="hname">${esc(ht.name)} <em>${isMe ? t('g.youLow') : this.net ? esc(this.foeName()) : t('g.botLow', { d: diffName(this.diff) })}</em></div>
           <div class="hp"><i style="width:${pct}%"></i><span>${ICON_HEART}${Math.max(0, p.hp)} / ${p.maxHp}</span></div>
           <div class="energy" title="${t('g.energy')}">${Array.from({ length: RULES.maxEnergy }, (_, i) => `<b class="${i < p.energy ? 'on' : ''}">${ICON_BOLT}</b>`).join('')}
             ${p.hero === 'assassin' && p.streak > 0 ? `<span class="tagx">${t('g.momentum', { n: Math.min(3, p.streak) })}</span>` : ''}</div>
@@ -611,6 +683,10 @@ export class GameView {
       : `<div class="playzone">${t('g.dropZone')}</div>`;
     this.showPreview(null);
     this.coach?.check();
+    if (this.net && this.phase === 'decide') {
+      const s = this.sel;
+      this.net.sendChoice(this.g.round, { sym: s.sym, target: s.target, card: s.card, unit: s.unit, slot: s.slot, trapSym: s.trapSym, ult: s.ult || undefined });
+    }
   }
 
   /** Carte jouée + cible, affichée à côté du symbole dans l'arène. */
@@ -648,12 +724,13 @@ export class GameView {
   private beginDecision(at: number) {
     this.phase = 'decide';
     this.sel = { target: { type: 'hero' }, ult: false };
-    // Pas de rattrapage si l'onglet était en arrière-plan : on repart de maintenant.
-    this.roundStart = Math.max(at, performance.now() - 200);
+    // Contre le bot, pas de rattrapage si l'onglet était en arrière-plan : on repart de maintenant.
+    // En ligne, c'est l'horloge du serveur qui compte.
+    this.roundStart = this.net ? at : Math.max(at, performance.now() - 200);
     this.lastTick = -1;
     const tr = this.tuto?.rounds[this.g.round - 1];
     tr?.setup?.(this.g);
-    this.botChoice = tr ? tr.bot(this.g) : aiChoose(this.g, this.foe, this.diff, this.rng);
+    this.botChoice = this.net ? null : tr ? tr.bot(this.g) : aiChoose(this.g, this.foe, this.diff, this.rng);
     this.setSlot('#foeSlot', null, false, 'waiting');
     $('#foePlay', this.stage).innerHTML = '';
     this.stage.classList.add('deciding');
@@ -716,6 +793,7 @@ export class GameView {
   };
 
   private async resolve() {
+    if (this.net) return this.resolveOnline();
     this.phase = 'resolve';
     this.stage.classList.remove('deciding');
     this.showPreview(null);
@@ -727,6 +805,7 @@ export class GameView {
     const mine: Choice = { sym: this.sel.sym, target: this.sel.target, card: this.sel.card, unit: this.sel.unit, slot: this.sel.slot, trapSym: this.sel.trapSym, ult: this.sel.ult };
     const choices: [Choice, Choice] = this.me === 0 ? [mine, this.botChoice!] : [this.botChoice!, mine];
     this.stats.syms[mine.sym]++;
+    this.foeChoice = this.botChoice;
     const steps = resolveRound(this.g, choices);
     $('#hand', this.stage).querySelectorAll('.picked').forEach(c => c.classList.add('played'));
     // Toutes les animations tiennent dans la révélation : la manche dure toujours 12 s.
@@ -743,6 +822,41 @@ export class GameView {
     if ((this.phase as string) === 'over') return;
     startRound(this.g);
     this.beginDecision(next);
+  }
+
+  /** Fin du chrono en ligne : le serveur résout la manche, on anime ce qu'il renvoie. */
+  private async resolveOnline(): Promise<void> {
+    const net = this.net!;
+    this.phase = 'resolve';
+    this.stage.classList.remove('deciding');
+    this.showPreview(null);
+    sfx.lock();
+    const round = this.g.round;
+    let res;
+    try { res = await net.resolveRound(round); } catch { res = null; }
+    if (this.quit()) return;
+    if (!res) { this.toast(t('net.lost')); await wait(1500); return this.resolveOnline(); }
+    if (res.log) {
+      const mine = res.log.choices[this.me];
+      if (!this.sel.sym) this.toast(t('g.randomSym'));
+      this.stats.syms[mine.sym]++;
+      this.foeChoice = res.log.choices[this.foe];
+      $('#hand', this.stage).querySelectorAll('.picked').forEach(c => c.classList.add('played'));
+      const steps = res.log.steps;
+      if (steps.length) this.g = { ...this.g, players: structuredClone(steps[steps.length - 1].snap) };
+      const next = net.roundStartAt(round + 1);
+      const budget = res.over || next === null ? ANIM_BUDGET : Math.max(600, Math.min(ANIM_BUDGET, next - performance.now() - 250));
+      const total = steps.reduce((acc, s) => acc + baseDuration(s.ev), 0);
+      this.speed = Math.min(1, budget / Math.max(1, total));
+      await this.play(steps);
+      if (this.quit()) return;
+    }
+    this.g = structuredClone(res.state);
+    if (res.over || this.g.winner !== null) return this.finish();
+    const at = net.roundStartAt(this.g.round) ?? performance.now();
+    await wait(at - performance.now());
+    if (this.quit()) return;
+    this.beginDecision(at);
   }
 
   private pause(ms: number) { return wait(ms * this.speed); }
@@ -770,7 +884,7 @@ export class GameView {
         case 'card': {
           const side = ev.side === this.me ? 'me' : 'foe';
           const box = $(side === 'me' ? '#myPlay' : '#foePlay', this.stage);
-          if (side === 'foe') box.innerHTML = this.playHTML(ev.cardId, this.botChoice!.target, this.foe);
+          if (side === 'foe') box.innerHTML = this.playHTML(ev.cardId, this.foeChoice?.target ?? { type: 'hero' }, this.foe);
           box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop');
           sfx.summon();
           this.renderBoard(snap);
@@ -902,6 +1016,7 @@ export class GameView {
     this.onEnd({
       winner: this.g.winner!, hero: this.hero, foe: this.foeHero, rounds: this.g.round,
       seconds: this.g.round * (TIMING.choose + TIMING.reveal), timeout: timeout && !this.forfeited, forfeit: this.forfeited, stats: this.stats,
+      online: !!this.net,
     });
   }
 }

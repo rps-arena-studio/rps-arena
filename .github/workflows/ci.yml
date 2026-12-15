@@ -18,3 +18,15 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # La fonction serveur (supabase/functions/match/core.js) doit correspondre au code de src/server et src/engine.
+      - name: Fonction serveur à jour
+        run: |
+          npm run build:server
+          git diff --exit-code supabase/functions/match/core.js || (echo "Lancer npm run build:server et committer core.js" && exit 1)
+
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Postgres est déjà installé sur les machines GitHub : on teste les migrations sur une base jetable.
+      - run: bash scripts/test-db.sh
