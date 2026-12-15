@@ -193,6 +193,7 @@ export const ui = {
   'odds.all': 'Toutes les cartes', 'odds.units': 'Unités et cartes de héros', 'odds.oneIn': '1 carte sur {n}',
   'odds.mega': 'Méga paquet : au moins 1 carte rayée ou mieux.',
   'odds.note': 'Une carte qui tire Full art sans y avoir droit devient Holographique.',
+  'shop.tab.store': 'Vitrine', 'shop.tab.odds': 'Finitions et chances', 'shop.refresh': 'Nouvelles offres dans',
   'shop.best': 'Meilleure offre', 'shop.buy': 'Acheter',
   'shop.poor': 'Il te manque {n} billets.', 'shop.pity': 'Holographique garantie d’ici {n} paquet(s)', 'shop.progress': 'Finitions : {got} / {total}',
   'shop.owned': 'Déjà à toi', 'shop.skinFree': 'Offert pendant la bêta', 'shop.packOrDaily': 'Paquets et offres du jour',

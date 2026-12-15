@@ -177,6 +177,7 @@ export const en: Dict = {
     'odds.all': 'All cards', 'odds.units': 'Units and hero cards', 'odds.oneIn': '1 card in {n}',
     'odds.mega': 'Mega pack: at least 1 striped card or better.',
     'odds.note': 'A card that rolls Full art without being eligible becomes Holographic.',
+    'shop.tab.store': 'Store', 'shop.tab.odds': 'Finishes & odds', 'shop.refresh': 'New offers in',
     'shop.best': 'Best deal', 'shop.buy': 'Buy',
     'shop.poor': 'You need {n} more cash.', 'shop.pity': 'Holographic guaranteed within {n} pack(s)', 'shop.progress': 'Finishes: {got} / {total}',
     'shop.owned': 'Already yours', 'shop.skinFree': 'Free during the beta', 'shop.packOrDaily': 'Packs and daily offers',
