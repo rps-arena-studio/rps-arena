@@ -7,6 +7,7 @@ import { canAdd, copies, HERO_IDS, isValid, loadDecks, newDeckId, poolFor, saveD
 import { isMuted, setMuted, sfx } from './ui/audio';
 import { startBackground } from './ui/background';
 import { cardHTML, cardKeywords, GameView, KEYWORDS, type MatchResult } from './ui/game';
+import { TUTORIAL } from './ui/tutorial';
 import { CARD_ICON, HERO_ICON, SYM_ICON } from './ui/icons';
 
 // Symboles qui flottent librement derrière l'écran d'accueil : chaque particule a sa propre
@@ -54,6 +55,8 @@ let diff: Difficulty = (store.get('diff') as Difficulty) || 'normal';
 let decks = loadDecks();
 let deckId = store.get('deck') || decks[0].id;
 let view: GameView | null = null;
+/** La partie en cours est le tutoriel. */
+let tutoMode = false;
 /** Filtres de la collection. */
 let colKind: CardKind | 'all' = 'all';
 let colHero: HeroId | 'all' = 'all';
@@ -73,6 +76,7 @@ function show(s: Screen, html: string) {
 function clearGame() {
   view?.destroy();
   view = null;
+  tutoMode = false;
   stage.innerHTML = '';
   stage.classList.remove('deciding');
 }
@@ -105,6 +109,7 @@ function menu() {
       <button class="blade sym-S" data-go="shop"><i>${SYM_ICON.S}</i><b>Boutique</b><span>Paquets de cartes</span>${soon}</button>
     </div>
     <div class="row">
+      <button class="btn play" data-go="tuto">Tutoriel</button>
       <button class="btn ghost" data-go="rules">Règles</button>
       <button class="btn ghost" id="mute">${isMuted() ? 'Son coupé' : 'Son activé'}</button>
       <button class="btn ghost" data-go="title">Écran titre</button>
@@ -165,6 +170,30 @@ function launch() {
   const foe = Math.random() < 0.25 ? d.hero : others[Math.floor(Math.random() * others.length)];
   view = new GameView(stage, d.hero, foe, diff, h => bg.setHeat(h), end, d.cards);
   void view.start();
+}
+
+/** Tutoriel : combat scripté, guidé étape par étape. Ne compte pas dans le bilan. */
+function launchTuto() {
+  clearGame();
+  tutoMode = true;
+  screen = 'game';
+  document.body.dataset.screen = 'game';
+  overlay.hidden = true;
+  overlay.innerHTML = '';
+  view = new GameView(stage, TUTORIAL.hero, TUTORIAL.foe, 'facile', h => bg.setHeat(h), tutoEnd, undefined, TUTORIAL);
+  void view.start();
+}
+
+function tutoEnd(r: MatchResult) {
+  if (r.forfeit) { menu(); return; }
+  sfx.win();
+  screen = 'end';
+  overlay.hidden = false;
+  overlay.innerHTML = `<div class="panel end won">
+    <h2>Tutoriel terminé</h2>
+    <p>Tu connais les bases : symboles, unités, cartes, pièges, ultime et chrono.</p>
+    <div class="row"><button class="btn play" data-go="play">Jouer contre le bot</button><button class="btn ghost" data-menu>Menu</button></div>
+  </div>`;
 }
 
 // ------------------------------------------------------------ collection
@@ -329,6 +358,7 @@ let ffTimer = 0;
 function askForfeit() {
   if (screen !== 'game' || !view || !overlay.hidden) return;
   sfx.click();
+  if (tutoMode) { menu(); return; }
   overlay.hidden = false;
   overlay.innerHTML = `<div class="panel confirm">
     <h2>Voulez-vous vraiment abandonner ?</h2>
@@ -365,6 +395,7 @@ function go(to: string) {
   else if (to === 'collection') collection();
   else if (to === 'shop') shop();
   else if (to === 'rules') rules();
+  else if (to === 'tuto') launchTuto();
   else if (to === 'builder-back') leaveBuilder();
 }
 

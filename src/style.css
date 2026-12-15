@@ -690,3 +690,17 @@ body[data-screen=title] #sympat { opacity: .5; }
 .staged-card { cursor: grab; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 #stage.drag-back .hand { outline: 3px dashed var(--gold); outline-offset: 6px; }
 #stage.drag-back .hand.over { background: #ffcc3318; }
+
+/* ------------------------------------------------------------ tutoriel */
+.tuto-dim { position: absolute; inset: 0; width: 1280px; height: 720px; z-index: 45; pointer-events: none; }
+.tuto-dim path { fill: #07050fd0; }
+.tuto-ring { fill: none; stroke: var(--gold); stroke-width: 3; stroke-dasharray: 10 6; animation: tutoRing 1s linear infinite; }
+@keyframes tutoRing { to { stroke-dashoffset: -32; } }
+.tuto-bubble { position: absolute; z-index: 46; width: 360px; padding: 12px 16px 14px; background: #1b1533; color: var(--txt);
+  border: 4px solid var(--gold); box-shadow: 6px 6px 0 var(--ink); font-size: 19px; line-height: 1.25; transition: left .2s, top .2s; }
+.tuto-bubble p { margin: 4px 0 0; }
+.tuto-bubble b { color: var(--gold); font-weight: 400; }
+.tuto-n { font-size: 15px; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; }
+.tuto-do { margin-top: 8px; color: var(--gold); font-size: 17px; animation: tutoBlink 1s steps(2) infinite; }
+@keyframes tutoBlink { 50% { opacity: .4; } }
+.tuto-bubble .btn.play { margin-top: 10px; font-size: 18px; padding: 6px 18px; }
