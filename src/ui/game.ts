@@ -720,7 +720,7 @@ export class GameView {
   private async resolve() {
     this.phase = 'resolve';
     this.stage.classList.remove('deciding');
-    $('#trapPick', this.stage).hidden = true;
+    this.showPreview(null);
     if (!this.sel.sym) {
       this.sel.sym = SYMS[Math.floor(Math.random() * 3)];
       this.toast('Temps écoulé : symbole au hasard');
