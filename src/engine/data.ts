@@ -16,12 +16,12 @@ export const CARDS: Record<string, CardDef> = {
   },
   faucheur: {
     id: 'faucheur', name: 'Faucheur', kind: 'unit', cost: 3,
-    text: "Résonance Ciseaux : 2 dégâts à l'unité adverse la plus faible (sinon au héros).",
+    text: "Résonance Ciseaux : 2 dégâts à l'unité adverse la plus faible.",
     unit: { sym: 'S', hp: 4, ability: 'faucheur' },
   },
   sentinelle: {
     id: 'sentinelle', name: 'Sentinelle', kind: 'unit', cost: 2,
-    text: 'Garde : les attaques du duel qui visent ton héros la frappent d’abord.',
+    text: 'Garde : encaisse les coups du duel à la place du héros.',
     unit: { sym: null, hp: 5, ability: 'sentinelle' },
   },
   eclair: {

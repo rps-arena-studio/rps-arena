@@ -81,7 +81,7 @@ export const ui = {
   'g.resonance': 'Résonance {sym}', 'g.guard': 'Garde', 'g.guardLetter': 'G',
   'g.unit.golem': 'Gagne en Pierre : +2 dégâts',
   'g.unit.dryade': 'Gagne en Feuille : soin 3',
-  'g.unit.faucheur': 'Gagne en Ciseaux : 2 dégâts à l’unité la plus faible',
+  'g.unit.faucheur': 'Gagne en Ciseaux : 2 dégâts',
   'g.unit.sentinelle': 'Garde : protège le héros',
   'g.myTrap': 'Ton piège : {sym}', 'g.foeTrapTip': 'Piège posé sur un symbole secret',
   'g.trapOn': 'Piège {sym}', 'g.trapHidden': 'Piège ?',
