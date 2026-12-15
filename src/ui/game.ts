@@ -458,44 +458,113 @@ export class GameView {
       } else if (el.closest('#ultBtn')) this.toggleUlt();
     });
     // Glisser-déposer : une unité de la main vers l'emplacement voulu, une autre carte vers la zone de carte,
-    // et retour dans la main (on peut changer d'avis jusqu'à la fin du chrono).
-    let drag: { i: number; from: 'hand' | 'unit' | 'card' } | null = null;
+    // et retour dans la main (on peut changer d'avis jusqu'à la fin du chrono). Le clic marche aussi :
+    // un appui sans mouvement reste un clic. Fait main avec les « pointer events » (et pas le glisser-déposer
+    // du navigateur) pour marcher pareil à la souris, au doigt et au stylet, avec une carte qui suit le curseur.
+    type Drag = { i: number; from: 'hand' | 'unit' | 'card'; src: HTMLElement; id: number; x0: number; y0: number; dx: number; dy: number;
+      ghost?: HTMLElement; zone?: HTMLElement | null; lx: number; rot: number };
+    let drag: Drag | null = null;
+    let swallowClick = false;
     const isUnitIdx = (i: number) => CARDS[this.g.players[this.me].hand[i]]?.kind === 'unit';
-    const dropZone = (el: HTMLElement) => {
-      if (!drag) return null;
-      if (drag.from !== 'hand' && el.closest('#hand')) return el.closest<HTMLElement>('#hand');
-      if (isUnitIdx(drag.i)) return el.closest<HTMLElement>('#myUnits .unit.empty[data-slot]');
-      return el.closest<HTMLElement>('#myPlay');
+    const dropZone = (el: Element | null) => {
+      if (!drag || !el) return null;
+      let z: HTMLElement | null = null;
+      if (drag.from !== 'hand' && el.closest('#hand')) z = el.closest<HTMLElement>('#hand');
+      else if (isUnitIdx(drag.i)) z = el.closest<HTMLElement>('#myUnits .unit.empty[data-slot]');
+      else z = el.closest<HTMLElement>('#myPlay');
+      return z && (!this.coach || this.coach.allows(z)) ? z : null;
     };
-    const endDrag = () => { drag = null; st.classList.remove('dragging', 'drag-unit', 'drag-card', 'drag-back'); st.querySelectorAll('.over').forEach(x => x.classList.remove('over')); };
-    st.addEventListener('dragstart', e => {
+    /** Position du pointeur en pixels de la scène (1280x720, quelle que soit la taille de la fenêtre). */
+    const toStage = (e: PointerEvent) => {
+      const r = st.getBoundingClientRect(), k = r.width / 1280 || 1;
+      return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k };
+    };
+    const place = (d: Drag, x: number, y: number) => {
+      // La carte penche dans le sens du mouvement, comme tenue du bout des doigts.
+      d.rot = d.rot * 0.7 + Math.max(-16, Math.min(16, (x - d.lx) * 0.9)) * 0.3;
+      d.lx = x;
+      d.ghost!.style.transform = `translate(${x - d.dx}px, ${y - d.dy}px) rotate(${d.rot.toFixed(1)}deg) scale(1.12)`;
+    };
+    const startDrag = (d: Drag, e: PointerEvent) => {
+      const id = this.g.players[this.me].hand[d.i];
+      const r = d.src.getBoundingClientRect(), sr = st.getBoundingClientRect(), k = sr.width / 1280 || 1;
+      const g = document.createElement('div');
+      g.className = 'hand drag-ghost';
+      g.innerHTML = cardHTML(id, myFinish(id), 'style="--i:0;--n:1"');
+      st.append(g);
+      d.ghost = g;
+      // On garde l'endroit où la carte a été attrapée (centrée si on la sort d'un emplacement de taille différente).
+      const p = toStage(e);
+      d.dx = d.from === 'hand' ? Math.max(0, Math.min(104, (e.clientX - r.left) / k)) : 52;
+      d.dy = d.from === 'hand' ? Math.max(0, Math.min(144, (e.clientY - r.top) / k)) : 72;
+      d.lx = p.x;
+      g.style.transformOrigin = `${d.dx}px ${d.dy}px`;
+      place(d, p.x, p.y);
+      d.src.classList.add('lifted');
+      st.classList.add('dragging', isUnitIdx(d.i) ? 'drag-unit' : 'drag-card');
+      if (d.from !== 'hand') st.classList.add('drag-back');
+      try { st.setPointerCapture(d.id); } catch { /* pointeur déjà relâché */ }
+      this.showPreview(id);
+      sfx.click();
+    };
+    const clearZones = () => st.querySelectorAll('.over').forEach(x => x.classList.remove('over'));
+    const endDrag = (drop: boolean) => {
+      const d = drag;
+      drag = null;
+      if (!d) return;
+      try { st.releasePointerCapture(d.id); } catch { /* rien */ }
+      if (!d.ghost) return;
+      swallowClick = true;
+      st.classList.remove('dragging', 'drag-unit', 'drag-card', 'drag-back');
+      clearZones();
+      const z = drop && this.phase === 'decide' ? d.zone : null;
+      let ok = false;
+      if (z) {
+        if (z.id === 'hand') { this.unpick(d.from as 'unit' | 'card'); ok = true; }
+        else if (z.dataset.slot !== undefined) ok = this.pickCard(d.i, Number(z.dataset.slot));
+        else ok = this.sel.card === d.i || this.pickCard(d.i);
+      }
+      const g = d.ghost;
+      if (ok) { g.remove(); return; }
+      // Lâchée hors d'une zone valable : la carte revient d'elle-même à sa place.
+      d.src.classList.remove('lifted');
+      const back = d.src.isConnected ? d.src.getBoundingClientRect() : null, sr = st.getBoundingClientRect(), k = sr.width / 1280 || 1;
+      g.classList.add('returning');
+      if (back) g.style.transform = `translate(${(back.left - sr.left) / k}px, ${(back.top - sr.top) / k}px) rotate(0deg) scale(1)`;
+      else g.style.opacity = '0';
+      setTimeout(() => g.remove(), 220);
+    };
+    st.addEventListener('pointerdown', e => {
+      swallowClick = false;
+      if (this.phase !== 'decide' || e.button !== 0 || drag) return;
       const t = e.target as HTMLElement;
-      const h = t.closest<HTMLElement>('[data-hand]'), sg = t.closest<HTMLElement>('[data-staged]');
-      if (this.phase !== 'decide' || (!h && !sg)) { e.preventDefault(); return; }
+      const h = t.closest<HTMLElement>('#hand [data-hand]'), sg = t.closest<HTMLElement>('[data-staged]');
+      if (!h && !sg) return;
       const from = sg ? sg.dataset.staged as 'unit' | 'card' : 'hand';
       const i = sg ? (from === 'unit' ? this.sel.unit : this.sel.card) : Number(h!.dataset.hand);
-      if (i === undefined) { e.preventDefault(); return; }
-      drag = { i, from };
-      e.dataTransfer?.setData('text/plain', String(i));
-      st.classList.add('dragging', isUnitIdx(i) ? 'drag-unit' : 'drag-card');
-      if (from !== 'hand') st.classList.add('drag-back');
+      if (i === undefined) return;
+      drag = { i, from, src: (h ?? sg)!, id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, lx: 0, rot: 0 };
     });
-    st.addEventListener('dragend', endDrag);
-    st.addEventListener('dragover', e => {
-      const z = dropZone(e.target as HTMLElement);
-      if (z) { e.preventDefault(); z.classList.add('over'); }
-    });
-    st.addEventListener('dragleave', e => (e.target as HTMLElement).closest?.('.over')?.classList.remove('over'));
-    st.addEventListener('drop', e => {
-      const z = dropZone(e.target as HTMLElement);
-      const d = drag;
-      endDrag();
-      if (!z || !d) return;
+    st.addEventListener('pointermove', e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag.ghost) {
+        // Moins de 8 px : c'est encore un clic (une main qui tremble ne doit pas lancer un glisser).
+        if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 8) return;
+        if (this.phase !== 'decide') { drag = null; return; }
+        startDrag(drag, e);
+      }
       e.preventDefault();
-      if (z.id === 'hand') this.unpick(d.from as 'unit' | 'card');
-      else if (z.dataset.slot !== undefined) this.pickCard(d.i, Number(z.dataset.slot));
-      else if (this.sel.card !== d.i) this.pickCard(d.i);
+      const p = toStage(e);
+      place(drag, p.x, p.y);
+      const z = dropZone(document.elementFromPoint(e.clientX, e.clientY));
+      if (z !== drag.zone) { clearZones(); z?.classList.add('over'); if (z) sfx.tick(); drag.zone = z; }
     });
+    st.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.id) endDrag(true); });
+    st.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) endDrag(false); });
+    // Le clic qui suit un glisser ne doit pas aussi « cliquer » la carte.
+    st.addEventListener('click', e => { if (swallowClick) { swallowClick = false; e.stopPropagation(); e.preventDefault(); } }, true);
+    // Pas de glisser-déposer natif du navigateur sur la scène (il couperait les événements du pointeur).
+    st.addEventListener('dragstart', e => e.preventDefault());
     // Inclinaison 3D des cartes sous la souris.
     st.addEventListener('pointermove', e => {
       const el = (e.target as HTMLElement).closest<HTMLElement>('.tilt');
@@ -514,7 +583,7 @@ export class GameView {
     });
     st.addEventListener('pointerout', e => {
       const c = (e.target as HTMLElement).closest<HTMLElement>('[data-card]');
-      if (c && !c.contains(e.relatedTarget as Node) && this.g) this.showPreview(null);
+      if (c && !c.contains(e.relatedTarget as Node) && this.g && !st.classList.contains('dragging')) this.showPreview(null);
       const el = (e.target as HTMLElement).closest<HTMLElement>('.tilt');
       if (el && !el.contains(e.relatedTarget as Node)) { el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); }
     });
@@ -554,17 +623,18 @@ export class GameView {
   }
 
   /** Choisit une carte : une unité (sur l'emplacement voulu) ou une autre carte. Recliquer la remet en main. */
-  private pickCard(i: number, slot?: number) {
+  private pickCard(i: number, slot?: number): boolean {
     const p = this.g.players[this.me];
     const isUnit = CARDS[p.hand[i]].kind === 'unit';
     const cur = isUnit ? this.sel.unit : this.sel.card;
-    if (cur === i && slot === undefined) { this.unpick(isUnit ? 'unit' : 'card'); return; }
+    if (cur === i && slot === undefined) { this.unpick(isUnit ? 'unit' : 'card'); return true; }
     const why = this.whyBlocked(i);
-    if (why) { this.toast(why); return; }
+    if (why) { this.toast(why); return false; }
     if (isUnit) { this.sel.unit = i; this.sel.slot = freeSlot(p, slot); }
     else { this.sel.card = i; this.sel.trapSym = undefined; }
     sfx.select();
     this.renderDecision();
+    return true;
   }
 
   /** Remet dans la main l'unité ou la carte posée. */
@@ -647,7 +717,7 @@ export class GameView {
       const sel = this.sel;
       if (side === this.me && this.phase === 'decide' && players === this.g.players && sel.unit !== undefined && sel.slot !== undefined && sel.slot >= 0) {
         const id = players[side].hand[sel.unit];
-        if (id) us[sel.slot] = `<div class="unit ghost" draggable="true" data-staged="unit" data-card="${id}" title="${t('g.ghostTip')}">${cardHTML(id, 'mini')}</div>`;
+        if (id) us[sel.slot] = `<div class="unit ghost" data-staged="unit" data-card="${id}" title="${t('g.ghostTip')}">${cardHTML(id, 'mini')}</div>`;
       }
       return us.join('');
     };
@@ -693,14 +763,14 @@ export class GameView {
     $('#hand', st).innerHTML = p.hand.map((id, i) => {
       const picked = this.sel.card === i || this.sel.unit === i;
       const why = picked ? null : this.whyBlocked(i);
-      return cardHTML(id, `${why ? 'blocked' : ''} ${picked ? 'picked staged' : ''} ${myFinish(id)}`, `draggable="${why || picked ? 'false' : 'true'}" data-hand="${i}" data-card="${id}" style="--i:${i};--n:${p.hand.length}" title="${why ? esc(why) : ''}"`);
+      return cardHTML(id, `${why ? 'blocked' : ''} ${picked ? 'picked staged' : ''} ${myFinish(id)}`, `data-hand="${i}" data-card="${id}" style="--i:${i};--n:${p.hand.length}" title="${why ? esc(why) : ''}"`);
     }).join('');
 
     // Ton plan se lit directement sur le terrain : ton symbole face visible, ta carte à côté.
     const card = this.sel.card !== undefined ? p.hand[this.sel.card] : null;
     this.setSlot('#mySlot', this.sel.sym ?? null, !!this.sel.sym, 'preview');
     $('#myPlay', st).innerHTML = card
-      ? `<div class="staged-card" draggable="true" data-staged="card" title="${t('g.stagedTip')}">${this.playHTML(card, this.sel.target, this.me, this.sel.trapSym)}</div>`
+      ? `<div class="staged-card" data-staged="card" title="${t('g.stagedTip')}">${this.playHTML(card, this.sel.target, this.me, this.sel.trapSym)}</div>`
       : `<div class="playzone">${t('g.dropZone')}</div>`;
     this.showPreview(null);
     this.coach?.check();

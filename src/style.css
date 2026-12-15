@@ -772,10 +772,19 @@ body[data-screen=title] #sympat { opacity: .5; }
 /* Glisser-déposer : zone de carte en pointillés, emplacements qui s'allument pendant le glisser. */
 .playzone { width: 100px; height: 136px; display: grid; place-items: center; text-align: center; border: 3px dashed #ffffff40;
   background: #0000001f; color: #ffffff66; font-size: 14px; line-height: 1.1; }
-#stage.dragging #myPlay .playzone { border-color: var(--gold); color: var(--gold); animation: pulse .5s infinite alternate; }
+#stage.drag-card #myPlay .playzone { border-color: var(--gold); color: var(--gold); animation: pulse .5s infinite alternate; }
 #stage.drag-unit #myUnits .unit.empty { border-color: var(--gold); background: #ffcc3318; }
 .over .playzone, #myUnits .unit.empty.over { background: #ffcc3340 !important; scale: 1.05; }
-.hand .card[draggable=true] { cursor: grab; }
+.hand .card:not(.blocked), [data-staged] { cursor: grab; }
+/* Glisser-déposer maison : pas de défilement ni de sélection au doigt sur ce qu'on peut attraper. */
+.hand .card, [data-staged] { touch-action: none; user-select: none; -webkit-user-select: none; }
+#stage.dragging, #stage.dragging * { cursor: grabbing !important; }
+.hand .card.lifted .face, [data-staged].lifted { opacity: .25; filter: grayscale(.8); animation: none; }
+.hand.drag-ghost { left: 0; top: 0; width: 0; height: 0; z-index: 60; pointer-events: none; }
+.hand.drag-ghost .card { left: 0; transform-origin: 50% 50%; }
+.drag-ghost { transform-origin: 0 0; will-change: transform; }
+.drag-ghost .card .face { animation: none; translate: 0 0; box-shadow: 0 6px 0 var(--ink), 0 22px 30px #000a, 0 0 0 4px var(--gold); }
+.drag-ghost.returning { transition: transform .2s cubic-bezier(.3, 1.4, .5, 1), opacity .2s; }
 
 /* Couleurs des cartes : héros = couleur du héros, unités communes = gris neutre, sinon couleur du type. */
 .card.tint-R .face { background: var(--dither), #c45a1a; }

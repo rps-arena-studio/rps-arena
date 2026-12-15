@@ -149,6 +149,11 @@ export class Coach {
     });
   }
 
+  /** L'élément peut-il réagir pendant l'étape en cours ? (sert au glisser-déposer, qui ne passe pas par les clics) */
+  allows(el: Element) {
+    return !this.step || !!el.closest('.tuto-bubble, #forfeitBtn, #gameSetBtn') || this.allowed().some(s => el.closest(s));
+  }
+
   private allowed() { return this.step?.allow ?? (this.step?.done ? this.step.at ?? [] : []); }
 
   /** Joue une suite d'étapes ; la promesse se résout quand la dernière est faite. */
