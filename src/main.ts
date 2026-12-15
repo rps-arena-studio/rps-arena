@@ -12,7 +12,7 @@ import { cardName, deckLabel, diffName, fromEngine, getLang, hero as heroTxt, ke
 import { TUTORIAL } from './ui/tutorial';
 import type { UiKey } from './i18n/fr';
 import { FINISHES, SKINS, heroPic, type SkinId } from './ui/cosmetics';
-import { cleanName, favoriteHero, loadProfile, NAME_MAX, pctOf, recordGame, saveProfile } from './ui/profile';
+import { cleanName, favoriteHero, FRAMES, isUnlocked, loadProfile, NAME_MAX, newlyUnlocked, pctOf, recordGame, saveProfile, shownFrame, shownTitle, TITLES, type Goal } from './ui/profile';
 import { CASH, dayKey, leftToday, loadWallet, rewardWin, saveWallet } from './ui/wallet';
 import { RANK_IDS, RANKED, RANK_MIN, rankOf, type RankId } from './engine/ranks';
 import { CARD_ICON, HERO_ICON, ICON_CASH, RANK_ICON, ICON_SOUND_OFF, ICON_SOUND_ON, SYM_ICON } from './ui/icons';
@@ -103,6 +103,10 @@ function clearGame() {
 const back = (to = 'menu') => `<button class="btn ghost backbtn" data-go="${to}">${t('back')}</button>`;
 /** Solde de billets, affiché dans le menu et la boutique. */
 const cashBadge = () => `<div class="cash-badge" title="${t('cash.today', { n: CASH.dailyCap - leftToday(wallet), max: CASH.dailyCap })}">${ICON_CASH}<b>${wallet.cash}</b></div>`;
+/** Photo de profil avec son contour. */
+const avatar = (cls = '') => `<i class="dt-pic av ${cls} fr-${shownFrame(profile) || 'none'}">${heroPic(profile.avatar.hero, profile.avatar.skin)}</i>`;
+const myName = () => profile.name || t('pf.defaultName');
+const myTitle = () => { const id = shownTitle(profile); return id ? t(`ti.${id}` as UiKey) : ''; };
 const soon = () => `<span class="soon">${t('soon')}</span>`;
 const logo = () => `<span class="l-R">${symName('R')}</span><span class="l-P">${symName('P')}</span><span class="l-S">${symName('S')}</span>`;
 
@@ -130,8 +134,8 @@ function menu() {
       <button class="blade sym-S" data-go="shop"><i>${SYM_ICON.S}</i><b>${t('menu.shop')}</b><span>${t('menu.shop.sub')}</span></button>
     </div>
     <div class="menu-foot">
-    <button class="pf-chip" data-go="profile" title="${t('pf.open')}"><i class="dt-pic">${heroPic(profile.avatar.hero, profile.avatar.skin)}</i>
-      <span><b>${esc(profile.name || t('pf.defaultName'))}</b><small>${t('pf.chip', { w: profile.stats.wins, l: profile.stats.losses })}</small></span></button>
+    <button class="pf-chip" data-go="profile" title="${t('pf.open')}">${avatar()}
+      <span><b>${esc(myName())}</b>${myTitle() ? `<em>${myTitle()}</em>` : ''}<small>${t('pf.chip', { w: profile.stats.wins, l: profile.stats.losses })}</small></span></button>
     <div class="row">
       <button class="btn play" data-go="tuto">${t('menu.tuto')}</button>
       <button class="btn ghost" data-go="ranked">${t('menu.ranks')}</button>
@@ -194,7 +198,8 @@ function launch() {
   overlay.innerHTML = '';
   const others = HERO_IDS.filter(h => h !== d.hero);
   const foe = Math.random() < 0.25 ? d.hero : others[Math.floor(Math.random() * others.length)];
-  view = new GameView(stage, d.hero, foe, diff, h => bg.setHeat(h), end, d.cards, undefined, heroPic(d.hero, d.skin));
+  view = new GameView(stage, d.hero, foe, diff, h => bg.setHeat(h), end, d.cards, undefined, heroPic(d.hero, d.skin),
+    { pic: heroPic(profile.avatar.hero, profile.avatar.skin), name: myName(), title: myTitle(), frame: shownFrame(profile) || 'none' });
   void view.start();
 }
 
@@ -432,12 +437,17 @@ function profileScreen() {
     <header>${back()}<h2>${t('pf.title')}</h2></header>
     <div class="pf-body">
       <section class="pf-id">
-        <div class="pf-pic dt-pic">${heroPic(a.hero, a.skin)}</div>
+        ${avatar('pf-pic')}
         <label class="pf-name"><small>${t('pf.name')}</small>
           <input id="pfname" maxlength="${NAME_MAX}" placeholder="${t('pf.defaultName')}" value="${esc(profile.name)}" spellcheck="false" autocomplete="off"></label>
+        <div class="pf-title">${myTitle() || '&nbsp;'}</div>
         <small>${t('pf.avatar')}</small>
         <div class="pf-avatars">${avatars.map(v => `<button class="${v.hero === a.hero && v.skin === a.skin ? 'on' : ''}" data-avatar="${v.hero}:${v.skin ?? ''}"
           title="${v.skin ? t(`skin.${v.skin}`) : heroTxt(v.hero).name}"><i>${heroPic(v.hero, v.skin)}</i></button>`).join('')}</div>
+        <small>${t('pf.frameSlot')}</small>
+        <div class="pf-frames">${[{ id: '' } as Goal, ...FRAMES].map(g => { const ok = !g.cond || isUnlocked(g, s), on = g.id === shownFrame(profile);
+          return `<button class="${on ? 'on' : ''}${ok ? '' : ' locked'}" data-frame="${g.id}" ${ok ? '' : 'disabled'} title="${goalTip(g, 'fr', 'pf.none')}">
+            <i class="av fr-${g.id || 'none'}"></i></button>`; }).join('')}</div>
         <p class="hint">${t('pf.local')}</p>
       </section>
       <section class="pf-stats">
@@ -454,8 +464,17 @@ function profileScreen() {
             ${HERO_IDS.map(h => { const x = s.heroes[h] ?? { games: 0, wins: 0 }; return `<div class="pf-hero sym-${HEROES[h].sym}${h === fav ? ' fav' : ''}"><i class="dt-pic">${HERO_ICON[h]}</i>
               <b>${heroTxt(h).name}</b><span>${t('pf.heroLine', { g: x.games, w: x.wins, p: pctOf(x.wins, x.games) })}</span>${h === fav ? `<em>${t('pf.fav')}</em>` : ''}</div>`; }).join('')}</div>
         </div>
+        <div><h3>${t('pf.titles')}</h3><div class="pf-titles">${[{ id: '' } as Goal, ...TITLES].map(g => { const ok = !g.cond || isUnlocked(g, s), on = g.id === shownTitle(profile);
+          return `<button class="${on ? 'on' : ''}${ok ? '' : ' locked'}" data-title="${g.id}" ${ok ? '' : 'disabled'} title="${goalTip(g, 'ti', 'pf.none')}">
+            <b>${g.id ? t(`ti.${g.id}` as UiKey) : t('pf.none')}</b>${g.cond && !ok ? `<span>${Math.min(g.cur(s), g.target)} / ${g.target}</span>` : ''}</button>`; }).join('')}</div></div>
       </section>
     </div></div>`);
+}
+
+/** Infobulle d'une récompense : son nom, puis la condition pour la débloquer. */
+function goalTip(g: Goal, pre: string, none: UiKey) {
+  if (!g.cond) return t(none);
+  return `${t(`${pre}.${g.id}` as UiKey)} · ${t(`cond.${g.cond}` as UiKey, { n: g.target })}`;
 }
 
 const volSlider = (id: string, label: string, v: number) => `<label class="set-row"><span>${label}</span>
@@ -475,11 +494,14 @@ function settings() {
 
 function end(r: MatchResult) {
   const won = r.winner === 0;
+  const before = profile.stats;
   profile.stats = recordGame(profile.stats, {
     outcome: won ? 'win' : r.winner === 'draw' ? 'draw' : 'loss', forfeit: r.forfeit, hero: r.hero, diff, seconds: r.seconds,
     syms: r.stats.syms, duels: { won: r.stats.wins, lost: r.stats.losses, tied: r.stats.ties }, dealt: r.stats.dealt,
   });
   saveProfile(profile);
+  const unlocks = [...newlyUnlocked(TITLES, before, profile.stats).map(id => t(`ti.${id}` as UiKey)),
+    ...newlyUnlocked(FRAMES, before, profile.stats).map(id => `${t('pf.frameSlot')} ${t(`fr.${id}` as UiKey)}`)];
   let gained = 0;
   if (won) { const res = rewardWin(wallet); wallet = res.wallet; gained = res.gained; saveWallet(wallet); }
   const cashLine = !won ? '' : gained > 0
@@ -495,6 +517,7 @@ function end(r: MatchResult) {
       <h2>${t(won ? 'end.win' : r.winner === 'draw' ? 'end.draw' : r.forfeit ? 'end.forfeit' : 'end.loss')}</h2>
       <p>${t('end.vs', { a: heroTxt(r.hero).name, b: heroTxt(r.foe).name })} · ${r.forfeit ? t('end.byForfeit', { r: r.rounds }) : r.timeout ? t('end.byTime') : t('end.byKO', { r: r.rounds, time: `${Math.floor(r.seconds / 60)}:${String(r.seconds % 60).padStart(2, '0')}` })}</p>
       ${cashLine}
+      ${unlocks.map(x => `<div class="end-unlock">${t('pf.unlock', { x })}</div>`).join('')}
       <div class="stats">
         <div><b>${s.wins}</b><span>${t('end.wins')}</span></div>
         <div><b>${s.ties}</b><span>${t('end.ties')}</span></div>
@@ -612,6 +635,8 @@ overlay.addEventListener('click', e => {
     sfx.click(); leaveBuilder();
   }
   else if (q('[data-avatar]')) { const [hero, skin] = q('[data-avatar]')!.dataset.avatar!.split(':'); profile.avatar = { hero: hero as HeroId, skin: skin || undefined }; saveProfile(profile); sfx.select(); profileScreen(); }
+  else if (q('[data-title]')) { profile.title = q('[data-title]')!.dataset.title!; saveProfile(profile); sfx.select(); profileScreen(); }
+  else if (q('[data-frame]')) { profile.frame = q('[data-frame]')!.dataset.frame!; saveProfile(profile); sfx.select(); profileScreen(); }
   else if (q('[data-lang]')) { setLang(q('[data-lang]')!.dataset.lang as Lang); sfx.click(); settings(); }
   else if (q('#mute')) { applyMute(!isMuted()); sfx.click(); menu(); }
   else if (q('#again')) { sfx.lock(); launch(); }

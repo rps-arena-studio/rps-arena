@@ -23,6 +23,10 @@ export interface ProfileStats {
 export interface Profile {
   name: string;
   avatar: { hero: HeroId; skin?: string };
+  /** Titre honorifique affiché avec le pseudo ('' = aucun). */
+  title: string;
+  /** Contour de la photo de profil ('' = aucun). */
+  frame: string;
   stats: ProfileStats;
 }
 
@@ -33,7 +37,7 @@ export const emptyStats = (): ProfileStats => ({
   syms: { R: 0, P: 0, S: 0 }, duels: { won: 0, lost: 0, tied: 0 }, dealt: 0, fastestWin: 0, heroes: {}, vsBot: {},
 });
 
-export const newProfile = (): Profile => ({ name: '', avatar: { hero: 'colosse' }, stats: emptyStats() });
+export const newProfile = (): Profile => ({ name: '', avatar: { hero: 'colosse' }, title: '', frame: '', stats: emptyStats() });
 
 /** Ce qu'une partie terminée apporte au profil. */
 export interface GameRecord {
@@ -82,6 +86,47 @@ export function favoriteHero(s: ProfileStats): HeroId | null {
 /** Pseudo nettoyé : espaces en trop retirés, longueur bornée. */
 export const cleanName = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
 
+// ---- récompenses : titres honorifiques et contours, débloqués par les statistiques
+
+/** Un objectif : la condition (clé de texte), la cible et l'avancement actuel. */
+export interface Goal { id: string; cond: string; target: number; cur: (s: ProfileStats) => number }
+
+const heroWins = (h: HeroId) => (s: ProfileStats) => s.heroes[h]?.wins ?? 0;
+
+export const TITLES: Goal[] = [
+  { id: 'novice', cond: 'games', target: 1, cur: s => s.games },
+  { id: 'colosse', cond: 'heroWins.colosse', target: 50, cur: heroWins('colosse') },
+  { id: 'assassin', cond: 'heroWins.assassin', target: 50, cur: heroWins('assassin') },
+  { id: 'druide', cond: 'heroWins.druide', target: 50, cur: heroWins('druide') },
+  { id: 'roc', cond: 'symR', target: 300, cur: s => s.syms.R },
+  { id: 'seve', cond: 'symP', target: 300, cur: s => s.syms.P },
+  { id: 'lame', cond: 'symS', target: 300, cur: s => s.syms.S },
+  { id: 'eclair', cond: 'fast', target: 1, cur: s => (s.fastestWin > 0 && s.fastestWin <= 90 ? 1 : 0) },
+  { id: 'invaincu', cond: 'streak', target: 10, cur: s => s.bestStreak },
+  { id: 'chasseur', cond: 'hardBot', target: 10, cur: s => s.vsBot.difficile ?? 0 },
+  { id: 'cogneur', cond: 'dealt', target: 2000, cur: s => s.dealt },
+  { id: 'veteran', cond: 'games', target: 100, cur: s => s.games },
+  { id: 'legende', cond: 'wins', target: 250, cur: s => s.wins },
+];
+
+export const FRAMES: Goal[] = [
+  { id: 'bronze', cond: 'wins', target: 10, cur: s => s.wins },
+  { id: 'argent', cond: 'wins', target: 50, cur: s => s.wins },
+  { id: 'or', cond: 'wins', target: 150, cur: s => s.wins },
+  { id: 'braise', cond: 'streak', target: 5, cur: s => s.bestStreak },
+  { id: 'prisme', cond: 'allHeroes', target: 10, cur: s => Math.min(...(['colosse', 'assassin', 'druide'] as HeroId[]).map(h => heroWins(h)(s))) },
+];
+
+export const isUnlocked = (g: Goal, s: ProfileStats) => g.cur(s) >= g.target;
+
+/** Titre et contour réellement affichables (un choix verrouillé ou inconnu est ignoré). */
+export function shownTitle(p: Profile) { const g = TITLES.find(x => x.id === p.title); return g && isUnlocked(g, p.stats) ? g.id : ''; }
+export function shownFrame(p: Profile) { const g = FRAMES.find(x => x.id === p.frame); return g && isUnlocked(g, p.stats) ? g.id : ''; }
+
+/** Récompenses débloquées par la dernière partie (avant → après). */
+export const newlyUnlocked = (list: Goal[], before: ProfileStats, after: ProfileStats) =>
+  list.filter(g => !isUnlocked(g, before) && isUnlocked(g, after)).map(g => g.id);
+
 const KEY = 'rps-arena:profile';
 
 export function loadProfile(): Profile {
@@ -91,6 +136,8 @@ export function loadProfile(): Profile {
     if (raw && typeof raw === 'object') {
       if (typeof raw.name === 'string') p.name = cleanName(raw.name);
       if (raw.avatar?.hero) p.avatar = raw.avatar;
+      if (typeof raw.title === 'string') p.title = raw.title;
+      if (typeof raw.frame === 'string') p.frame = raw.frame;
       if (raw.stats && Number.isFinite(raw.stats.games)) p.stats = { ...emptyStats(), ...raw.stats };
       return p;
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanName, emptyStats, favoriteHero, pctOf, recordGame, type GameRecord } from '../src/ui/profile';
+import { cleanName, emptyStats, favoriteHero, FRAMES, isUnlocked, newlyUnlocked, newProfile, pctOf, recordGame, shownFrame, shownTitle, TITLES, type GameRecord } from '../src/ui/profile';
 
 const game = (o: Partial<GameRecord> = {}): GameRecord => ({
   outcome: 'win', hero: 'colosse', diff: 'normal', seconds: 120,
@@ -43,5 +43,26 @@ describe('profil', () => {
     expect(pctOf(1, 3)).toBe(33);
     expect(pctOf(0, 0)).toBe(0);
     expect(cleanName('   Le   Roi des   Ciseaux du Nord  ')).toBe('Le Roi des Cisea');
+  });
+});
+
+describe('titres et contours', () => {
+  it('se débloquent avec les statistiques', () => {
+    let s = emptyStats();
+    expect(newlyUnlocked(TITLES, s, recordGame(s, game({ outcome: 'loss' })))).toEqual(['novice']);
+    for (let i = 0; i < 49; i++) s = recordGame(s, game());
+    const colosse = TITLES.find(g => g.id === 'colosse')!;
+    expect(isUnlocked(colosse, s)).toBe(false);
+    const after = recordGame(s, game());
+    expect(newlyUnlocked(TITLES, s, after)).toContain('colosse');
+    expect(isUnlocked(FRAMES.find(g => g.id === 'argent')!, after)).toBe(true);
+  });
+
+  it("un titre ou un contour verrouillé n'est pas affiché", () => {
+    const p = { ...newProfile(), title: 'legende', frame: 'or' };
+    expect([shownTitle(p), shownFrame(p)]).toEqual(['', '']);
+    p.stats = recordGame(p.stats, game());
+    p.title = 'novice';
+    expect(shownTitle(p)).toBe('novice');
   });
 });

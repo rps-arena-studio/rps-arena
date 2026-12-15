@@ -106,6 +106,8 @@ export class GameView {
     private tuto?: TutoScript,
     /** Portrait du joueur avec le skin choisi dans le deck (sinon le portrait de base). */
     private myPic = '',
+    /** Identité du joueur pour le face-à-face : photo de profil, contour, pseudo et titre. En jeu, on montre le héros joué. */
+    private ident?: { pic: string; name: string; title: string; frame: string },
   ) {
     stage.innerHTML = this.layout();
     this.fx = new Fx($<HTMLCanvasElement>('#fx', stage), stage);
@@ -155,12 +157,12 @@ export class GameView {
 
   private async intro() {
     const side = (id: HeroId, cls: string, who: string) => {
-      const h = HEROES[id], ht = heroTxt(id);
-      return `<div class="vs-side ${cls} sym-${h.sym}">
-        <div class="vs-pic">${cls === 'me' && this.myPic ? this.myPic : HERO_ICON[id]}</div>
-        <div class="vs-who">${who}</div>
-        <div class="vs-name">${esc(ht.name)}</div>
-        <div class="vs-aff">${SYM_ICON[h.sym]}${symName(h.sym)} · ${t('hp', { hp: h.hp })}</div>
+      const h = HEROES[id], ht = heroTxt(id), me = cls === 'me' ? this.ident : undefined;
+      return `<div class="vs-side ${cls} sym-${h.sym}${me ? ' ident' : ''}">
+        <div class="vs-pic${me ? ` av fr-${me.frame}` : ''}">${me ? me.pic : cls === 'me' && this.myPic ? this.myPic : HERO_ICON[id]}</div>
+        <div class="vs-who">${me ? esc(me.title) || '&nbsp;' : who}</div>
+        <div class="vs-name">${esc(me ? me.name : ht.name)}</div>
+        <div class="vs-aff">${me ? `${esc(ht.name)} · ` : ''}${SYM_ICON[h.sym]}${symName(h.sym)} · ${t('hp', { hp: h.hp })}</div>
       </div>`;
     };
     const el = $('#intro', this.stage);
