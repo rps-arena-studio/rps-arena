@@ -1242,16 +1242,13 @@ i.dot.menu { background: #41e08a; box-shadow: 0 0 10px #41e08a; }
 #stage .hpanel .portrait { box-shadow: 3px 3px 0 #000; }
 #stage .hpanel .reticle { display: none; }
 
-/* Engrenage en haut à droite du chrono : son et abandon. */
-.gear-btn { position: absolute; right: -16px; top: -12px; width: 38px; height: 38px; padding: 5px; z-index: 2;
-  background: var(--gold); border: 3px solid var(--ink); box-shadow: 3px 3px 0 #000; color: var(--ink); cursor: var(--cur-hot); }
+/* Engrenage calé dans le coin haut droit du chrono : ouvre les paramètres (son, langue, abandon). */
+.gear-btn { position: absolute; right: 4px; top: 4px; width: 32px; height: 32px; padding: 4px; z-index: 2;
+  background: var(--gold); border: 3px solid var(--ink); box-shadow: 2px 2px 0 #000; color: var(--ink); cursor: var(--cur-hot); }
 .gear-btn .ico { width: 100%; height: 100%; }
-.gear-btn:hover, .clock.menu-open .gear-btn { background: #fff0a8; }
-.gear-menu { display: none; position: absolute; right: -16px; top: 30px; z-index: 3; flex-direction: column; gap: 6px; padding: 8px;
-  background: var(--panel); border: 4px solid var(--ink); box-shadow: 4px 4px 0 #000; }
-.clock.menu-open .gear-menu { display: flex; }
-.gear-menu .side-btn { color: var(--txt); }
+.gear-btn:hover { background: #fff0a8; }
 #stage.pregame .gear-btn { visibility: hidden; }
+.hpanel.foe .pips { justify-content: flex-end; }
 
 /* Ultime : rond entre la main et les paquets. */
 .ult-orb { position: absolute; left: 968px; top: 600px; width: 104px; height: 104px; padding: 0; border: 4px solid var(--ink); border-radius: 50%;
@@ -1268,3 +1265,4 @@ i.dot.menu { background: #41e08a; box-shadow: 0 0 10px #41e08a; }
 .ult-orb.armed { animation: none; box-shadow: 4px 4px 0 #000, 0 0 0 4px #fff, 0 0 34px 8px var(--gold); }
 @keyframes ultglow { from { box-shadow: 4px 4px 0 #000, 0 0 10px 2px #ffcc3388; } to { box-shadow: 4px 4px 0 #000, 0 0 30px 10px #ffcc33; } }
 #stage.pregame .ult-orb { opacity: 0; }
+#setForfeit { background: var(--red); color: #fff; filter: none; opacity: 1; }

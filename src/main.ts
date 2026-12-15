@@ -1291,8 +1291,11 @@ function gameSettings() {
     <h2>${t('set.title')}</h2>
     ${volSlider('vol-sfx', t('set.sfx'), sfxPct)}
     ${volSlider('vol-music', t('set.music'), musicPct)}
+    <div class="set-row"><span>${t('set.lang')}</span>
+      <div class="langs">${LANGS.map(l => `<button class="fchip ${l === getLang() ? 'on' : ''}" data-lang="${l}" lang="${l}">${langName(l)}</button>`).join('')}</div></div>
     <p class="hint">${t('set.inGame')}</p>
-    <button class="btn play" id="setClose">${t('set.resume')}</button></div>`;
+    <div class="row"><button class="btn danger" id="setForfeit">${tutoMode ? t('g.quitTuto') : t('g.forfeit')}</button>
+    <button class="btn play" id="setClose">${t('set.resume')}</button></div></div>`;
 }
 
 // ------------------------------------------------------------ entrées
@@ -1349,6 +1352,7 @@ overlay.addEventListener('click', e => {
   if (q('[data-packhero]')) { packHero = q('[data-packhero]')!.dataset.packhero as HeroId; sfx.click(); shop(); return; }
   if (q('[data-buyfin]')) { const [id, f] = q('[data-buyfin]')!.dataset.buyfin!.split(':'); buyFinish(id, f as Finish); return; }
   if (q('#ffNo') || q('#setClose')) { sfx.click(); closeForfeit(); return; }
+  if (q('#setForfeit')) { closeForfeit(); askForfeit(); return; }
   if (q('#ffYes')) { if (!(q('#ffYes') as HTMLButtonElement).disabled) { closeForfeit(); view?.forfeit(); } return; }
   const rtab = q('[data-rtab]');
   if (rtab) { sfx.click(); if (rtab.dataset.rtab === 'board') loadBoard(); ranked(rtab.dataset.rtab as 'board' | 'ladder'); return; }
@@ -1391,7 +1395,7 @@ overlay.addEventListener('click', e => {
   else if (q('[data-avatar]')) { const [hero, skin] = q('[data-avatar]')!.dataset.avatar!.split(':'); profile.avatar = { hero: hero as HeroId, skin: skin || undefined }; saveProfile(profile); syncCosmetics(); sfx.select(); profileScreen(); }
   else if (q('[data-title]')) { profile.title = q('[data-title]')!.dataset.title!; saveProfile(profile); syncCosmetics(); sfx.select(); profileScreen(); }
   else if (q('[data-frame]')) { profile.frame = q('[data-frame]')!.dataset.frame!; saveProfile(profile); syncCosmetics(); sfx.select(); profileScreen(); }
-  else if (q('[data-lang]')) { setLang(q('[data-lang]')!.dataset.lang as Lang); sfx.click(); settings(); }
+  else if (q('[data-lang]')) { setLang(q('[data-lang]')!.dataset.lang as Lang); sfx.click(); if (screen === 'game') { overlay.hidden = true; gameSettings(); } else settings(); }
   else if (q('#mute')) { applyMute(!isMuted()); sfx.click(); menu(); }
   else if (q('#again')) { sfx.lock(); launch(); }
   else if (q('[data-back]') || q('[data-menu]')) { sfx.click(); menu(); }

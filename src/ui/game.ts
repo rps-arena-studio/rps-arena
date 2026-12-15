@@ -7,7 +7,7 @@ import {
 } from '../engine/types';
 import { announce, loadVoices, playVoice, sfx, warmVoices, type VoiceLine } from './audio';
 import { Fx } from './fx';
-import { CARD_ICON, HERO_ICON, ICON_BOLT, ICON_GEAR, ICON_HEART, ICON_SOUND_ON, SYM_ICON } from './icons';
+import { CARD_ICON, HERO_ICON, ICON_BOLT, ICON_GEAR, ICON_HEART, SYM_ICON } from './icons';
 import { Coach, type TutoCtx, type TutoScript } from './tutorial';
 import { cardName, cardText, diffName, fromEngine, hero as heroTxt, keywords, symName, t } from '../i18n';
 import type { OnlineLink } from '../net/match';
@@ -139,10 +139,7 @@ export class GameView {
     stage.innerHTML = this.layout();
     this.fx = new Fx($<HTMLCanvasElement>('#fx', stage), stage);
     this.bind();
-    if (tuto) {
-      this.coach = new Coach(stage, () => this.tutoCtx());
-      $('#forfeitBtn', stage).textContent = t('g.quitTuto');
-    }
+    if (tuto) this.coach = new Coach(stage, () => this.tutoCtx());
   }
 
   private tutoCtx(): TutoCtx {
@@ -413,11 +410,7 @@ export class GameView {
         <div class="rt-seg" id="rtSeg">${Array.from({ length: TIMING.choose + TIMING.reveal }, (_, i) => `<i class="${i < TIMING.choose ? 'c' : 'r'}"></i>`).join('')}</div>
       </div>
       <div class="sd" id="sd"></div>
-      <button class="gear-btn" id="gearBtn" title="${t('g.soundSet')}">${ICON_GEAR}</button>
-      <div class="gear-menu">
-        <button class="side-btn" id="gameSetBtn" title="${t('g.soundSet')}">${ICON_SOUND_ON}</button>
-        <button class="side-btn forfeit-btn" id="forfeitBtn" title="${t('g.forfeitTip')}">${t('g.forfeit')}</button>
-      </div>
+      <button class="gear-btn" id="gameSetBtn" title="${t('set.title')}">${ICON_GEAR}</button>
     </section>
     <button class="ult-orb" id="ultBtn"></button>
     <div class="foe-hand" id="foeHand"></div>
@@ -433,12 +426,6 @@ export class GameView {
 
   private bind() {
     const st = this.stage;
-    // Engrenage : ouvre le petit menu (son, abandon) ; un choix dedans le referme.
-    st.addEventListener('click', e => {
-      const el = e.target as HTMLElement, clock = $('#clock', st);
-      if (el.closest('#gearBtn')) { clock.classList.toggle('menu-open'); sfx.click(); }
-      else if (!el.closest('.gear-menu') || el.closest('button')) clock.classList.remove('menu-open');
-    });
     st.addEventListener('click', e => {
       const el = e.target as HTMLElement;
       if (this.phase !== 'decide') return;
