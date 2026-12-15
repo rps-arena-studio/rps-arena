@@ -33,6 +33,8 @@ export interface MatchResult {
   seconds: number;
   /** La partie s'est terminée au chrono (aucun KO). */
   timeout: boolean;
+  /** Le joueur a abandonné. */
+  forfeit?: boolean;
   stats: { wins: number; losses: number; ties: number; dealt: number; syms: Record<Sym, number> };
 }
 
@@ -83,6 +85,7 @@ export class GameView {
   private bannerTimer: ReturnType<typeof setTimeout> | undefined;
   private stats: MatchResult['stats'] = { wins: 0, losses: 0, ties: 0, dealt: 0, syms: { R: 0, P: 0, S: 0 } };
   private lastTick = -1;
+  private forfeited = false;
   private keyHandler = (e: KeyboardEvent) => this.onKey(e);
 
   constructor(
@@ -92,6 +95,8 @@ export class GameView {
     private diff: Difficulty,
     private onHeat: (h: number) => void,
     private onEnd: (r: MatchResult) => void,
+    /** Deck construit par le joueur (sinon le deck de départ du héros). */
+    private deck?: readonly string[],
   ) {
     stage.innerHTML = this.layout();
     this.fx = new Fx($<HTMLCanvasElement>('#fx', stage), stage);
@@ -101,7 +106,7 @@ export class GameView {
   async start() {
     const seed = (Math.random() * 2 ** 32) >>> 0;
     this.rng = { seed: seed ^ 0x9e3779b9 };
-    this.g = newGame([this.hero, this.foeHero], seed);
+    this.g = newGame([this.hero, this.foeHero], seed, [this.deck]);
     this.onHeat(0);
     // Avant le chrono : face-à-face des héros, mulligan, puis 3, 2, 1, Fight!
     this.stage.classList.add('pregame');
@@ -243,6 +248,14 @@ export class GameView {
     el.hidden = true;
   }
 
+  /** Abandon : défaite immédiate, dans tous les modes. */
+  forfeit() {
+    if (this.phase === 'over' || !this.g) return;
+    this.g.winner = this.foe;
+    this.forfeited = true;
+    this.finish();
+  }
+
   destroy() {
     cancelAnimationFrame(this.raf);
     removeEventListener('keydown', this.keyHandler);
@@ -281,6 +294,7 @@ export class GameView {
       </div>
       <div class="peek" id="preview"></div>
     </section>
+    <button class="forfeit-btn" id="forfeitBtn" title="Abandonner (Échap)">Abandonner</button>
     <section class="hand" id="hand"></section>
     <div class="toast" id="toast"></div>
     <div class="intro" id="intro" hidden></div>
@@ -742,7 +756,7 @@ export class GameView {
     const timeout = this.g.round >= TIMING.rounds && this.g.players.every(p => p.hp > 0);
     this.onEnd({
       winner: this.g.winner!, hero: this.hero, foe: this.foeHero, rounds: this.g.round,
-      seconds: this.g.round * (TIMING.choose + TIMING.reveal), timeout, stats: this.stats,
+      seconds: this.g.round * (TIMING.choose + TIMING.reveal), timeout: timeout && !this.forfeited, forfeit: this.forfeited, stats: this.stats,
     });
   }
 }

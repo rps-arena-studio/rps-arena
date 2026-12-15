@@ -1,11 +1,13 @@
 import './style.css';
 import type { Difficulty } from './engine/ai';
+import { deckProblems } from './engine/engine';
 import { CARDS, HEROES } from './engine/data';
-import { SYM_NAME, type HeroId } from './engine/types';
+import { RULES, SYM_NAME, type CardKind, type HeroId, type Sym } from './engine/types';
+import { canAdd, copies, HERO_IDS, isValid, loadDecks, newDeckId, poolFor, saveDecks, type SavedDeck } from './ui/decks';
 import { isMuted, setMuted, sfx } from './ui/audio';
 import { startBackground } from './ui/background';
 import { cardHTML, GameView, type MatchResult } from './ui/game';
-import { HERO_ICON, SYM_ICON } from './ui/icons';
+import { CARD_ICON, HERO_ICON, SYM_ICON } from './ui/icons';
 
 const stage = document.getElementById('stage')!;
 const overlay = document.getElementById('overlay')!;
@@ -24,44 +26,240 @@ const store = {
   set(k: string, v: string) { try { localStorage.setItem('rps-arena:' + k, v); } catch { /* stockage indisponible */ } },
 };
 
-let hero: HeroId = (store.get('hero') as HeroId) || 'colosse';
-let diff: Difficulty = (store.get('diff') as Difficulty) || 'normal';
-let view: GameView | null = null;
-const HERO_IDS: HeroId[] = ['colosse', 'assassin', 'druide'];
+const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const KIND_NAME: Record<CardKind, string> = { unit: 'Unités', spell: 'Sorts', trap: 'Pièges', relic: 'Reliques' };
+const DIFFS: Difficulty[] = ['facile', 'normal', 'difficile'];
 
-function menu() {
+type Screen = 'title' | 'menu' | 'play' | 'collection' | 'builder' | 'shop' | 'rules' | 'game' | 'end';
+let screen: Screen = 'title';
+let diff: Difficulty = (store.get('diff') as Difficulty) || 'normal';
+let decks = loadDecks();
+let deckId = store.get('deck') || decks[0].id;
+let view: GameView | null = null;
+/** Filtres de la collection. */
+let colKind: CardKind | 'all' = 'all';
+let colHero: HeroId | 'all' = 'all';
+/** Brouillon en cours dans l'atelier (copie : rien n'est sauvegardé avant « Enregistrer »). */
+let draft: SavedDeck | null = null;
+let draftFrom: Screen = 'collection';
+
+const currentDeck = () => decks.find(d => d.id === deckId && isValid(d)) ?? decks.find(isValid) ?? null;
+
+function show(s: Screen, html: string) {
+  screen = s;
+  overlay.hidden = false;
+  overlay.innerHTML = html;
+}
+
+function clearGame() {
   view?.destroy();
   view = null;
   stage.innerHTML = '';
   stage.classList.remove('deciding');
+}
+
+const back = (to = 'menu') => `<button class="btn ghost backbtn" data-go="${to}">← Retour</button>`;
+const soon = `<span class="soon">bientôt</span>`;
+
+// ------------------------------------------------------------ écran titre
+
+function title() {
+  clearGame();
+  show('title', `<div class="title-screen">
+    <div class="tri">${(['R', 'P', 'S'] as Sym[]).map(k => `<div class="tri-sym sym-${k}">${SYM_ICON[k]}</div>`).join('')}</div>
+    <h1 class="logo big"><span class="l-R">Pierre</span><span class="l-P">Feuille</span><span class="l-S">Ciseaux</span></h1>
+    <div class="arena">ARENA</div>
+    <p class="press">Appuie sur une touche</p>
+    <p class="ver">Prototype v0.1</p>
+  </div>`);
+}
+
+// ------------------------------------------------------------ menu principal
+
+function menu() {
+  clearGame();
   const record = JSON.parse(store.get('record') || '{"w":0,"l":0}');
-  overlay.hidden = false;
-  overlay.innerHTML = `
-    <div class="menu">
-      <h1 class="logo"><span class="l-R">Pierre</span><span class="l-P">Feuille</span><span class="l-S">Ciseaux</span><small>ARENA</small></h1>
-      <p class="tag">Duel de lecture en temps réel. Prototype v0.1 contre un bot.</p>
-      <div class="heroes">
-        ${HERO_IDS.map(id => {
-          const h = HEROES[id];
-          return `<button class="herocard tilt sym-${h.sym} ${id === hero ? 'picked' : ''}" data-hero="${id}">
-            <div class="face"><div class="hportrait">${HERO_ICON[id]}</div>
-            <h2>${h.name}</h2><div class="haff">${SYM_ICON[h.sym]} ${SYM_NAME[h.sym]} · ${h.hp} PV</div>
-            <p>${h.passive}</p><p class="hult"><b>${h.ultName}</b> : ${h.ultText}</p></div></button>`;
-        }).join('')}
+  show('menu', `<div class="mainmenu">
+    <h1 class="logo"><span class="l-R">Pierre</span><span class="l-P">Feuille</span><span class="l-S">Ciseaux</span><small>ARENA</small></h1>
+    <div class="blades">
+      <button class="blade sym-R main" data-go="play"><i>${SYM_ICON.R}</i><b>Jouer</b><span>Choisis ton deck et ton mode</span></button>
+      <button class="blade sym-P" data-go="collection"><i>${SYM_ICON.P}</i><b>Collection</b><span>Cartes et decks</span></button>
+      <button class="blade sym-S" data-go="shop"><i>${SYM_ICON.S}</i><b>Boutique</b><span>Paquets de cartes</span>${soon}</button>
+    </div>
+    <div class="row">
+      <button class="btn ghost" data-go="rules">Règles</button>
+      <button class="btn ghost" id="mute">${isMuted() ? 'Son coupé' : 'Son activé'}</button>
+      <button class="btn ghost" data-go="title">Écran titre</button>
+    </div>
+    <p class="record">Bilan contre l'IA : ${record.w} victoires · ${record.l} défaites</p>
+  </div>`);
+}
+
+// ------------------------------------------------------------ jouer : deck puis mode
+
+function symPips(cards: readonly string[]) {
+  const n = { R: 0, P: 0, S: 0 } as Record<Sym, number>;
+  for (const id of cards) { const s = CARDS[id]?.unit?.sym; if (s) n[s]++; }
+  return (['R', 'P', 'S'] as Sym[]).map(k => `<span class="pip sym-${k}">${SYM_ICON[k]}<b>${n[k]}</b></span>`).join('');
+}
+
+function deckTile(d: SavedDeck, picked: boolean, attr: string) {
+  const ok = isValid(d);
+  return `<button class="decktile sym-${HEROES[d.hero].sym} ${picked ? 'picked' : ''} ${ok ? '' : 'invalid'}" ${attr}>
+    <div class="dt-pic">${HERO_ICON[d.hero]}</div>
+    <div class="dt-info"><b>${esc(d.name)}</b><span>${HEROES[d.hero].name} · ${d.cards.length}/${RULES.deckSize}${ok ? '' : ' · incomplet'}</span>
+    <div class="pips">${symPips(d.cards)}</div></div></button>`;
+}
+
+function play() {
+  const cur = currentDeck();
+  show('play', `<div class="screen play-screen">
+    <header>${back()}<h2>Jouer</h2></header>
+    <div class="cols">
+      <section class="pickdeck">
+        <h3>1. Ton deck</h3>
+        <div class="decklist">${decks.map(d => deckTile(d, d.id === cur?.id, isValid(d) ? `data-pick="${d.id}"` : `data-edit="${d.id}" title="Deck incomplet : clique pour le terminer"`)).join('')}</div>
+        <button class="btn ghost" data-go="collection">Gérer mes decks</button>
+      </section>
+      <section class="modes">
+        <h3>2. Le mode</h3>
+        <div class="mode on sym-P">
+          <div class="m-head"><b>Contre l'IA</b><span>Entraîne ta lecture contre un bot.</span></div>
+          <div class="diff">${DIFFS.map(x => `<button data-diff="${x}" class="${x === diff ? 'on' : ''}">${x}</button>`).join('')}</div>
+          <button class="btn play" id="launch" ${cur ? '' : 'disabled'}>Lancer</button>
+        </div>
+        <div class="mode off"><div class="m-head"><b>Partie rapide</b><span>Contre un joueur, sans enjeu.</span></div>${soon}</div>
+        <div class="mode off"><div class="m-head"><b>Classé</b><span>Grimpe les rangs, saison après saison.</span></div>${soon}</div>
+      </section>
+    </div>
+  </div>`);
+}
+
+function launch() {
+  const d = currentDeck();
+  if (!d) return;
+  clearGame();
+  screen = 'game';
+  overlay.hidden = true;
+  overlay.innerHTML = '';
+  const others = HERO_IDS.filter(h => h !== d.hero);
+  const foe = Math.random() < 0.25 ? d.hero : others[Math.floor(Math.random() * others.length)];
+  view = new GameView(stage, d.hero, foe, diff, h => bg.setHeat(h), end, d.cards);
+  void view.start();
+}
+
+// ------------------------------------------------------------ collection
+
+function collection(tab: 'cards' | 'decks' = 'cards') {
+  const cards = Object.values(CARDS)
+    .filter(c => (colKind === 'all' || c.kind === colKind) && (colHero === 'all' || !c.hero || c.hero === colHero))
+    .sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name));
+  const chip = (attr: string, on: boolean, label: string) => `<button class="fchip ${on ? 'on' : ''}" ${attr}>${label}</button>`;
+  const body = tab === 'cards'
+    ? `<div class="filters">
+        ${chip('data-kind="all"', colKind === 'all', 'Tout')}${(Object.keys(KIND_NAME) as CardKind[]).map(k => chip(`data-kind="${k}"`, colKind === k, KIND_NAME[k])).join('')}
+        <i class="sep"></i>
+        ${chip('data-chero="all"', colHero === 'all', 'Tous héros')}${HERO_IDS.map(h => chip(`data-chero="${h}"`, colHero === h, HEROES[h].name)).join('')}
       </div>
-      <div class="row">
-        <div class="diff">${(['facile', 'normal', 'difficile'] as Difficulty[]).map(d => `<button data-diff="${d}" class="${d === diff ? 'on' : ''}">${d}</button>`).join('')}</div>
-        <button class="btn play" id="play">Jouer</button>
-        <button class="btn ghost" id="rules">Règles</button>
-        <button class="btn ghost" id="deck">Deck</button>
-        <button class="btn ghost" id="mute">${isMuted() ? 'Son coupé' : 'Son activé'}</button>
-      </div>
-      <p class="record">Bilan : ${record.w} victoires · ${record.l} défaites</p>
-    </div>`;
+      <div class="colgrid">${cards.map(c => cardHTML(c.id, c.hero ? 'hero-card' : '')).join('') || '<p class="hint">Aucune carte.</p>'}</div>
+      <p class="hint">${Object.keys(CARDS).length} cartes. Les paquets arriveront avec la boutique : pour l'instant tout est débloqué.</p>`
+    : `<div class="decklist wide">${decks.map(d => deckTile(d, false, `data-edit="${d.id}"`)).join('')}
+        <button class="decktile newdeck" data-newdeck><div class="dt-pic">+</div><div class="dt-info"><b>Nouveau deck</b><span>Choisis un héros</span></div></button></div>`;
+  show('collection', `<div class="screen collection-screen">
+    <header>${back()}<h2>Collection</h2>
+      <nav class="tabs"><button class="${tab === 'cards' ? 'on' : ''}" data-tab="cards">Cartes</button><button class="${tab === 'decks' ? 'on' : ''}" data-tab="decks">Mes decks</button></nav>
+    </header>${body}</div>`);
+}
+
+function heroPick() {
+  show('collection', `<div class="panel heropick"><h2>Nouveau deck : quel héros ?</h2>
+    <div class="heroes">${HERO_IDS.map(id => {
+      const h = HEROES[id];
+      return `<button class="herocard tilt sym-${h.sym}" data-newhero="${id}">
+        <div class="face"><div class="hportrait">${HERO_ICON[id]}</div>
+        <h2>${h.name}</h2><div class="haff">${SYM_ICON[h.sym]} ${SYM_NAME[h.sym]} · ${h.hp} PV</div>
+        <p>${h.passive}</p><p class="hult"><b>${h.ultName}</b> : ${h.ultText}</p></div></button>`;
+    }).join('')}</div>
+    <button class="btn ghost" data-tab="decks">Annuler</button></div>`);
+}
+
+// ------------------------------------------------------------ atelier (deck builder)
+
+function openBuilder(d: SavedDeck, from: Screen) {
+  draft = { ...d, cards: [...d.cards] };
+  draftFrom = from;
+  builder();
+}
+
+function builder() {
+  const d = draft!;
+  const h = HEROES[d.hero];
+  const pool = poolFor(d.hero);
+  const problems = deckProblems(d.hero, d.cards);
+  const unique = [...new Set(d.cards)].sort((a, b) => CARDS[a].cost - CARDS[b].cost || CARDS[a].name.localeCompare(CARDS[b].name));
+  const curve = [1, 2, 3, 4, 5].map(c => d.cards.filter(id => Math.min(5, CARDS[id].cost) === c).length);
+  const maxC = Math.max(4, ...curve);
+  const slots = Array.from({ length: RULES.deckSize }, (_, i) => `<i class="${i < d.cards.length ? 'full' : ''}"></i>`).join('');
+  const exists = decks.some(x => x.id === d.id);
+  show('builder', `<div class="screen builder sym-${h.sym}">
+    <header>${back('builder-back')}<h2>Atelier</h2><span class="b-herolabel">${SYM_ICON[h.sym]}${h.name}</span></header>
+    <div class="b-cols">
+      <section class="b-pool">
+        <p class="hint">Glisse une carte dans ton deck, ou clique-la (${RULES.maxCopies} exemplaires max). Clic droit ou glisser hors du deck pour retirer.</p>
+        <div class="poolgrid">${pool.map(c => {
+          const n = copies(d.cards, c.id);
+          return `<div class="poolcard ${n ? 'has' : ''} ${canAdd(d, c.id) ? '' : 'maxed'}" data-add="${c.id}" draggable="${canAdd(d, c.id)}">
+            ${cardHTML(c.id, c.hero ? 'hero-card' : '')}<span class="ncopies">${n}/${RULES.maxCopies}</span></div>`;
+        }).join('')}</div>
+      </section>
+      <aside class="b-deck" data-drop><div class="b-preview" hidden></div>
+        <div class="b-hero"><div class="dt-pic">${HERO_ICON[d.hero]}</div>
+          <input id="deckname" maxlength="24" value="${esc(d.name)}" aria-label="Nom du deck" /></div>
+        <div class="slots" title="${d.cards.length} / ${RULES.deckSize} cartes">${slots}<b>${d.cards.length}/${RULES.deckSize}</b></div>
+        <ul class="b-list">${unique.map(id => {
+          const c = CARDS[id];
+          return `<li class="k-${c.kind} ${c.unit?.sym ? 'sym-' + c.unit.sym : ''}" data-remove="${id}" draggable="true">
+            <span class="lc">${c.cost}</span><span class="li">${CARD_ICON[id] ?? ''}</span><span class="ln">${esc(c.name)}</span><span class="lx">×${copies(d.cards, id)}</span></li>`;
+        }).join('') || '<li class="empty">Deck vide : pioche dans les cartes à gauche.</li>'}</ul>
+        <div class="b-stats">
+          <div class="curve"><small>Énergie</small>${curve.map((n, i) => `<div><i style="height:${(n / maxC) * 100}%"></i><b>${n}</b><span>${i + 1}${i === 4 ? '+' : ''}</span></div>`).join('')}</div>
+          <div class="reveal"><small>Unités par symbole</small><div class="pips">${symPips(d.cards)}</div>
+            <p>Ton plateau est public : il annonce tes symboles préférés.</p></div>
+        </div>
+        <p class="problems ${problems.length ? 'bad' : ''}">${problems.length ? esc(problems[0]) : 'Deck prêt à jouer.'}</p>
+        <div class="row tight">
+          <button class="btn play" id="savedeck" ${problems.length ? 'disabled' : ''}>Enregistrer</button>
+          ${exists && decks.length > 1 ? '<button class="btn ghost danger" id="deldeck">Supprimer</button>' : ''}
+        </div>
+      </aside>
+    </div></div>`);
+}
+
+function saveDraft() {
+  if (!draft || deckProblems(draft.hero, draft.cards).length) return;
+  draft.name = draft.name.trim() || `Deck ${HEROES[draft.hero].name}`;
+  const i = decks.findIndex(x => x.id === draft!.id);
+  if (i >= 0) decks[i] = draft; else decks.push(draft);
+  saveDecks(decks);
+  deckId = draft.id;
+  store.set('deck', deckId);
+  sfx.lock();
+  leaveBuilder();
+}
+
+function leaveBuilder() {
+  draft = null;
+  if (draftFrom === 'play') play(); else collection('decks');
+}
+
+function shop() {
+  show('shop', `<div class="screen shop-screen"><header>${back()}<h2>Boutique</h2></header>
+    <div class="shop-soon"><div class="crate">?</div><h3>Bientôt</h3>
+    <p>Ici tu ouvriras des paquets de cartes. Rien n'est à vendre pour l'instant : toutes les cartes sont débloquées.</p></div></div>`);
 }
 
 function rules() {
-  overlay.innerHTML = `<div class="panel rules">
+  show('rules', `<div class="panel rules">
     <h2>Les règles en 30 secondes</h2>
     <ol>
       <li><b>Avant le combat</b> : tu vois le héros adverse, puis tu peux remplacer les cartes de ta main de départ (elles repartent dans le deck). Ensuite 3, 2, 1, Fight!</li>
@@ -74,23 +272,7 @@ function rules() {
       <li><b>Mort subite</b> sur les 3 dernières manches : dégâts ×1,5 puis +10 % par manche, soins divisés par 2. <b>À 0:00</b> sans KO, le héros qui a le moins de PV perd (match nul à égalité).</li>
     </ol>
     <p class="hint">Les derniers symboles de l'adversaire sont affichés à côté de son portrait : c'est là que se gagne la partie.</p>
-    <button class="btn play" data-back>Compris</button></div>`;
-}
-
-function deck() {
-  const h = HEROES[hero];
-  overlay.innerHTML = `<div class="panel deckview"><h2>Deck de ${h.name} (12 cartes)</h2>
-    <div class="deckgrid">${h.deck.map(id => cardHTML(id, CARDS[id].hero ? 'hero-card' : '')).join('')}</div>
-    <button class="btn play" data-back>Retour</button></div>`;
-}
-
-function start() {
-  overlay.hidden = true;
-  overlay.innerHTML = '';
-  const others = HERO_IDS.filter(h => h !== hero);
-  const foe = Math.random() < 0.25 ? hero : others[Math.floor(Math.random() * others.length)];
-  view = new GameView(stage, hero, foe, diff, h => bg.setHeat(h), end);
-  void view.start();
+    <button class="btn play" data-back>Compris</button></div>`);
 }
 
 function end(r: MatchResult) {
@@ -101,10 +283,11 @@ function end(r: MatchResult) {
   const s = r.stats;
   const total = Math.max(1, s.syms.R + s.syms.P + s.syms.S);
   setTimeout(() => {
+    screen = 'end';
     overlay.hidden = false;
     overlay.innerHTML = `<div class="panel end ${won ? 'won' : r.winner === 'draw' ? 'draw' : 'lost'}">
-      <h2>${won ? 'Victoire' : r.winner === 'draw' ? 'Égalité parfaite' : 'Défaite'}</h2>
-      <p>${HEROES[r.hero].name} contre ${HEROES[r.foe].name} · ${r.timeout ? 'fin du chrono, aux PV' : `KO à la manche ${r.rounds}, ${Math.floor(r.seconds / 60)}:${String(r.seconds % 60).padStart(2, '0')} de jeu`}</p>
+      <h2>${won ? 'Victoire' : r.winner === 'draw' ? 'Égalité parfaite' : r.forfeit ? 'Abandon' : 'Défaite'}</h2>
+      <p>${HEROES[r.hero].name} contre ${HEROES[r.foe].name} · ${r.forfeit ? `abandon à la manche ${r.rounds}` : r.timeout ? 'fin du chrono, aux PV' : `KO à la manche ${r.rounds}, ${Math.floor(r.seconds / 60)}:${String(r.seconds % 60).padStart(2, '0')} de jeu`}</p>
       <div class="stats">
         <div><b>${s.wins}</b><span>duels gagnés</span></div>
         <div><b>${s.ties}</b><span>égalités</span></div>
@@ -119,18 +302,142 @@ function end(r: MatchResult) {
   }, 600);
 }
 
+
+// ------------------------------------------------------------ abandon (tous les modes)
+
+let ffTimer = 0;
+/** Demande confirmation. La partie continue pendant ce temps (en ligne, on ne pourra pas la mettre en pause). */
+function askForfeit() {
+  if (screen !== 'game' || !view || !overlay.hidden) return;
+  sfx.click();
+  overlay.hidden = false;
+  overlay.innerHTML = `<div class="panel confirm">
+    <h2>Voulez-vous vraiment abandonner ?</h2>
+    <p>La partie compte comme une défaite. Le chrono continue pendant que tu réfléchis.</p>
+    <div class="row"><button class="btn ghost" id="ffNo">Non, je reste</button>
+    <button class="btn danger" id="ffYes" disabled>Oui <b class="ffn">2</b></button></div></div>`;
+  let n = 2;
+  clearInterval(ffTimer);
+  ffTimer = window.setInterval(() => {
+    const yes = overlay.querySelector<HTMLButtonElement>('#ffYes');
+    if (!yes) { clearInterval(ffTimer); return; }
+    n--;
+    if (n > 0) { yes.querySelector('.ffn')!.textContent = String(n); sfx.tick(); }
+    else { clearInterval(ffTimer); yes.disabled = false; yes.textContent = 'Oui, abandonner'; yes.classList.add('armed'); sfx.trap(); }
+  }, 1000);
+}
+
+function closeForfeit() {
+  clearInterval(ffTimer);
+  if (screen !== 'game') return;
+  overlay.hidden = true;
+  overlay.innerHTML = '';
+}
+
+stage.addEventListener('click', e => { if ((e.target as HTMLElement).closest('#forfeitBtn')) askForfeit(); });
+
+// ------------------------------------------------------------ entrées
+
+function go(to: string) {
+  sfx.click();
+  if (to === 'title') title();
+  else if (to === 'menu') menu();
+  else if (to === 'play') play();
+  else if (to === 'collection') collection();
+  else if (to === 'shop') shop();
+  else if (to === 'rules') rules();
+  else if (to === 'builder-back') leaveBuilder();
+}
+
 overlay.addEventListener('click', e => {
   const el = e.target as HTMLElement;
-  const h = el.closest<HTMLElement>('[data-hero]');
-  const d = el.closest<HTMLElement>('[data-diff]');
-  if (h) { hero = h.dataset.hero as HeroId; store.set('hero', hero); sfx.select(); menu(); }
-  else if (d) { diff = d.dataset.diff as Difficulty; store.set('diff', diff); sfx.click(); menu(); }
-  else if (el.closest('#play') || el.closest('#again')) { sfx.lock(); start(); }
-  else if (el.closest('#rules')) { sfx.click(); rules(); }
-  else if (el.closest('#deck')) { sfx.click(); deck(); }
-  else if (el.closest('#mute')) { setMuted(!isMuted()); menu(); }
-  else if (el.closest('[data-back]') || el.closest('[data-menu]')) { sfx.click(); menu(); }
+  const q = (s: string) => el.closest<HTMLElement>(s);
+  if (screen === 'title') { enterFromTitle(); return; }
+  const btn = q('[data-go]'), pick = q('[data-pick]'), edit = q('[data-edit]'), dif = q('[data-diff]');
+  const tab = q('[data-tab]'), kind = q('[data-kind]'), ch = q('[data-chero]'), nh = q('[data-newhero]');
+  const add = q('[data-add]'), rem = q('[data-remove]');
+  if (q('#ffNo')) { sfx.click(); closeForfeit(); return; }
+  if (q('#ffYes')) { if (!(q('#ffYes') as HTMLButtonElement).disabled) { closeForfeit(); view?.forfeit(); } return; }
+  if (btn) go(btn.dataset.go!);
+  else if (pick) { deckId = pick.dataset.pick!; store.set('deck', deckId); sfx.select(); play(); }
+  else if (edit) { const d = decks.find(x => x.id === edit.dataset.edit); if (d) { sfx.click(); openBuilder(d, screen); } }
+  else if (dif) { diff = dif.dataset.diff as Difficulty; store.set('diff', diff); sfx.click(); play(); }
+  else if (q('#launch')) { sfx.lock(); launch(); }
+  else if (tab) { sfx.click(); collection(tab.dataset.tab as 'cards' | 'decks'); }
+  else if (kind) { colKind = kind.dataset.kind as CardKind | 'all'; sfx.click(); collection('cards'); }
+  else if (ch) { colHero = ch.dataset.chero as HeroId | 'all'; sfx.click(); collection('cards'); }
+  else if (q('[data-newdeck]')) { sfx.click(); heroPick(); }
+  else if (nh) { const hero = nh.dataset.newhero as HeroId; sfx.select(); openBuilder({ id: newDeckId(), name: "Nouveau deck", hero, cards: [] }, 'collection'); }
+  else if (add && draft) { const id = add.dataset.add!; if (canAdd(draft, id)) { draft.cards.push(id); sfx.select(); builder(); } }
+  else if (rem && draft) { const i = draft.cards.indexOf(rem.dataset.remove!); if (i >= 0) { draft.cards.splice(i, 1); sfx.click(); builder(); } }
+  else if (q('#savedeck')) saveDraft();
+  else if (q('#deldeck') && draft) {
+    decks = decks.filter(x => x.id !== draft!.id);
+    saveDecks(decks);
+    sfx.click(); leaveBuilder();
+  }
+  else if (q('#mute')) { setMuted(!isMuted()); menu(); }
+  else if (q('#again')) { sfx.lock(); launch(); }
+  else if (q('[data-back]') || q('[data-menu]')) { sfx.click(); menu(); }
 });
+
+overlay.addEventListener('contextmenu', e => {
+  const rem = (e.target as HTMLElement).closest<HTMLElement>('[data-add]');
+  if (!rem || !draft) return;
+  e.preventDefault();
+  const i = draft.cards.lastIndexOf(rem.dataset.add!);
+  if (i >= 0) { draft.cards.splice(i, 1); sfx.click(); builder(); }
+});
+
+// ---- atelier : glisser-déposer et aperçu de carte au survol de la liste
+let dragging: { id: string; from: 'pool' | 'deck' } | null = null;
+overlay.addEventListener('dragstart', e => {
+  const el = e.target as HTMLElement;
+  const pool = el.closest<HTMLElement>('[data-add]'), row = el.closest<HTMLElement>('[data-remove]');
+  if (!draft || (!pool && !row)) return;
+  dragging = pool ? { id: pool.dataset.add!, from: 'pool' } : { id: row!.dataset.remove!, from: 'deck' };
+  e.dataTransfer?.setData('text/plain', dragging.id);
+  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+  hidePreview();
+  if (dragging.from === 'pool') overlay.querySelector('.b-deck')?.classList.add('dropzone');
+});
+overlay.addEventListener('dragend', () => { dragging = null; overlay.querySelector('.b-deck')?.classList.remove('dropzone', 'over'); });
+overlay.addEventListener('dragover', e => {
+  if (!dragging) return;
+  const inDeck = !!(e.target as HTMLElement).closest('[data-drop]');
+  // Depuis la réserve : on dépose dans le deck. Depuis le deck : on dépose n'importe où ailleurs pour retirer.
+  if (inDeck === (dragging.from === 'pool')) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'; }
+  overlay.querySelector('.b-deck')?.classList.toggle('over', inDeck && dragging.from === 'pool');
+});
+overlay.addEventListener('drop', e => {
+  if (!dragging || !draft) return;
+  e.preventDefault();
+  const { id, from } = dragging;
+  dragging = null;
+  if (from === 'pool' && canAdd(draft, id)) { draft.cards.push(id); sfx.select(); }
+  else if (from === 'deck') { const i = draft.cards.lastIndexOf(id); if (i >= 0) { draft.cards.splice(i, 1); sfx.click(); } }
+  builder();
+});
+
+function hidePreview() { const p = overlay.querySelector<HTMLElement>('.b-preview'); if (p) p.hidden = true; }
+overlay.addEventListener('mouseover', e => {
+  const row = (e.target as HTMLElement).closest<HTMLElement>('.b-list [data-remove]');
+  const prev = overlay.querySelector<HTMLElement>('.b-preview');
+  if (!prev) return;
+  if (!row || dragging) { prev.hidden = true; return; }
+  if (prev.dataset.id !== row.dataset.remove) { prev.innerHTML = cardHTML(row.dataset.remove!); prev.dataset.id = row.dataset.remove; }
+  prev.hidden = false;
+  // Aligne la carte sur la ligne survolée (coordonnées de la scène, avant mise à l'échelle).
+  const list = row.parentElement!;
+  const top = list.offsetTop + row.offsetTop - list.scrollTop + row.offsetHeight / 2 - prev.offsetHeight / 2;
+  prev.style.top = `${Math.max(0, Math.min(top, (prev.parentElement!.clientHeight) - prev.offsetHeight))}px`;
+});
+
+overlay.addEventListener('input', e => {
+  const el = e.target as HTMLInputElement;
+  if (el.id === 'deckname' && draft) draft.name = el.value;
+});
+
 overlay.addEventListener('pointermove', e => {
   const el = (e.target as HTMLElement).closest<HTMLElement>('.tilt');
   if (!el) return;
@@ -139,4 +446,19 @@ overlay.addEventListener('pointermove', e => {
   el.style.setProperty('--rx', `${-((e.clientY - r.top) / r.height - 0.5) * 18}deg`);
 });
 
-menu();
+function enterFromTitle() {
+  sfx.jingle();
+  overlay.firstElementChild?.classList.add('leaving');
+  setTimeout(menu, 350);
+  screen = 'menu';
+}
+
+addEventListener('keydown', e => {
+  if (screen === 'title' && !e.repeat) { e.preventDefault(); enterFromTitle(); return; }
+  if (e.key !== 'Escape' || (e.target as HTMLElement).tagName === 'INPUT') return;
+  if (screen === 'game') { overlay.hidden ? askForfeit() : closeForfeit(); return; }
+  if (screen === 'builder') go('builder-back');
+  else if (screen === 'play' || screen === 'collection' || screen === 'shop' || screen === 'rules') go('menu');
+});
+
+title();
