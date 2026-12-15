@@ -4,7 +4,7 @@ import { CARDS, HEROES } from './engine/data';
 import { SYM_NAME, type HeroId } from './engine/types';
 import { isMuted, setMuted, sfx } from './ui/audio';
 import { startBackground } from './ui/background';
-import { cardHTML, GameView, type MatchResult } from './ui/game';
+import { cardHTML, GameView, type MatchResult, type ViewMode } from './ui/game';
 import { HERO_ICON, SYM_ICON } from './ui/icons';
 
 const stage = document.getElementById('stage')!;
@@ -26,6 +26,7 @@ const store = {
 
 let hero: HeroId = (store.get('hero') as HeroId) || 'colosse';
 let diff: Difficulty = (store.get('diff') as Difficulty) || 'normal';
+let mode: ViewMode = store.get('view') === 'arena' ? 'arena' : 'classic';
 let view: GameView | null = null;
 const HERO_IDS: HeroId[] = ['colosse', 'assassin', 'druide'];
 
@@ -33,7 +34,7 @@ function menu() {
   view?.destroy();
   view = null;
   stage.innerHTML = '';
-  stage.classList.remove('deciding');
+  stage.classList.remove('deciding', 'arena', 'pregame');
   const record = JSON.parse(store.get('record') || '{"w":0,"l":0}');
   overlay.hidden = false;
   overlay.innerHTML = `
@@ -51,6 +52,7 @@ function menu() {
       </div>
       <div class="row">
         <div class="diff">${(['facile', 'normal', 'difficile'] as Difficulty[]).map(d => `<button data-diff="${d}" class="${d === diff ? 'on' : ''}">${d}</button>`).join('')}</div>
+        <div class="diff" title="Format d'affichage de la partie">${([['classic', 'Classique'], ['arena', 'Arène']] as const).map(([m, t]) => `<button data-view="${m}" class="${m === mode ? 'on' : ''}">${t}</button>`).join('')}</div>
         <button class="btn play" id="play">Jouer</button>
         <button class="btn ghost" id="rules">Règles</button>
         <button class="btn ghost" id="deck">Deck</button>
@@ -89,7 +91,7 @@ function start() {
   overlay.innerHTML = '';
   const others = HERO_IDS.filter(h => h !== hero);
   const foe = Math.random() < 0.25 ? hero : others[Math.floor(Math.random() * others.length)];
-  view = new GameView(stage, hero, foe, diff, h => bg.setHeat(h), end);
+  view = new GameView(stage, hero, foe, diff, h => bg.setHeat(h), end, mode);
   void view.start();
 }
 
@@ -123,8 +125,10 @@ overlay.addEventListener('click', e => {
   const el = e.target as HTMLElement;
   const h = el.closest<HTMLElement>('[data-hero]');
   const d = el.closest<HTMLElement>('[data-diff]');
+  const v = el.closest<HTMLElement>('[data-view]');
   if (h) { hero = h.dataset.hero as HeroId; store.set('hero', hero); sfx.select(); menu(); }
   else if (d) { diff = d.dataset.diff as Difficulty; store.set('diff', diff); sfx.click(); menu(); }
+  else if (v) { mode = v.dataset.view as ViewMode; store.set('view', mode); sfx.click(); menu(); }
   else if (el.closest('#play') || el.closest('#again')) { sfx.lock(); start(); }
   else if (el.closest('#rules')) { sfx.click(); rules(); }
   else if (el.closest('#deck')) { sfx.click(); deck(); }

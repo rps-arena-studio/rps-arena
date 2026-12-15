@@ -344,3 +344,86 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* ------------------------------------------------------------ vue arène (face-à-face vu de côté)
+   Ton héros à gauche, l'adversaire à droite, 3 unités devant chacun.
+   PV en haut dans les coins, chrono au centre, symboles + main en bas au centre. */
+#stage.arena .a-ground { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(#0000 0 40%, #1b1533aa 40%, #0d0a18dd 100%); }
+#stage.arena .a-ground::before { content: ''; position: absolute; left: 0; right: 0; top: 40%; border-top: 3px solid #3a2f6b; }
+.a-pad { position: absolute; top: 418px; width: 250px; height: 64px; border-radius: 50%;
+  background: radial-gradient(ellipse, #ffffff22, #0000 70%); border: 3px solid #ffffff1c; }
+.a-pad.me { left: 10px; } .a-pad.foe { right: 10px; }
+.a-line { position: absolute; left: 640px; top: 300px; width: 120px; height: 200px; translate: -50% 0; border-radius: 50%;
+  border: 3px dashed #ffffff14; }
+
+#stage.arena .a-hud { top: 12px; bottom: auto; width: 360px; gap: 5px; padding: 8px 10px; }
+#stage.arena .a-hud.me { left: 14px; }
+#stage.arena .a-hud.foe { left: auto; right: 14px; }
+#stage.arena .a-hud.foe .htop { flex-direction: row-reverse; text-align: right; }
+#stage.arena .a-hud.foe .energy, #stage.arena .a-hud.foe .hist { flex-direction: row-reverse; }
+#stage.arena .a-hud.foe .hist small { margin: 0 0 0 auto; }
+#stage.arena .a-hud .portrait { width: 56px; height: 56px; padding: 4px; }
+#stage.arena .a-hud .passive, #stage.arena .a-hud .reticle { display: none; }
+#stage.arena .a-hud .hp { height: 28px; }
+#stage.arena .a-hud .hp span { line-height: 22px; }
+
+#stage.arena .a-clock { position: absolute; left: 640px; top: 12px; translate: -50% 0; width: 220px; padding: 6px; }
+#stage.arena .a-clock .time { font-size: 38px; }
+
+.a-hero { position: absolute; top: 200px; width: 210px; height: 250px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.a-hero.me { left: 30px; }
+.a-hero.foe { right: 30px; cursor: crosshair; }
+.a-fig { width: 176px; height: 176px; border-radius: 50%; padding: 24px; border: 6px solid var(--ink); --c: #7a5cff;
+  background: radial-gradient(circle at 50% 35%, #ffffff40, #0000 60%), var(--c); box-shadow: 0 8px 0 var(--ink), 0 0 30px color-mix(in srgb, var(--c) 50%, #0000);
+  animation: bob 1.1s ease-in-out infinite alternate; }
+.a-fig.sym-R { --c: #a85a22; } .a-fig.sym-P { --c: #26935a; } .a-fig.sym-S { --c: #a8266c; }
+.a-fig .pic { width: 100%; height: 100%; }
+.a-hero.foe .a-fig .pic { transform: scaleX(-1); }
+.a-name { font: 400 16px 'Bungee', sans-serif; text-shadow: 0 2px 0 var(--ink); background: #0008; border-radius: 8px; padding: 1px 10px; }
+.a-hero.targeted .a-fig { box-shadow: 0 8px 0 var(--ink), 0 0 0 5px var(--red), 0 0 30px var(--red); }
+.a-hero .reticle { inset: -6px 10px auto; height: 200px; border-radius: 50%; }
+.a-hero.low .a-fig { animation: pulse .6s infinite alternate; }
+.a-hero.ko .a-fig { filter: grayscale(1) brightness(.5); animation: none; }
+
+.a-units { position: absolute; top: 322px; display: flex; gap: 14px; }
+.a-units.me { left: 252px; }
+.a-units.foe { right: 252px; flex-direction: row-reverse; }
+.a-units.foe .unit:not(.empty) { cursor: crosshair; }
+#stage.arena .unit { width: 108px; height: 136px; }
+#stage.arena .unit .face { gap: 4px; }
+#stage.arena .unit .uart { width: 58px; height: 58px; }
+#stage.arena .unit .ueff { display: none; }
+#stage.arena .unit.empty { background: radial-gradient(ellipse at 50% 90%, #ffffff12, #0000 70%); }
+#stage.arena .unit.resonate .face { box-shadow: 0 5px 0 var(--ink), 0 0 0 3px var(--gold), 0 0 24px var(--gold); }
+
+/* Icône du symbole joué : au-dessus des unités, en haut à droite du héros. */
+.symtag { position: absolute; z-index: 6; width: 44px; height: 44px; border-radius: 50%; padding: 6px; border: 4px solid var(--ink);
+  background: #2a2050; box-shadow: 0 4px 0 var(--ink); pointer-events: none; transition: transform .2s, filter .2s; }
+.unit .symtag { left: 50%; top: -54px; translate: -50% 0; }
+.a-hero .symtag { right: 6px; top: -14px; width: 64px; height: 64px; padding: 9px; }
+.symtag.sym-R { background: linear-gradient(160deg, #a85a22, #4a2816); }
+.symtag.sym-P { background: linear-gradient(160deg, #26935a, #133a24); }
+.symtag.sym-S { background: linear-gradient(160deg, #a8266c, #4a1238); }
+.symtag.preview { opacity: .6; border-style: dashed; }
+.symtag.wait { display: grid; place-items: center; font: 400 22px 'Bungee', sans-serif; color: var(--dim); animation: bob .8s infinite alternate; }
+.a-hero .symtag.wait { font-size: 30px; }
+.symtag.pop { animation: pop .35s cubic-bezier(.3, 1.6, .5, 1); }
+.symtag.win { transform: scale(1.18); box-shadow: 0 4px 0 var(--ink), 0 0 0 3px var(--gold), 0 0 26px var(--gold); }
+.symtag.lose { filter: grayscale(.85) brightness(.6); }
+.symtag.tie { box-shadow: 0 4px 0 var(--ink), 0 0 0 3px #9aa7ff; }
+
+.a-play { position: absolute; top: 118px; width: 110px; height: auto; }
+.a-play.me { left: 508px; } .a-play.foe { left: 662px; }
+.a-slots { display: none; }
+#stage.arena .a-banner { top: 250px; }
+
+#stage.arena .a-syms { left: 486px; top: 570px; gap: 10px; }
+#stage.arena .a-syms .symcard { width: 100px; height: 110px; }
+#stage.arena .a-hand { left: 684px; top: 572px; width: 330px; }
+#stage.arena .a-hand .card { left: calc(var(--i) * (200px / max(1, var(--n) - 1))); }
+#stage.arena .a-peek { position: absolute; left: 24px; top: 500px; width: 200px; height: 214px; }
+#stage.arena .a-peek .card.big { transform: scale(1.1); }
+#stage.arena .a-info { position: absolute; left: auto; right: 22px; top: 610px; bottom: auto; height: auto; width: 250px; text-align: right; align-items: flex-end; }
+#stage.arena .a-trap { left: 660px; top: 530px; }
+#stage.arena .toast { top: 512px; }

@@ -36,6 +36,9 @@ export interface MatchResult {
   stats: { wins: number; losses: number; ties: number; dealt: number; syms: Record<Sym, number> };
 }
 
+/** Format d'affichage : `classic` (plateau vu de dessus) ou `arena` (face-à-face vu de côté). Même moteur. */
+export type ViewMode = 'classic' | 'arena';
+
 interface Selection { sym?: Sym; target: Target; card?: number; trapSym?: Sym; ult: boolean }
 
 export function cardHTML(id: string, extra = '', attrs = '') {
@@ -84,6 +87,11 @@ export class GameView {
   private stats: MatchResult['stats'] = { wins: 0, losses: 0, ties: 0, dealt: 0, syms: { R: 0, P: 0, S: 0 } };
   private lastTick = -1;
   private keyHandler = (e: KeyboardEvent) => this.onKey(e);
+  private arena: boolean;
+  /** Vue arène : symbole révélé de chaque camp (indexé par Side), et issue du duel (undefined = pas encore). */
+  private shown: [Sym | null, Sym | null] = [null, null];
+  private outcome: Side | null | undefined = undefined;
+  private popTags = false;
 
   constructor(
     private stage: HTMLElement,
@@ -92,8 +100,11 @@ export class GameView {
     private diff: Difficulty,
     private onHeat: (h: number) => void,
     private onEnd: (r: MatchResult) => void,
+    mode: ViewMode = 'classic',
   ) {
-    stage.innerHTML = this.layout();
+    this.arena = mode === 'arena';
+    stage.classList.toggle('arena', this.arena);
+    stage.innerHTML = this.arena ? this.arenaLayout() : this.layout();
     this.fx = new Fx($<HTMLCanvasElement>('#fx', stage), stage);
     this.bind();
   }
@@ -292,6 +303,62 @@ export class GameView {
     </div>`;
   }
 
+  /** Vue arène : ton héros à gauche, l'adversaire à droite, 3 emplacements d'unités devant chacun. */
+  private arenaLayout() {
+    const slot = (id: string) => `<div class="slot" id="${id}"><div class="flip"><div class="back"></div><div class="front"></div></div></div>`;
+    return `
+    <canvas id="fx"></canvas>
+    <div class="a-ground"><i class="a-pad me"></i><i class="a-pad foe"></i><i class="a-line"></i></div>
+    <section class="hpanel a-hud me" id="myHud"></section>
+    <section class="hpanel a-hud foe" id="foeHud"></section>
+    <div class="clock a-clock" id="clock">
+      <div class="time" id="time">3:00</div>
+      <div class="round" id="roundNo"></div>
+      <div class="pick"><i id="pickBar"></i></div>
+      <div class="sd" id="sd"></div>
+    </div>
+    <section class="a-hero me" id="myHero"></section>
+    <section class="a-hero foe" id="foeHero"></section>
+    <div class="a-units me" id="myUnits"></div>
+    <div class="a-units foe" id="foeUnits"></div>
+    <div class="a-play me act" id="myPlay"></div>
+    <div class="a-play foe act" id="foePlay"></div>
+    <div class="a-slots">${slot('mySlot')}${slot('foeSlot')}</div>
+    <div class="banner a-banner" id="banner"></div>
+    <section class="syms a-syms" id="syms"></section>
+    <section class="hand a-hand" id="hand"></section>
+    <div class="peek a-peek" id="preview"></div>
+    <div class="foe-hand a-info" id="foeHand"></div>
+    <div class="toast" id="toast"></div>
+    <div class="intro" id="intro" hidden></div>
+    <div class="mull" id="mull" hidden></div>
+    <div class="count" id="count" hidden></div>
+    <div class="trap-pick a-trap" id="trapPick" hidden>
+      <span>Piéger</span>
+      ${SYMS.map(s => `<button data-trap="${s}" class="tp sym-${s}" title="${SYM_NAME[s]}">${SYM_ICON[s]}</button>`).join('')}
+    </div>`;
+  }
+
+  /** Vue arène : icône du symbole au-dessus des unités et en haut à droite du héros. */
+  private symTag(side: Side) {
+    const decide = this.phase === 'decide';
+    const s = this.shown[side] ?? (side === this.me && decide ? this.sel.sym ?? null : null);
+    if (!s) return side === this.foe && decide ? '<div class="symtag wait">?</div>' : '';
+    const res = this.outcome === undefined ? '' : this.outcome === null ? 'tie' : this.outcome === side ? 'win' : 'lose';
+    return `<div class="symtag sym-${s} ${this.shown[side] ? '' : 'preview'} ${res} ${this.popTags ? 'pop' : ''}" title="${SYM_NAME[s]}">${SYM_ICON[s]}</div>`;
+  }
+
+  /** Vue arène : le héros debout sur son estrade (la cible « héros »). */
+  private renderFigure(el: HTMLElement, p: PlayerState, side: Side) {
+    const h = HEROES[p.hero];
+    const targeted = side === this.foe && this.phase === 'decide' && this.sel.target.type === 'hero';
+    el.classList.toggle('targeted', targeted);
+    el.classList.toggle('low', p.hp <= p.maxHp * 0.3);
+    el.classList.toggle('ko', p.hp <= 0);
+    el.innerHTML = `<div class="a-fig sym-${h.sym}"><div class="pic">${HERO_ICON[p.hero]}</div></div>
+      <div class="a-name">${esc(h.name)}</div>${this.symTag(side)}${targeted ? '<div class="reticle"></div>' : ''}`;
+  }
+
   private bind() {
     const st = this.stage;
     st.addEventListener('click', e => {
@@ -299,7 +366,7 @@ export class GameView {
       if (this.phase !== 'decide') return;
       const symBtn = el.closest<HTMLElement>('[data-sym]');
       const cardEl = el.closest<HTMLElement>('[data-hand]');
-      const foeT = el.closest<HTMLElement>('#foeHero, #foeUnits [data-uid]');
+      const foeT = el.closest<HTMLElement>('#foeHero, #foeHud, #foeUnits [data-uid]');
       const trapBtn = el.closest<HTMLElement>('[data-trap]');
       if (trapBtn) {
         this.sel.trapSym = trapBtn.dataset.trap as Sym;
@@ -419,7 +486,8 @@ export class GameView {
 
   private unitHTML(u: Unit, side: Side) {
     const targeted = side === this.foe && this.phase === 'decide' && this.sel.target.type === 'unit' && this.sel.target.uid === u.uid;
-    return `<div class="unit ${u.sym ? 'sym-' + u.sym : 'neutral'} ${targeted ? 'targeted' : ''} ${u.hp < u.maxHp ? 'hurt' : ''}" data-uid="${u.uid}" data-card="${u.defId}">
+    const resonate = this.arena && !!u.sym && this.shown[side] === u.sym;
+    return `<div class="unit ${u.sym ? 'sym-' + u.sym : 'neutral'} ${targeted ? 'targeted' : ''} ${u.hp < u.maxHp ? 'hurt' : ''} ${resonate ? 'resonate' : ''}" data-uid="${u.uid}" data-card="${u.defId}">
       <div class="face">
         <div class="uname">${esc(u.name)}</div>
         <div class="uart">${CARD_ICON[u.defId]}</div>
@@ -427,6 +495,7 @@ export class GameView {
       </div>
       ${u.sym ? `<div class="res" title="Résonance ${SYM_NAME[u.sym]}">${SYM_ICON[u.sym]}</div>` : '<div class="res guard" title="Garde">G</div>'}
       <div class="uhp">${Math.max(0, u.hp)}</div>
+      ${this.arena ? this.symTag(side) : ''}
       ${targeted ? '<div class="reticle"></div>' : ''}</div>`;
   }
 
@@ -439,8 +508,15 @@ export class GameView {
 
   private renderBoard(players: [PlayerState, PlayerState]) {
     const st = this.stage;
-    this.renderHero($('#myHero', st), players[this.me], this.me);
-    this.renderHero($('#foeHero', st), players[this.foe], this.foe);
+    if (this.arena) {
+      this.renderHero($('#myHud', st), players[this.me], this.me);
+      this.renderHero($('#foeHud', st), players[this.foe], this.foe);
+      this.renderFigure($('#myHero', st), players[this.me], this.me);
+      this.renderFigure($('#foeHero', st), players[this.foe], this.foe);
+    } else {
+      this.renderHero($('#myHero', st), players[this.me], this.me);
+      this.renderHero($('#foeHero', st), players[this.foe], this.foe);
+    }
     // Plateau : toujours 3 emplacements par joueur, les vides en pointillés.
     const units = (side: Side) => {
       const us = players[side].units.map(u => this.unitHTML(u, side));
@@ -522,6 +598,8 @@ export class GameView {
   private beginDecision(at: number) {
     this.phase = 'decide';
     this.sel = { target: { type: 'hero' }, ult: false };
+    this.shown = [null, null];
+    this.outcome = undefined;
     // Pas de rattrapage si l'onglet était en arrière-plan : on repart de maintenant.
     this.roundStart = Math.max(at, performance.now() - 200);
     this.lastTick = -1;
@@ -604,7 +682,10 @@ export class GameView {
           this.setSlot('#foeSlot', b, true);
           sfx.reveal();
           this.fx.shake(6);
+          this.shown = [ev.syms[0], ev.syms[1]];
+          this.popTags = true;
           this.renderBoard(snap);
+          this.popTags = false;
           await this.pause(d);
           break;
         }
@@ -638,6 +719,10 @@ export class GameView {
           const w = ev.winner;
           const ms = snap[this.me].history.at(-1)!;
           const fs = snap[this.foe].history.at(-1)!;
+          this.shown[this.me] = ms;
+          this.shown[this.foe] = fs;
+          this.outcome = w;
+          if (this.arena) this.renderBoard(snap);
           if (w === null) {
             this.banner('Égalité', 'tie', 700);
             sfx.tie();
@@ -650,7 +735,7 @@ export class GameView {
             iWin ? sfx.win() : sfx.lose();
             this.setSlot('#mySlot', ms, true, iWin ? 'winner' : 'loser');
             this.setSlot('#foeSlot', fs, true, iWin ? 'loser' : 'winner');
-            const c = this.fx.center($(iWin ? '#mySlot' : '#foeSlot', this.stage));
+            const c = this.fx.center($(this.arena ? (iWin ? '#myHero' : '#foeHero') : (iWin ? '#mySlot' : '#foeSlot'), this.stage));
             this.fx.burst(c.x, c.y, SYM_COLOR[snap[w].history.at(-1)!], 40, 9);
             iWin ? this.stats.wins++ : this.stats.losses++;
           }
