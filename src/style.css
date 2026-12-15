@@ -960,4 +960,4 @@ html, body { cursor: var(--cur); }
 .pf-titles button span { font-size: 11px; color: var(--dim); }
 .pf-titles button.on { border-color: var(--gold); color: var(--gold); }
 .end-unlock { margin: 0 auto 8px; width: fit-content; padding: 4px 14px; background: var(--gold); color: var(--ink); border: 3px solid var(--ink); font: 400 20px 'Jersey 10', sans-serif; }
-.vs-side.ident .vs-who { font: 400 26px 'Jersey 10', sans-serif; color: var(--gold); }
+.vs-side.ident .vs-who { margin-top: -4px; font: 400 26px 'Jersey 10', sans-serif; color: var(--gold); }

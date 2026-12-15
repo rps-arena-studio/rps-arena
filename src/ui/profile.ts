@@ -117,7 +117,10 @@ export const FRAMES: Goal[] = [
   { id: 'prisme', cond: 'allHeroes', target: 10, cur: s => Math.min(...(['colosse', 'assassin', 'druide'] as HeroId[]).map(h => heroWins(h)(s))) },
 ];
 
-export const isUnlocked = (g: Goal, s: ProfileStats) => g.cur(s) >= g.target;
+/** Aperçu de test (VITE_UNLOCK_ALL=1 au build) : tout est débloqué. Jamais activé sur le jeu publié. */
+const UNLOCK_ALL = import.meta.env?.VITE_UNLOCK_ALL === '1';
+
+export const isUnlocked = (g: Goal, s: ProfileStats) => UNLOCK_ALL || g.cur(s) >= g.target;
 
 /** Titre et contour réellement affichables (un choix verrouillé ou inconnu est ignoré). */
 export function shownTitle(p: Profile) { const g = TITLES.find(x => x.id === p.title); return g && isUnlocked(g, p.stats) ? g.id : ''; }

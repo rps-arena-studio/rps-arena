@@ -160,8 +160,8 @@ export class GameView {
       const h = HEROES[id], ht = heroTxt(id), me = cls === 'me' ? this.ident : undefined;
       return `<div class="vs-side ${cls} sym-${h.sym}${me ? ' ident' : ''}">
         <div class="vs-pic${me ? ` av fr-${me.frame}` : ''}">${me ? me.pic : cls === 'me' && this.myPic ? this.myPic : HERO_ICON[id]}</div>
-        <div class="vs-who">${me ? esc(me.title) || '&nbsp;' : who}</div>
-        <div class="vs-name">${esc(me ? me.name : ht.name)}</div>
+        ${me ? `<div class="vs-name">${esc(me.name)}</div><div class="vs-who">${esc(me.title) || '&nbsp;'}</div>`
+          : `<div class="vs-who">${who}</div><div class="vs-name">${esc(ht.name)}</div>`}
         <div class="vs-aff">${me ? `${esc(ht.name)} · ` : ''}${SYM_ICON[h.sym]}${symName(h.sym)} · ${t('hp', { hp: h.hp })}</div>
       </div>`;
     };
