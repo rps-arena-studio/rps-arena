@@ -75,6 +75,78 @@ function thump(dur: number, vol = 0.12, freq = 500) {
   s.start();
 }
 
+/** Souffle dont la couleur glisse d'une fréquence à l'autre (déchirure, envol). */
+function sweep(dur: number, f0: number, f1: number, vol = 0.1, q = 1.2) {
+  const a = ac();
+  if (!a || !bus) return;
+  const buf = a.createBuffer(1, Math.floor(a.sampleRate * dur), a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / d.length);
+  const s = a.createBufferSource();
+  const f = a.createBiquadFilter();
+  f.type = 'bandpass';
+  f.Q.value = q;
+  f.frequency.setValueAtTime(f0, a.currentTime);
+  f.frequency.exponentialRampToValueAtTime(f1, a.currentTime + dur);
+  const g = a.createGain();
+  g.gain.value = vol;
+  s.buffer = buf;
+  s.connect(f).connect(g).connect(bus);
+  s.start();
+}
+
+/** Gamme pentatonique : chaque carte retournée monte d'un cran (effet « combo »). */
+const PENTA = [0, 2, 4, 7, 9];
+const pentaHz = (k: number, base = 392) => base * 2 ** ((PENTA[k % 5] + 12 * Math.floor(k / 5)) / 12);
+
+/** Sons de l'ouverture des paquets. */
+export const pk = {
+  /** Le paquet tombe sur la table. */
+  land: () => { thump(0.22, 0.22, 260); note(82, 0.25, { vol: 0.12, slide: -20 }); },
+  /** Un cran de déchirure (p de 0 à 1 : plus on avance, plus c'est aigu). */
+  tear: (p: number) => { sweep(0.05, 1400 + p * 2600, 2200 + p * 3200, 0.16, 2); },
+  /** Le haut du paquet arraché. */
+  rip: () => { sweep(0.32, 900, 5200, 0.3, 0.8); thump(0.3, 0.2, 900); },
+  /** La lumière sort du paquet. */
+  burst: (tier: number) => {
+    thump(0.45, 0.26, 240); note(65, 0.6, { vol: 0.14, slide: -15 });
+    const ch = tier >= 3 ? [523, 659, 784, 1046, 1318] : tier >= 2 ? [523, 659, 784, 1046] : [523, 659, 784];
+    ch.forEach((f, i) => note(f, 0.5, { type: 'triangle', vol: 0.05, delay: 0.05 + i * 0.04 }));
+  },
+  /** Une carte se pose (i : rang dans la donne). */
+  deal: (i: number) => { sweep(0.09, 600, 2400, 0.06, 1); note(pentaHz(i, 784), 0.05, { type: 'square', vol: 0.018, delay: 0.05 }); },
+  /** Survol d'une carte face cachée. */
+  hover: () => note(1568, 0.03, { type: 'square', vol: 0.012 }),
+  /** Retournement : note qui monte à chaque carte. */
+  flip: (k: number, rank: number) => {
+    sweep(0.12, 2600, 700, 0.07, 1);
+    const f = pentaHz(k + rank * 2);
+    note(f, 0.22, { type: 'square', vol: 0.03, delay: 0.04 });
+    note(f * 2, 0.3, { type: 'triangle', vol: 0.04, delay: 0.04 });
+  },
+  /** Montée de suspense avant une carte rare (dur en secondes). */
+  riser: (dur: number, rank: number) => {
+    note(180, dur, { type: 'sawtooth', vol: 0.025, slide: rank >= 3 ? 1400 : 700, attack: dur * 0.8 });
+    note(270, dur, { type: 'square', vol: 0.015, slide: rank >= 3 ? 2000 : 900, attack: dur * 0.8 });
+    sweep(dur, 300, rank >= 3 ? 6000 : 3500, 0.07, 3);
+  },
+  /** Battement de cœur (pendant le suspense Full art). */
+  beat: () => { thump(0.12, 0.2, 160); thump(0.1, 0.14, 160); },
+  /** Éclat d'une finition rare. */
+  sparkle: (rank: number) => {
+    const n = rank >= 3 ? 8 : rank >= 2 ? 6 : 4;
+    for (let i = 0; i < n; i++) note(pentaHz(i + 5, 784), 0.18, { type: 'triangle', vol: 0.035, delay: i * 0.045 });
+    if (rank >= 2) chord(rank >= 3 ? [262, 392, 523, 659, 784] : [392, 523, 659], 0.8, 0.045, 0.02);
+    if (rank >= 3) { thump(0.7, 0.3, 300); note(55, 1, { vol: 0.16, slide: -10 }); }
+  },
+  /** Tampon « Nouveau ». */
+  stamp: () => { thump(0.08, 0.16, 700); note(988, 0.12, { type: 'square', vol: 0.025 }); },
+  /** Une pièce rendue (doublon). */
+  coin: (i = 0) => { note(1976 + i * 40, 0.05, { type: 'square', vol: 0.02 }); note(2637 + i * 40, 0.14, { type: 'square', vol: 0.02, delay: 0.05 }); },
+  /** Bilan qui s'affiche. */
+  done: () => chord([523, 659, 784, 1046], 0.5, 0.05, 0.06),
+};
+
 // Voix d'annonceur (CC0, Kenney « Voiceover Pack: Fighter », voir src/assets/announcer/SOURCE.md).
 import v1 from '../assets/announcer/1.mp3?inline';
 import v2 from '../assets/announcer/2.mp3?inline';

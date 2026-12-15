@@ -1,11 +1,12 @@
 // Particules, nombres flottants et secousses d'écran.
-interface P { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; color: string }
+interface P { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; color: string; g: number; drag: number; spin?: number }
 
 export class Fx {
   private ctx: CanvasRenderingContext2D;
   private parts: P[] = [];
   private shakeAmt = 0;
   private alive = true;
+  private dirty = false;
 
   constructor(canvas: HTMLCanvasElement, private stage: HTMLElement) {
     this.ctx = canvas.getContext('2d')!;
@@ -28,7 +29,27 @@ export class Fx {
       const a = Math.random() * Math.PI * 2;
       const v = speed * (0.4 + Math.random());
       const max = 30 + Math.random() * 30;
-      this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2, life: max, max, size: 4 + Math.random() * 6, color });
+      this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2, life: max, max, size: 4 + Math.random() * 6, color, g: 0.25, drag: 0.97 });
+    }
+  }
+
+  /** Confettis : tombent lentement en voletant (couleurs tirées au hasard). */
+  confetti(x: number, y: number, colors: string[], n = 40, spread = 9) {
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
+      const v = spread * (0.5 + Math.random());
+      const max = 90 + Math.random() * 60;
+      this.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: max, max, size: 5 + Math.random() * 5,
+        color: colors[Math.floor(Math.random() * colors.length)], g: 0.12, drag: 0.95, spin: Math.random() * 6 });
+    }
+  }
+
+  /** Pluie de confettis depuis le haut de l'écran. */
+  rain(colors: string[], n = 80) {
+    for (let i = 0; i < n; i++) {
+      const max = 140 + Math.random() * 80;
+      this.parts.push({ x: Math.random() * 1280, y: -20 - Math.random() * 200, vx: (Math.random() - 0.5) * 2, vy: 2 + Math.random() * 3, life: max, max,
+        size: 5 + Math.random() * 5, color: colors[Math.floor(Math.random() * colors.length)], g: 0.03, drag: 0.995, spin: Math.random() * 6 });
     }
   }
 
@@ -49,14 +70,21 @@ export class Fx {
 
   private tick() {
     const c = this.ctx;
-    c.clearRect(0, 0, 1280, 720);
-    for (const p of this.parts) {
-      p.x += p.vx; p.y += p.vy; p.vy += 0.25; p.vx *= 0.97; p.life--;
-      const s = p.size * (p.life / p.max);
-      c.fillStyle = p.color;
-      c.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), Math.ceil(s), Math.ceil(s));
+    // Rien à dessiner : on ne retouche pas le canevas (économise le GPU quand tout est calme).
+    if (this.parts.length || this.dirty) {
+      c.clearRect(0, 0, 1280, 720);
+      this.dirty = this.parts.length > 0;
     }
-    this.parts = this.parts.filter(p => p.life > 0);
+    for (const p of this.parts) {
+      p.x += p.vx; p.y += p.vy; p.vy += p.g; p.vx *= p.drag; p.life--;
+      const k = p.life / p.max;
+      // Confettis : ils rétrécissent d'un côté puis de l'autre, comme un papier qui tourne.
+      const w = p.spin ? p.size * Math.abs(Math.cos(p.life * 0.15 + p.spin)) + 1 : p.size * k;
+      const h = p.spin ? p.size * (k < 0.2 ? k * 5 : 1) : p.size * k;
+      c.fillStyle = p.color;
+      c.fillRect(Math.round(p.x - w / 2), Math.round(p.y - h / 2), Math.ceil(w), Math.ceil(h));
+    }
+    this.parts = this.parts.filter(p => p.life > 0 && p.y < 760);
     if (this.shakeAmt > 0.3) {
       const a = this.shakeAmt;
       this.stage.style.setProperty('--sx', `${(Math.random() - 0.5) * a}px`);
