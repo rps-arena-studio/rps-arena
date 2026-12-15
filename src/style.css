@@ -1046,3 +1046,13 @@ i.dot.menu { background: #41e08a; box-shadow: 0 0 10px #41e08a; }
 .end-rating span .ico { width: 30px; height: 30px; }
 .end-rating .up { color: #a8f5c0; } .end-rating .down { color: #ff8da1; }
 .end-h2h { font-weight: 700; color: var(--txt); }
+.panel.account .row.tight { margin-top: 14px; }
+.panel.account .acc-field { margin: 6px 0; }
+.play-screen .modes { gap: 12px; }
+.play-screen .mode { padding: 12px 18px; }
+.play-screen .mode .m-head span { font-size: 13px; }
+.play-screen .mode .btn.play { font-size: 18px; padding: 6px 20px; }
+.play-screen .mode .hint { margin: 0 0 4px; }
+.mode .row, .panel.account .row, .panel.queue .row, .panel.challenge .row, .panel.end .row { height: auto; }
+.mode .row.tight { margin-top: 2px; }
+.mode .row.tight .btn.play { align-self: center; }

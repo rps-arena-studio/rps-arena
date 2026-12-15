@@ -18,6 +18,9 @@ Le jeu doit rester original : ne recopier aucun jeu existant (noms, visuels, car
   - `data.ts` : héros et cartes. Équilibrage ici.
   - `engine.ts` : `newGame`, `startRound`, `resolveRound(state, choices, elapsed)` qui mute l'état et renvoie des `Step` (événement + instantané) que l'UI anime.
   - `ai.ts` : bot (prédiction à partir de l'historique public).
+- `src/server/` : arbitre des parties en ligne, pur et testé (`match.ts` : calendrier, `advance`, masquage des infos secrètes ; `rating.ts` : Glicko-2 via `src/engine/glicko2.ts`). Empaqueté par `npm run build:server` dans `supabase/functions/match/core.js` (fichier généré, la CI vérifie qu'il est à jour).
+- `src/net/` : côté navigateur du jeu en ligne (compte, RPC, présence, `NetMatch`). Config publique dans `config.ts`.
+- `supabase/` : migrations SQL (tables, RLS, fonctions : file d'attente, amis, défis, envoi des choix, classement), tests SQL (`npm run test:db`), fonction serveur `match`. Projet Supabase `fsbfzituogfsbsxgagru`. Détails et règles d'entretien : `docs/online.md`.
 - `src/ui/` : rendu DOM + CSS 3D sur une scène fixe 1280x720 mise à l'échelle, fond WebGL (`background.ts`), particules (`fx.ts`), sons synthétisés (`audio.ts`), icônes SVG maison (`icons.ts`). Pas d'assets externes.
 - `src/main.ts` : menus, sélection du héros, écran de fin.
 - `tests/` : Vitest. `engine.test.ts` = règles ; `balance.test.ts` = rapport d'équilibrage par simulation bot contre bot.
@@ -30,6 +33,8 @@ npm run dev           # serveur local
 npm run typecheck
 npm test              # règles + simulation d'équilibrage
 npm test -- balance   # seulement le rapport d'équilibrage
+npm run test:db       # tests de la base (Postgres local)
+npm run build:server  # régénère core.js de la fonction serveur
 npm run build:single  # un seul fichier HTML jouable (dist-single/)
 ```
 
@@ -43,14 +48,15 @@ Les deux associés travaillent surtout depuis claude.ai/code, sans terminal : c'
 - Pour un aperçu jouable d'une branche : `npm run build:single` puis publier `dist-single/index.html` comme artifact.
 - Toute nouvelle règle : un test dans `tests/engine.test.ts`. Tout changement de chiffres : `npm test -- balance`, avant / après dans la PR.
 - Nouvelle mécanique : expliquer fonctionnement, intérêt stratégique, interactions, risques d'équilibrage, priorité (convention de `docs/concept.md`). Faire grandir le jeu par étapes.
+- Jeu en ligne : le dépôt est public, **jamais de clé secrète dans le code**. Changement de base = nouvelle migration + test SQL + `revoke`/`grant` explicites pour toute nouvelle fonction. Changement de `src/engine` ou `src/server` = `npm run build:server` puis redéployer la fonction `match` (`verify_jwt` désactivé).
 - Les utilisateurs ne sont pas forcément développeurs : évite le jargon, propose la prochaine étape.
 
-## Où on en est (v0.1)
+## Où on en est (v0.2)
 
 Fait : moteur complet, 3 héros, 14 cartes, bot 3 niveaux, interface arcade jouable, tests, CI, déploiement automatique.
+En ligne (Supabase) : comptes, parties rapides et classées avec matchmaking, arbitre serveur, amis + bilan V/D/N, défis, Glicko-2, placements, rangs, saisons, classement.
 Prochaines étapes, dans l'ordre :
-1. Faire jouer des humains, ajuster les chiffres (le Druide est un peu fort contre l'Assassin).
-2. 1v1 en ligne entre amis : serveur Node autoritaire qui exécute `resolveRound`, lien d'invitation.
+1. Faire jouer des humains en ligne, ajuster les chiffres (le Druide est un peu fort contre l'Assassin).
+2. Compléter le ranked : historique des parties, revanche, défaite auto des absents, mot de passe oublié.
 3. Deckbuilding simple, nouvelles cartes, sons et animations.
-4. Ranked : Glicko-2, placements, rangs Bronze → Gladiateur, saisons.
-5. Build Steam via Electron ou Tauri.
+4. Build Steam via Electron ou Tauri.

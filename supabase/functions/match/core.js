@@ -764,7 +764,7 @@ function advance(rec0, inputs, now) {
 				rec.replaced[s] = m == null ? [] : mulligan(rec.state, s, parseMulligan(m));
 				rec.state.players[s].mulliganDone = true;
 			}
-			rec.r1At = (both ? Math.min(now, rec.mullEnd) : rec.mullEnd) + ONLINE.afterMulliganMs;
+			rec.r1At = (both ? Math.min(inputs.mullDoneAt ?? now, rec.mullEnd) : rec.mullEnd) + ONLINE.afterMulliganMs;
 			rec.phase = "rounds";
 			changed = true;
 		}

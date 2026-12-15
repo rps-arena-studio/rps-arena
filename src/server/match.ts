@@ -60,6 +60,11 @@ export interface MatchInputs {
   choices: Record<number, [unknown, unknown]>;
   /** Joueur qui a abandonné. */
   forfeit: Side | null;
+  /**
+   * Moment (ms) où le 2e mulligan est arrivé (colonne matches.mull_done_at). La 1re manche
+   * part de là : la base de données fait le même calcul pour accepter les choix de la manche 1.
+   */
+  mullDoneAt?: number | null;
 }
 
 /** Une manche résolue : ce que le serveur garde (table match_rounds) et renvoie aux joueurs. */
@@ -133,7 +138,7 @@ export function advance(rec0: MatchRecord, inputs: MatchInputs, now: number): { 
         rec.replaced[s] = m == null ? [] : mulligan(rec.state, s, parseMulligan(m));
         rec.state.players[s].mulliganDone = true;
       }
-      const closedAt = both ? Math.min(now, rec.mullEnd) : rec.mullEnd;
+      const closedAt = both ? Math.min(inputs.mullDoneAt ?? now, rec.mullEnd) : rec.mullEnd;
       rec.r1At = closedAt + ONLINE.afterMulliganMs;
       rec.phase = 'rounds';
       changed = true;

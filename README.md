@@ -1,7 +1,7 @@
 # RPS Arena
 
 Duel 1v1 de Pierre-Feuille-Ciseaux stratégique : héros, unités, cartes, choix simultanés, parties de 3 à 4 minutes.
-Prototype v0.1 jouable contre un bot (3 niveaux).
+Jouable contre un bot (3 niveaux) et en ligne : parties rapides et classées, amis, défis, classement (voir [docs/online.md](docs/online.md)).
 
 **Jouer** : https://rps-arena-studio.github.io/rps-arena/
 
@@ -12,7 +12,9 @@ Prototype v0.1 jouable contre un bot (3 niveaux).
 ```bash
 npm install
 npm run dev          # http://localhost:5173
-npm test             # tests du moteur + rapport d'équilibrage
+npm test             # tests du moteur, de l'arbitre en ligne + rapport d'équilibrage
+npm run test:db      # tests de la base de données (Postgres local requis)
+npm run build:server # régénère supabase/functions/match/core.js après un changement du moteur
 npm run build        # build web dans dist/
 npm run build:single # un seul fichier HTML autonome dans dist-single/
 ```
@@ -29,13 +31,17 @@ src/
     engine.ts    newGame / startRound / resolveRound (déterministe, renvoie les étapes à animer)
     ai.ts        Bot : prédit l'adversaire à partir de l'historique public
     rng.ts       Aléatoire à graine (replays, tests, arbitrage serveur)
+    glicko2.ts   Cote Glicko-2 (parties rapides et classées)
+  server/        Arbitre des parties en ligne (pur, testé ; empaqueté pour Supabase)
+  net/           Compte, amis, défis, file d'attente, partie en ligne (côté navigateur)
   ui/            Rendu DOM + CSS 3D, fond WebGL, particules, sons synthétisés
   main.ts        Menus, sélection du héros, écran de fin
-tests/           Vitest : règles + simulation d'équilibrage bot contre bot
+tests/           Vitest : règles, arbitre en ligne, Glicko-2, simulation d'équilibrage
+supabase/        Base de données (migrations SQL + tests) et fonction serveur `match`
 scripts/         Outils de simulation
 ```
 
-Principe : le moteur ne connaît pas l'affichage. Pour le jeu en ligne, le serveur fera tourner `resolveRound` et les clients ne feront qu'afficher les étapes.
+Principe : le moteur ne connaît pas l'affichage. En ligne, le serveur (Supabase) fait tourner le même moteur et les navigateurs ne font qu'afficher les étapes.
 
 ## Équilibrage
 
@@ -45,9 +51,9 @@ Les valeurs à modifier sont dans `src/engine/data.ts` (cartes, PV des héros) e
 ## Feuille de route
 
 1. Jouer au proto, noter ce qui est fun ou frustrant, ajuster les chiffres.
-2. 1v1 en ligne entre amis (serveur Node autoritaire, lien d'invitation).
+2. ~~1v1 en ligne~~ : fait (parties rapides et classées, amis, défis, Glicko-2, placements, saisons).
 3. Deckbuilding, nouvelles cartes, sons et animations.
-4. Ranked (Glicko-2, placements, saisons).
+4. Compléter le ranked : historique des parties, revanche, saisons datées.
 5. Version Steam via Electron ou Tauri autour du même build web.
 
 ## Travailler à deux

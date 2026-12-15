@@ -65,7 +65,7 @@ async function sync(uid: string, matchId: string, since: number, full: boolean) 
     if (rec.phase !== 'over') {
       const { data: rows, error } = await db.from('match_inputs').select('round, side, payload').eq('match_id', matchId);
       if (error) throw error;
-      const inputs = { mulligans: [null, null] as unknown[], choices: {} as Record<number, unknown[]>, forfeit: m.forfeit_side };
+      const inputs = { mulligans: [null, null] as unknown[], choices: {} as Record<number, unknown[]>, forfeit: m.forfeit_side, mullDoneAt: ms(m.mull_done_at) };
       for (const r of rows ?? []) {
         if (r.round === 0) inputs.mulligans[r.side] = r.payload;
         else (inputs.choices[r.round] ??= [null, null])[r.side] = r.payload;

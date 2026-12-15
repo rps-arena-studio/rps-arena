@@ -1,4 +1,5 @@
 import sql from '../supabase/migrations/20261215140000_online.sql?raw';
+import sqlTiming from '../supabase/migrations/20261215160000_mulligan_timing.sql?raw';
 import core from '../supabase/functions/match/core.js?raw';
 import { describe, expect, it } from 'vitest';
 import { GLICKO, decay, newGlicko, rate, rateMatch } from '../src/engine/glicko2';
@@ -30,6 +31,10 @@ describe('arbitre en ligne : déroulement', () => {
     const r2 = advance(rec, { ...noInputs(), mulligans: [[0], []] }, T0 + 9000);
     expect(r2.rec.phase).toBe('rounds');
     expect(r2.rec.r1At).toBe(T0 + 9000 + ONLINE.afterMulliganMs);
+    // Avec l'heure d'arrivée du 2e mulligan (enregistrée en base), la 1re manche part de là,
+    // même si le serveur ne s'en aperçoit que plus tard.
+    const r3 = advance(rec, { ...noInputs(), mulligans: [[0], []], mullDoneAt: T0 + 7000 }, T0 + 12_000);
+    expect(r3.rec.r1At).toBe(T0 + 7000 + ONLINE.afterMulliganMs);
     expect(r2.rec.replaced).toEqual([[0], []]);
     expect(r2.rec.state.players[0].hand[0]).not.toBe(undefined);
     expect(r2.rec.state.players[0].hand.slice(1)).toEqual(hand.slice(1));
@@ -222,6 +227,10 @@ describe('la base de données suit les mêmes règles', () => {
     expect(sql).toContain(`interval '${ONLINE.graceMs} milliseconds'`);
     expect(sql).toContain(`interval '${ONLINE.roundMs} milliseconds'`);
     expect(sql).toContain(`interval '${ONLINE.chooseMs + ONLINE.graceMs} milliseconds'`);
+    for (const s of [`interval '${ONLINE.afterMulliganMs} milliseconds'`, `interval '${ONLINE.graceMs} milliseconds'`,
+      `interval '${ONLINE.roundMs} milliseconds'`, `interval '${ONLINE.chooseMs + ONLINE.graceMs} milliseconds'`]) {
+      expect(sqlTiming).toContain(s);
+    }
     expect(sql).toContain(`p_round > ${TIMING.rounds}`);
   });
   it('même cote de départ et mêmes placements', () => {

@@ -123,6 +123,26 @@ do $$ declare mid uuid := (select v from t_ids where k = 'm1'); begin
   assert pg_temp.fails(format('select public.submit_mulligan(%L, array[0,1,2,3,4,5])', mid), 'bad_input');
   assert pg_temp.fails(format('select public.submit_choice(%L, 1, %L)', mid, '{"sym":"R"}'), 'bad_round'), 'pas de choix pendant le mulligan';
 end $$;
+-- Le 2e mulligan fixe le début de la 1re manche ; ensuite le mulligan est définitif.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select public.submit_mulligan((select v from t_ids where k = 'm1'), '{}');
+select pg_temp.as_admin();
+do $$ declare m record; begin
+  select * into m from public.matches where id = (select v from t_ids where k = 'm1');
+  assert m.mull_done_at is not null and m.r1_at is null;
+  assert public._r1_at(m.id) = m.mull_done_at + interval '5600 milliseconds';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ declare mid uuid := (select v from t_ids where k = 'm1'); begin
+  assert pg_temp.fails(format('select public.submit_mulligan(%L, array[0])', mid), 'too_late'), 'mulligan définitif';
+  assert pg_temp.fails(format('select public.submit_choice(%L, 1, %L)', mid, '{"sym":"R"}'), 'too_late'), 'manche 1 pas encore ouverte';
+  assert pg_temp.fails(format('select public._r1_at(%L)', mid), 'permission denied'), 'fonction interne';
+end $$;
+-- Sans le 2e mulligan : la manche 1 s'ouvre au chrono, même si la fonction serveur n'est pas encore passée.
+select pg_temp.as_admin();
+update public.matches set mull_done_at = null, mull_end = now() - interval '4 seconds' where id = (select v from t_ids where k = 'm1');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select public.submit_choice((select v from t_ids where k = 'm1'), 1, '{"sym":"R"}');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 do $$ begin
   assert pg_temp.fails(format('select public.submit_mulligan(%L, array[0])', (select v from t_ids where k = 'm1')), 'not_in_match');
@@ -143,7 +163,7 @@ end $$;
 select pg_temp.as_admin();
 do $$ begin
   assert (select payload ->> 'sym' from public.match_inputs where match_id = (select v from t_ids where k = 'm1') and round = 1) = 'S';
-  assert (select count(*) from public.match_inputs where match_id = (select v from t_ids where k = 'm1') and round = 0) = 1;
+  assert (select count(*) from public.match_inputs where match_id = (select v from t_ids where k = 'm1') and round = 0) = 2;
 end $$;
 update public.matches set r1_at = now() - interval '20 seconds' where id = (select v from t_ids where k = 'm1');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');

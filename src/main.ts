@@ -582,6 +582,8 @@ const popup = document.getElementById('popup')!;
 let authMode: 'login' | 'signup' = 'login';
 let authMsg = '';
 let authBusy = false;
+/** Champs du formulaire, gardés quand l'écran se redessine (message d'erreur…). */
+const authForm = { name: '', email: '', pass: '' };
 /** Où aller une fois connecté (ex. retour à « Jouer »). */
 let afterLogin: (() => void) | null = null;
 const errText = (e: unknown) => {
@@ -600,36 +602,39 @@ function needAccount(then: () => void): boolean {
 }
 
 function accountScreen() {
+  if (!authForm.name) authForm.name = profile.name;
+  const value = (id: string) => esc(id === 'accName' ? authForm.name : id === 'accEmail' ? authForm.email : authForm.pass);
   const field = (id: string, label: string, type: string, hint = '', extra = '') =>
-    `<label class="acc-field"><small>${label}</small><input id="${id}" type="${type}" ${extra} spellcheck="false" autocomplete="${type === 'password' ? (authMode === 'signup' ? 'new-password' : 'current-password') : id === 'accEmail' ? 'email' : 'nickname'}">${hint ? `<em>${hint}</em>` : ''}</label>`;
+    `<label class="acc-field"><small>${label}</small><input id="${id}" type="${type}" ${extra} value="${value(id)}" spellcheck="false" autocomplete="${type === 'password' ? (authMode === 'signup' ? 'new-password' : 'current-password') : id === 'accEmail' ? 'email' : 'nickname'}">${hint ? `<em>${hint}</em>` : ''}</label>`;
   let body: string;
   if (isOnline()) {
     body = `<p>${t('acc.loggedAs', { name: `<b>${esc(myProfile()!.username)}</b>` })}</p><p class="hint">${esc(myEmail())}</p>
       <div class="row"><button class="btn ghost danger" id="accLogout">${t('acc.logout')}</button><button class="btn play" data-go="menu">${t('ok')}</button></div>`;
   } else if (needsUsername()) {
     body = `<h3>${t('acc.pickName')}</h3><p class="hint">${t('acc.pickName.sub')}</p>
-      ${field('accName', t('acc.username'), 'text', t('acc.usernameHint'), `maxlength="16" value="${esc(profile.name)}"`)}
+      ${field('accName', t('acc.username'), 'text', t('acc.usernameHint'), 'maxlength="16"')}
       <p class="acc-msg">${authMsg}</p>
-      <div class="row"><button class="btn ghost" id="accLogout">${t('acc.logout')}</button><button class="btn play" id="accName-ok" data-submit ${authBusy ? 'disabled' : ''}>${t('acc.pickName.ok')}</button></div>`;
+      <div class="row tight"><button class="btn ghost" id="accLogout">${t('acc.logout')}</button><button class="btn play" id="accName-ok" data-submit ${authBusy ? 'disabled' : ''}>${t('acc.pickName.ok')}</button></div>`;
   } else {
     const signup = authMode === 'signup';
     body = `<p class="hint">${t('acc.sub')}</p>
-      ${signup ? field('accName', t('acc.username'), 'text', t('acc.usernameHint'), `maxlength="16" value="${esc(profile.name)}"`) : ''}
+      ${signup ? field('accName', t('acc.username'), 'text', t('acc.usernameHint'), 'maxlength="16"') : ''}
       ${field('accEmail', t('acc.email'), 'email', '', 'maxlength="120"')}
       ${field('accPass', t('acc.password'), 'password', signup ? t('acc.passwordHint') : '', 'maxlength="72"')}
       <p class="acc-msg">${authMsg}</p>
-      <div class="row"><button class="btn play" id="accGo" data-submit ${authBusy ? 'disabled' : ''}>${authBusy ? t('acc.wait') : t(signup ? 'acc.signup' : 'acc.login')}</button></div>
+      <div class="row tight"><button class="btn ghost" data-go="menu">${t('back')}</button>
+        <button class="btn play" id="accGo" data-submit ${authBusy ? 'disabled' : ''}>${authBusy ? t('acc.wait') : t(signup ? 'acc.signup' : 'acc.login')}</button></div>
       <button class="linkbtn" id="accSwitch">${t(signup ? 'acc.toLogin' : 'acc.toSignup')}</button>`;
   }
-  show('account', `<div class="panel account"><h2>${t('acc.title')}</h2>${body}
-    ${isOnline() ? '' : `<div class="row tight"><button class="btn ghost" data-go="menu">${t('back')}</button></div>`}</div>`);
-  overlay.querySelector<HTMLInputElement>('input')?.focus();
+  show('account', `<div class="panel account"><h2>${t('acc.title')}</h2>${body}</div>`);
+  [...overlay.querySelectorAll<HTMLInputElement>('input')].find(i => !i.value)?.focus();
 }
 
 async function submitAccount() {
   if (authBusy) return;
   const val = (id: string) => overlay.querySelector<HTMLInputElement>('#' + id)?.value ?? '';
   const name = val('accName').trim(), email = val('accEmail'), pass = val('accPass');
+  Object.assign(authForm, { name, email, pass });
   authBusy = true;
   authMsg = '';
   accountScreen();
@@ -648,6 +653,7 @@ async function submitAccount() {
   } catch (e) { authMsg = `<span class="bad">${errText(e)}</span>`; }
   authBusy = false;
   if (isOnline()) {
+    authForm.pass = '';
     sfx.win();
     void pushCosmetics({ hero: profile.avatar.hero, skin: profile.avatar.skin, frame: shownFrame(profile), title: shownTitle(profile) });
     const next = afterLogin ?? menu;
