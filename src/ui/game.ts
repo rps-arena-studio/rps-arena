@@ -1,6 +1,6 @@
 import { aiChoose, aiMulligan, type Difficulty } from '../engine/ai';
 import { CARDS, HEROES } from '../engine/data';
-import { cardBlockReason, isSuddenDeath, mulligan, newGame, resolveRound, startRound, timeLeft } from '../engine/engine';
+import { cardBlockReason, freeSlot, isSuddenDeath, mulligan, newGame, resolveRound, startRound, timeLeft } from '../engine/engine';
 import {
   RULES, SYMS, SYM_NAME, TIMING,
   type Choice, type GameEvent, type GameState, type HeroId, type PlayerState, type Side, type Step, type Sym, type Target, type Unit,
@@ -38,17 +38,30 @@ export interface MatchResult {
   stats: { wins: number; losses: number; ties: number; dealt: number; syms: Record<Sym, number> };
 }
 
-interface Selection { sym?: Sym; target: Target; card?: number; trapSym?: Sym; ult: boolean }
+interface Selection { sym?: Sym; target: Target; card?: number; unit?: number; slot?: number; trapSym?: Sym; ult: boolean }
+
+/** Mots-clés : en gras sur les cartes, définis dans la bulle du zoom de la collection. */
+export const KEYWORDS: Record<string, string> = {
+  'Résonance': "Effet bonus de l'unité, déclenché chaque fois que tu gagnes le duel avec le symbole indiqué.",
+  'Garde': 'Protège ton héros : les attaques du duel qui le visent frappent d’abord cette unité.',
+  'Relique': 'Reste en jeu toute la partie et applique son effet en continu.',
+  'Piège': 'Carte posée en secret, déclenchée quand l’adversaire fait le bon choix.',
+};
+const KW_RE = new RegExp(`(^|[^\\p{L}])(${Object.keys(KEYWORDS).join('|')})(?![\\p{L}])`, 'gu');
+export const kwText = (t: string) => esc(t).replace(KW_RE, '$1<b class="kw">$2</b>');
+export const cardKeywords = (id: string) => Object.keys(KEYWORDS).filter(k => new RegExp(`(^|[^\\p{L}])${k}(?![\\p{L}])`, 'u').test(CARDS[id].text));
 
 export function cardHTML(id: string, extra = '', attrs = '') {
   const d = CARDS[id];
   const sym = d.unit?.sym ?? '';
   const tag = d.unit ? `${KIND[d.kind]} ${d.unit.sym ? SYM_NAME[d.unit.sym] : 'neutre'} · ${d.unit.hp} PV` : KIND[d.kind];
-  return `<div class="card tilt k-${d.kind} ${sym ? 'sym-' + sym : ''} ${extra}" ${attrs}>
+  // Couleur : carte d'un héros = couleur du héros ; unité commune = gris neutre ; sinon couleur du type.
+  const tint = d.hero ? `tint-${HEROES[d.hero].sym}` : d.unit ? 'tint-neutral' : '';
+  return `<div class="card tilt k-${d.kind} ${sym ? 'sym-' + sym : ''} ${tint} ${extra}" ${attrs}>
     <div class="face"><div class="cost">${d.cost}</div>
     <div class="art">${CARD_ICON[id] ?? ''}</div>
     <div class="cname">${esc(d.name)}</div>
-    <div class="ctext">${esc(d.text)}</div>
+    <div class="ctext">${kwText(d.text)}</div>
     <div class="ctag">${tag}</div></div></div>`;
 }
 
@@ -280,6 +293,7 @@ export class GameView {
         ${slot('foeSlot')}
         <div class="act foe" id="foePlay"></div>
         <div class="banner" id="banner"></div>
+        <div class="rt-big" id="rtBig"></div>
       </div>
       <div class="row me" id="myUnits"></div>
     </section>
@@ -289,7 +303,10 @@ export class GameView {
       <div class="clock" id="clock">
         <div class="time" id="time">3:00</div>
         <div class="round" id="roundNo"></div>
-        <div class="pick"><i id="pickBar"></i></div>
+        <div class="rt" id="rt">
+          <div class="rt-head"><span id="rtLabel">Choisis</span><b id="rtNum">9</b></div>
+          <div class="rt-seg" id="rtSeg">${Array.from({ length: TIMING.choose + TIMING.reveal }, (_, i) => `<i class="${i < TIMING.choose ? 'c' : 'r'}"></i>`).join('')}</div>
+        </div>
         <div class="sd" id="sd"></div>
       </div>
       <div class="peek" id="preview"></div>
@@ -313,24 +330,65 @@ export class GameView {
       if (this.phase !== 'decide') return;
       const symBtn = el.closest<HTMLElement>('[data-sym]');
       const cardEl = el.closest<HTMLElement>('[data-hand]');
+      const staged = el.closest<HTMLElement>('[data-staged]');
       const foeT = el.closest<HTMLElement>('#foeHero, #foeUnits [data-uid]');
       const trapBtn = el.closest<HTMLElement>('[data-trap]');
       if (trapBtn) {
         this.sel.trapSym = trapBtn.dataset.trap as Sym;
         sfx.select();
         this.renderDecision();
-      } else if (symBtn) this.pickSym(symBtn.dataset.sym as Sym);
+      } else if (staged) this.unpick(staged.dataset.staged as 'unit' | 'card');
+      else if (symBtn) this.pickSym(symBtn.dataset.sym as Sym);
       else if (cardEl) this.pickCard(Number(cardEl.dataset.hand));
       else if (foeT) {
         const uid = foeT.dataset.uid;
         this.sel.target = uid ? { type: 'unit', uid: Number(uid) } : { type: 'hero' };
-        if (this.sel.card !== undefined && cardBlockReason(this.g, this.me, this.sel.card, this.sel.target)) {
+        if (this.sel.card !== undefined && this.whyBlocked(this.sel.card)) {
           this.sel.card = undefined;
           this.sel.trapSym = undefined;
         }
         sfx.click();
         this.renderDecision();
       } else if (el.closest('#ultBtn')) this.toggleUlt();
+    });
+    // Glisser-déposer : une unité de la main vers l'emplacement voulu, une autre carte vers la zone de carte,
+    // et retour dans la main (on peut changer d'avis jusqu'à la fin du chrono).
+    let drag: { i: number; from: 'hand' | 'unit' | 'card' } | null = null;
+    const isUnitIdx = (i: number) => CARDS[this.g.players[this.me].hand[i]]?.kind === 'unit';
+    const dropZone = (el: HTMLElement) => {
+      if (!drag) return null;
+      if (drag.from !== 'hand' && el.closest('#hand')) return el.closest<HTMLElement>('#hand');
+      if (isUnitIdx(drag.i)) return el.closest<HTMLElement>('#myUnits .unit.empty[data-slot]');
+      return el.closest<HTMLElement>('#myPlay');
+    };
+    const endDrag = () => { drag = null; st.classList.remove('dragging', 'drag-unit', 'drag-card', 'drag-back'); st.querySelectorAll('.over').forEach(x => x.classList.remove('over')); };
+    st.addEventListener('dragstart', e => {
+      const t = e.target as HTMLElement;
+      const h = t.closest<HTMLElement>('[data-hand]'), sg = t.closest<HTMLElement>('[data-staged]');
+      if (this.phase !== 'decide' || (!h && !sg)) { e.preventDefault(); return; }
+      const from = sg ? sg.dataset.staged as 'unit' | 'card' : 'hand';
+      const i = sg ? (from === 'unit' ? this.sel.unit : this.sel.card) : Number(h!.dataset.hand);
+      if (i === undefined) { e.preventDefault(); return; }
+      drag = { i, from };
+      e.dataTransfer?.setData('text/plain', String(i));
+      st.classList.add('dragging', isUnitIdx(i) ? 'drag-unit' : 'drag-card');
+      if (from !== 'hand') st.classList.add('drag-back');
+    });
+    st.addEventListener('dragend', endDrag);
+    st.addEventListener('dragover', e => {
+      const z = dropZone(e.target as HTMLElement);
+      if (z) { e.preventDefault(); z.classList.add('over'); }
+    });
+    st.addEventListener('dragleave', e => (e.target as HTMLElement).closest?.('.over')?.classList.remove('over'));
+    st.addEventListener('drop', e => {
+      const z = dropZone(e.target as HTMLElement);
+      const d = drag;
+      endDrag();
+      if (!z || !d) return;
+      e.preventDefault();
+      if (z.id === 'hand') this.unpick(d.from as 'unit' | 'card');
+      else if (z.dataset.slot !== undefined) this.pickCard(d.i, Number(z.dataset.slot));
+      else if (this.sel.card !== d.i) this.pickCard(d.i);
     });
     // Inclinaison 3D des cartes sous la souris.
     st.addEventListener('pointermove', e => {
@@ -379,15 +437,35 @@ export class GameView {
     this.renderDecision();
   }
 
-  private pickCard(i: number) {
-    if (this.sel.card === i) this.sel.card = undefined;
-    else {
-      const why = cardBlockReason(this.g, this.me, i, this.sel.target);
-      if (why) { this.toast(why); return; }
-      this.sel.card = i;
-      this.sel.trapSym = undefined;
-    }
+  /** Pourquoi la carte i ne peut pas être jouée, en tenant compte de l'autre carte déjà choisie. */
+  private whyBlocked(i: number): string | null {
+    const p = this.g.players[this.me];
+    const why = cardBlockReason(this.g, this.me, i, this.sel.target);
+    if (why) return why;
+    const other = CARDS[p.hand[i]].kind === 'unit' ? this.sel.card : this.sel.unit;
+    if (other !== undefined && other !== i && CARDS[p.hand[i]].cost + CARDS[p.hand[other]].cost > p.energy) return 'Pas assez d’énergie pour les deux cartes';
+    return null;
+  }
+
+  /** Choisit une carte : une unité (sur l'emplacement voulu) ou une autre carte. Recliquer la remet en main. */
+  private pickCard(i: number, slot?: number) {
+    const p = this.g.players[this.me];
+    const isUnit = CARDS[p.hand[i]].kind === 'unit';
+    const cur = isUnit ? this.sel.unit : this.sel.card;
+    if (cur === i && slot === undefined) { this.unpick(isUnit ? 'unit' : 'card'); return; }
+    const why = this.whyBlocked(i);
+    if (why) { this.toast(why); return; }
+    if (isUnit) { this.sel.unit = i; this.sel.slot = freeSlot(p, slot); }
+    else { this.sel.card = i; this.sel.trapSym = undefined; }
     sfx.select();
+    this.renderDecision();
+  }
+
+  /** Remet dans la main l'unité ou la carte posée. */
+  private unpick(kind: 'unit' | 'card') {
+    if (kind === 'unit') { this.sel.unit = undefined; this.sel.slot = undefined; }
+    else { this.sel.card = undefined; this.sel.trapSym = undefined; }
+    sfx.click();
     this.renderDecision();
   }
 
@@ -457,8 +535,14 @@ export class GameView {
     this.renderHero($('#foeHero', st), players[this.foe], this.foe);
     // Plateau : toujours 3 emplacements par joueur, les vides en pointillés.
     const units = (side: Side) => {
-      const us = players[side].units.map(u => this.unitHTML(u, side));
-      while (us.length < RULES.maxUnits) us.push('<div class="unit empty"></div>');
+      const us: string[] = Array.from({ length: RULES.maxUnits }, (_, i) => `<div class="unit empty" data-slot="${i}"></div>`);
+      players[side].units.forEach((u, k) => { us[u.slot ?? k] = this.unitHTML(u, side); });
+      // Ton unité posée cette manche (pas encore révélée) : on peut la déplacer ou la reprendre.
+      const sel = this.sel;
+      if (side === this.me && this.phase === 'decide' && players === this.g.players && sel.unit !== undefined && sel.slot !== undefined && sel.slot >= 0) {
+        const id = players[side].hand[sel.unit];
+        if (id) us[sel.slot] = `<div class="unit ghost" draggable="true" data-staged="unit" data-card="${id}" title="Glisse-la ailleurs ou dans ta main">${cardHTML(id, 'mini')}</div>`;
+      }
       return us.join('');
     };
     $('#myUnits', st).innerHTML = units(this.me);
@@ -487,15 +571,17 @@ export class GameView {
         <div class="face">${SYM_ICON[s]}<b>${SYM_NAME[s]}</b><kbd>${i + 1}</kbd></div></button>`).join('');
 
     $('#hand', st).innerHTML = p.hand.map((id, i) => {
-      const why = cardBlockReason(this.g, this.me, i, this.sel.target);
-      const picked = this.sel.card === i;
-      return cardHTML(id, `${why ? 'blocked' : ''} ${picked ? 'picked' : ''}`, `data-hand="${i}" data-card="${id}" style="--i:${i};--n:${p.hand.length}" title="${why ? esc(why) : ''}"`);
+      const picked = this.sel.card === i || this.sel.unit === i;
+      const why = picked ? null : this.whyBlocked(i);
+      return cardHTML(id, `${why ? 'blocked' : ''} ${picked ? 'picked staged' : ''}`, `draggable="${why || picked ? 'false' : 'true'}" data-hand="${i}" data-card="${id}" style="--i:${i};--n:${p.hand.length}" title="${why ? esc(why) : ''}"`);
     }).join('');
 
     // Ton plan se lit directement sur le terrain : ton symbole face visible, ta carte à côté.
     const card = this.sel.card !== undefined ? p.hand[this.sel.card] : null;
     this.setSlot('#mySlot', this.sel.sym ?? null, !!this.sel.sym, 'preview');
-    $('#myPlay', st).innerHTML = card ? this.playHTML(card, this.sel.target, this.me, this.sel.trapSym) : '';
+    $('#myPlay', st).innerHTML = card
+      ? `<div class="staged-card" draggable="true" data-staged="card" title="Glisse-la dans ta main pour la reprendre">${this.playHTML(card, this.sel.target, this.me, this.sel.trapSym)}</div>`
+      : '<div class="playzone">Glisse<br>une carte</div>';
     this.showPreview(null);
     const tp = $('#trapPick', st);
     tp.hidden = !(card && CARDS[card].needsSym);
@@ -562,12 +648,27 @@ export class GameView {
     const sd = isSuddenDeath(round);
     $('#clock', st).classList.toggle('sudden', sd);
     $('#sd', st).textContent = sd ? 'Mort subite · dégâts ×1,5' : '';
-    if (this.phase !== 'decide') return;
-
+    // Chrono de manche : 12 cases (9 de choix, 3 de révélation) qui s'éteignent une à une.
+    const roundLen = TIMING.choose + TIMING.reveal;
+    const t = Math.max(0, Math.min(into, roundLen));
+    const deciding = this.phase === 'decide';
     const pickLeft = TIMING.choose - into;
-    const bar = $('#pickBar', st);
-    bar.style.width = `${Math.max(0, pickLeft / TIMING.choose) * 100}%`;
-    bar.classList.toggle('hurry', pickLeft < 3);
+    const hurry = deciding && pickLeft < 3;
+    const segs = $('#rtSeg', st).children;
+    for (let i = 0; i < segs.length; i++) segs[i].classList.toggle('off', i < Math.floor(t));
+    const rt = $('#rt', st);
+    rt.classList.toggle('hurry', hurry);
+    rt.classList.toggle('reveal', !deciding);
+    $('#rtLabel', st).textContent = deciding ? (hurry ? 'Vite !' : 'Choisis') : 'Révélation';
+    $('#rtNum', st).textContent = String(Math.max(0, Math.ceil(deciding ? pickLeft : roundLen - t)));
+    const big = $('#rtBig', st);
+    const bigTxt = hurry && pickLeft > 0 ? String(Math.ceil(pickLeft)) : '';
+    if (big.textContent !== bigTxt) {
+      big.textContent = bigTxt;
+      big.classList.remove('pop'); void big.offsetWidth; if (bigTxt) big.classList.add('pop');
+    }
+    if (!deciding) return;
+
     const sec = Math.ceil(pickLeft);
     if (pickLeft < 3.5 && sec !== this.lastTick) { this.lastTick = sec; sfx.tick(); }
     if (pickLeft <= 0) void this.resolve();
@@ -582,7 +683,7 @@ export class GameView {
       this.toast('Temps écoulé : symbole au hasard');
     }
     sfx.lock();
-    const mine: Choice = { sym: this.sel.sym, target: this.sel.target, card: this.sel.card, trapSym: this.sel.trapSym, ult: this.sel.ult };
+    const mine: Choice = { sym: this.sel.sym, target: this.sel.target, card: this.sel.card, unit: this.sel.unit, slot: this.sel.slot, trapSym: this.sel.trapSym, ult: this.sel.ult };
     const choices: [Choice, Choice] = this.me === 0 ? [mine, this.botChoice!] : [this.botChoice!, mine];
     this.stats.syms[mine.sym]++;
     const steps = resolveRound(this.g, choices);

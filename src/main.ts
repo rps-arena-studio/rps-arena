@@ -6,8 +6,26 @@ import { RULES, SYM_NAME, type CardKind, type HeroId, type Sym } from './engine/
 import { canAdd, copies, HERO_IDS, isValid, loadDecks, newDeckId, poolFor, saveDecks, type SavedDeck } from './ui/decks';
 import { isMuted, setMuted, sfx } from './ui/audio';
 import { startBackground } from './ui/background';
-import { cardHTML, GameView, type MatchResult } from './ui/game';
+import { cardHTML, cardKeywords, GameView, KEYWORDS, type MatchResult } from './ui/game';
 import { CARD_ICON, HERO_ICON, SYM_ICON } from './ui/icons';
+
+// Symboles qui flottent librement derrière l'écran d'accueil : chaque particule a sa propre
+// trajectoire en boucle (dérive + rotation), calculée une fois avec une graine fixe.
+{
+  const box = document.getElementById('sympat')!;
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const syms: Sym[] = ['R', 'P', 'S'];
+  for (let i = 0; i < 46; i++) {
+    const el = document.createElement('i');
+    el.innerHTML = SYM_ICON[syms[i % 3]];
+    const v = (n: number) => `${((rnd() - .5) * n).toFixed(0)}px`;
+    el.style.cssText = `left:${(rnd() * 100).toFixed(1)}%;top:${(rnd() * 100).toFixed(1)}%;--s:${(32 + rnd() * 40).toFixed(0)}px;`
+      + `--x1:${v(260)};--y1:${v(260)};--x2:${v(260)};--y2:${v(260)};--x3:${v(260)};--y3:${v(260)};`
+      + `--r:${rnd() < .5 ? '-' : ''}${(180 + rnd() * 540).toFixed(0)}deg;animation-duration:${(14 + rnd() * 16).toFixed(1)}s;animation-delay:-${(rnd() * 30).toFixed(1)}s`;
+    box.appendChild(el);
+  }
+}
 
 const stage = document.getElementById('stage')!;
 const overlay = document.getElementById('overlay')!;
@@ -47,6 +65,7 @@ const currentDeck = () => decks.find(d => d.id === deckId && isValid(d)) ?? deck
 
 function show(s: Screen, html: string) {
   screen = s;
+  document.body.dataset.screen = s;
   overlay.hidden = false;
   overlay.innerHTML = html;
 }
@@ -66,7 +85,6 @@ const soon = `<span class="soon">bientôt</span>`;
 function title() {
   clearGame();
   show('title', `<div class="title-screen">
-    <div class="tri">${(['R', 'P', 'S'] as Sym[]).map(k => `<div class="tri-sym sym-${k}">${SYM_ICON[k]}</div>`).join('')}</div>
     <h1 class="logo big"><span class="l-R">Pierre</span><span class="l-P">Feuille</span><span class="l-S">Ciseaux</span></h1>
     <div class="arena">ARENA</div>
     <p class="press">Appuie sur une touche</p>
@@ -140,6 +158,7 @@ function launch() {
   if (!d) return;
   clearGame();
   screen = 'game';
+  document.body.dataset.screen = 'game';
   overlay.hidden = true;
   overlay.innerHTML = '';
   const others = HERO_IDS.filter(h => h !== d.hero);
@@ -161,7 +180,7 @@ function collection(tab: 'cards' | 'decks' = 'cards') {
         <i class="sep"></i>
         ${chip('data-chero="all"', colHero === 'all', 'Tous héros')}${HERO_IDS.map(h => chip(`data-chero="${h}"`, colHero === h, HEROES[h].name)).join('')}
       </div>
-      <div class="colgrid">${cards.map(c => cardHTML(c.id, c.hero ? 'hero-card' : '')).join('') || '<p class="hint">Aucune carte.</p>'}</div>
+      <div class="colgrid">${cards.map(c => cardHTML(c.id, c.hero ? 'hero-card' : '', `data-zoom="${c.id}"`)).join('') || '<p class="hint">Aucune carte.</p>'}</div>
       <p class="hint">${Object.keys(CARDS).length} cartes. Les paquets arriveront avec la boutique : pour l'instant tout est débloqué.</p>`
     : `<div class="decklist wide">${decks.map(d => deckTile(d, false, `data-edit="${d.id}"`)).join('')}
         <button class="decktile newdeck" data-newdeck><div class="dt-pic">+</div><div class="dt-info"><b>Nouveau deck</b><span>Choisis un héros</span></div></button></div>`;
@@ -263,7 +282,7 @@ function rules() {
     <h2>Les règles en 30 secondes</h2>
     <ol>
       <li><b>Avant le combat</b> : tu vois le héros adverse, puis tu peux remplacer les cartes de ta main de départ (elles repartent dans le deck). Ensuite 3, 2, 1, Fight!</li>
-      <li><b>Une partie = 3:00 = 15 manches de 12 s.</b> Pendant 9 s, choisis en secret un symbole (1, 2, 3), une cible (clique un ennemi) et au plus une carte. Pas de bouton Valider : tu peux changer d'avis jusqu'au bout, puis tout est révélé des deux côtés.</li>
+      <li><b>Une partie = 3:00 = 15 manches de 12 s.</b> Pendant 9 s, choisis en secret un symbole (1, 2, 3), une cible (clique un ennemi) , au plus une unité et au plus une autre carte (glisse-les depuis ta main, ou clique-les). Pas de bouton Valider : tu peux changer d'avis jusqu'au bout, puis tout est révélé des deux côtés.</li>
       <li><b>Pierre bat Ciseaux, Ciseaux bat Feuille, Feuille bat Pierre.</b> Le gagnant inflige 5 dégâts à sa cible, +2 si c'est le symbole de son héros.</li>
       <li><b>Égalité</b> : pas de dégâts, mais l'ultime se charge plus vite et certaines cartes en profitent (Feinte, Sève du Druide).</li>
       <li><b>Unités</b> (3 max) : chacune a un symbole et se déclenche quand tu gagnes avec ce symbole (Résonance). Ton plateau est public : il révèle ce que tu as envie de jouer.</li>
@@ -356,6 +375,9 @@ overlay.addEventListener('click', e => {
   const btn = q('[data-go]'), pick = q('[data-pick]'), edit = q('[data-edit]'), dif = q('[data-diff]');
   const tab = q('[data-tab]'), kind = q('[data-kind]'), ch = q('[data-chero]'), nh = q('[data-newhero]');
   const add = q('[data-add]'), rem = q('[data-remove]');
+  if (q('.zoom')) { if (!q('.zoom .card')) closeZoom(); return; }
+  const zc = q('[data-zoom]');
+  if (zc) { openZoom(zc.dataset.zoom!); return; }
   if (q('#ffNo')) { sfx.click(); closeForfeit(); return; }
   if (q('#ffYes')) { if (!(q('#ffYes') as HTMLButtonElement).disabled) { closeForfeit(); view?.forfeit(); } return; }
   if (btn) go(btn.dataset.go!);
@@ -456,9 +478,25 @@ function enterFromTitle() {
 addEventListener('keydown', e => {
   if (screen === 'title' && !e.repeat) { e.preventDefault(); enterFromTitle(); return; }
   if (e.key !== 'Escape' || (e.target as HTMLElement).tagName === 'INPUT') return;
+  if (overlay.querySelector('.zoom')) { closeZoom(); return; }
   if (screen === 'game') { overlay.hidden ? askForfeit() : closeForfeit(); return; }
   if (screen === 'builder') go('builder-back');
   else if (screen === 'play' || screen === 'collection' || screen === 'shop' || screen === 'rules') go('menu');
 });
+
+// ------------------------------------------------------------ zoom d'une carte de la collection
+
+function openZoom(id: string) {
+  closeZoom();
+  sfx.select();
+  const kws = cardKeywords(id);
+  const el = document.createElement('div');
+  el.className = 'zoom';
+  el.innerHTML = `<div class="zoom-card">${cardHTML(id, 'big zoomed')}
+    ${kws.length ? `<aside class="kwtip">${kws.map(k => `<p><b>${k}</b>${KEYWORDS[k]}</p>`).join('')}</aside>` : ''}</div>
+    <p class="zoom-hint">Clique à côté ou Échap pour fermer</p>`;
+  overlay.appendChild(el);
+}
+function closeZoom() { overlay.querySelector('.zoom')?.remove(); }
 
 title();

@@ -49,6 +49,8 @@ export interface Unit {
   hp: number;
   maxHp: number;
   ability: UnitAbility;
+  /** Emplacement sur le plateau (0 à 2), choisi à l'invocation. */
+  slot: number;
 }
 
 export interface PlayerState {
@@ -76,8 +78,11 @@ export type Target = { type: 'hero' } | { type: 'unit'; uid: number };
 export interface Choice {
   sym: Sym;
   target: Target;
-  /** Index de la carte jouée dans la main, s'il y en a une. */
+  /** Index dans la main de la carte non-unité jouée (sort, piège, relique), s'il y en a une. */
   card?: number;
+  /** Index dans la main de l'unité posée cette manche (au plus une), et son emplacement voulu. */
+  unit?: number;
+  slot?: number;
   trapSym?: Sym;
   ult?: boolean;
 }
