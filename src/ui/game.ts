@@ -8,6 +8,7 @@ import {
 import { announce, loadVoices, playVoice, sfx, warmVoices, type VoiceLine } from './audio';
 import { Fx } from './fx';
 import { CARD_ICON, HERO_ICON, ICON_BOLT, ICON_HEART, SYM_ICON } from './icons';
+import { Coach, type TutoCtx, type TutoScript } from './tutorial';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel)!;
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -100,6 +101,10 @@ export class GameView {
   private lastTick = -1;
   private forfeited = false;
   private keyHandler = (e: KeyboardEvent) => this.onKey(e);
+  /** Tutoriel : bulle d'aide, et temps figé tant qu'une étape attend le joueur. */
+  private coach?: Coach;
+  private frozen = false;
+  private frozenAt = 0;
 
   constructor(
     private stage: HTMLElement,
@@ -110,16 +115,32 @@ export class GameView {
     private onEnd: (r: MatchResult) => void,
     /** Deck construit par le joueur (sinon le deck de départ du héros). */
     private deck?: readonly string[],
+    /** Script du tutoriel : combat entièrement guidé. */
+    private tuto?: TutoScript,
   ) {
     stage.innerHTML = this.layout();
     this.fx = new Fx($<HTMLCanvasElement>('#fx', stage), stage);
     this.bind();
+    if (tuto) {
+      this.coach = new Coach(stage, () => this.tutoCtx());
+      $('#forfeitBtn', stage).textContent = 'Quitter le tuto';
+    }
+  }
+
+  private tutoCtx(): TutoCtx {
+    const h = this.g.players[this.me].hand, s = this.sel;
+    return { sym: s.sym, target: s.target, ult: s.ult, trapSym: s.trapSym,
+      card: s.card !== undefined ? h[s.card] : undefined, unit: s.unit !== undefined ? h[s.unit] : undefined };
   }
 
   async start() {
     const seed = (Math.random() * 2 ** 32) >>> 0;
     this.rng = { seed: seed ^ 0x9e3779b9 };
     this.g = newGame([this.hero, this.foeHero], seed, [this.deck]);
+    if (this.tuto) {
+      // Mains et pioches fixées : le script tombe juste à chaque fois.
+      this.g.players.forEach((p, s) => { p.hand = [...this.tuto!.hands[s]]; p.deck = [...this.tuto!.decks[s]]; p.mulliganDone = true; });
+    }
     this.onHeat(0);
     // Avant le chrono : face-à-face des héros, mulligan, puis 3, 2, 1, Fight!
     this.stage.classList.add('pregame');
@@ -129,7 +150,7 @@ export class GameView {
     this.renderBoard(this.g.players);
     await this.intro();
     if (this.quit()) return;
-    await this.mulliganStep();
+    if (!this.tuto) await this.mulliganStep();
     if (this.quit()) return;
     await Promise.race([voices, wait(1500)]);
     await this.countdown();
@@ -270,6 +291,7 @@ export class GameView {
   }
 
   destroy() {
+    this.coach?.destroy();
     cancelAnimationFrame(this.raf);
     removeEventListener('keydown', this.keyHandler);
     this.phase = 'over';
@@ -416,7 +438,7 @@ export class GameView {
   }
 
   private onKey(e: KeyboardEvent) {
-    if (this.phase !== 'decide') return;
+    if (this.phase !== 'decide' || this.tuto) return;
     const k = e.key.toLowerCase();
     if (k === '1' || k === 'a') this.pickSym('R');
     else if (k === '2' || k === 'z') this.pickSym('P');
@@ -586,6 +608,7 @@ export class GameView {
     const tp = $('#trapPick', st);
     tp.hidden = !(card && CARDS[card].needsSym);
     tp.querySelectorAll<HTMLElement>('[data-trap]').forEach(b => b.classList.toggle('on', b.dataset.trap === this.sel.trapSym));
+    this.coach?.check();
   }
 
   /** Carte jouée + cible, affichée à côté du symbole dans l'arène. */
@@ -625,7 +648,9 @@ export class GameView {
     // Pas de rattrapage si l'onglet était en arrière-plan : on repart de maintenant.
     this.roundStart = Math.max(at, performance.now() - 200);
     this.lastTick = -1;
-    this.botChoice = aiChoose(this.g, this.foe, this.diff, this.rng);
+    const tr = this.tuto?.rounds[this.g.round - 1];
+    tr?.setup?.(this.g);
+    this.botChoice = tr ? tr.bot(this.g) : aiChoose(this.g, this.foe, this.diff, this.rng);
     this.setSlot('#foeSlot', null, false, 'waiting');
     $('#foePlay', this.stage).innerHTML = '';
     this.stage.classList.add('deciding');
@@ -634,10 +659,23 @@ export class GameView {
       this.onHeat(0.75);
     } else if (this.g.round === TIMING.rounds) this.banner('Dernière manche', 'info', 1400);
     this.renderDecision();
+    if (tr) void this.tutoRound(tr.steps);
+  }
+
+  /** Temps figé pendant les étapes du tutoriel, puis la manche se résout presque tout de suite. */
+  private async tutoRound(steps: TutoScript['outro']) {
+    this.frozen = true;
+    this.frozenAt = 0;
+    await this.coach!.run(steps);
+    if (this.quit()) return;
+    this.frozenAt = TIMING.choose - 1.2;
+    this.roundStart = performance.now() - this.frozenAt * 1000;
+    this.frozen = false;
   }
 
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop);
+    if (this.frozen) this.roundStart = performance.now() - this.frozenAt * 1000;
     const into = (performance.now() - this.roundStart) / 1000;
     const round = this.g.round;
     const left = timeLeft(round, this.phase === 'decide' ? into : TIMING.choose + Math.min(into - TIMING.choose, TIMING.reveal));
@@ -693,7 +731,10 @@ export class GameView {
     this.speed = Math.min(1, ANIM_BUDGET / Math.max(1, total));
     await this.play(steps);
     if ((this.phase as string) === 'over') return; // partie quittée pendant la révélation
-    if (this.g.winner !== null) return this.finish();
+    if (this.g.winner !== null) {
+      if (this.tuto) { await wait(600); await this.coach!.run(this.tuto.outro); }
+      return this.finish();
+    }
     const next = this.roundStart + (TIMING.choose + TIMING.reveal) * 1000;
     await wait(Math.max(0, next - performance.now()));
     if ((this.phase as string) === 'over') return;
