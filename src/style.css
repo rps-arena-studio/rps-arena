@@ -526,7 +526,50 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .shop-earn em { font-style: normal; font-size: 13px; opacity: .8; }
 .earnbar { width: 260px; height: 18px; background: #0c0918; border: 3px solid var(--ink); }
 .earnbar i { display: block; height: 100%; background: var(--dither), #2fd27a; }
-.shop-body { flex: 1; display: flex; gap: 34px; min-height: 0; }
+.shop-screen { display: block; overflow-y: auto; padding-bottom: 40px; }
+.shop-screen::-webkit-scrollbar { width: 10px; } .shop-screen::-webkit-scrollbar-thumb { background: var(--edge); }
+.shop-screen section { margin-bottom: 30px; }
+.shop-screen .sub { margin: -6px 0 12px; color: var(--dim); font-size: 13px; }
+.shop-body { display: flex; gap: 34px; }
+.skins { display: flex; gap: 22px; }
+.skin { width: 300px; padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+  border: 4px solid var(--ink); box-shadow: var(--shine), var(--drop); background: var(--dither), var(--skin-bg); }
+.skin-pics { display: flex; align-items: center; gap: 10px; }
+.skin-pics i { width: 96px; height: 96px; filter: drop-shadow(4px 4px 0 #0008); }
+.skin-pics i.before { width: 56px; height: 56px; opacity: .5; }
+.skin-pics span { font: 400 26px 'Jersey 10', sans-serif; color: var(--dim); }
+.skin h4 { margin: 4px 0 0; font: 400 24px 'Jersey 10', sans-serif; text-transform: uppercase; text-shadow: 3px 3px 0 var(--ink); }
+.skin p { margin: 0 0 6px; color: #f3efffcc; font-size: 13px; }
+.finishes { display: flex; gap: 18px; }
+.finishes .offer { width: 150px; gap: 6px; text-align: center; }
+.finishes .offer b { font: 400 20px 'Jersey 10', sans-serif; text-transform: uppercase; }
+.finishes .offer em { font-style: normal; font-size: 11px; color: var(--dim); }
+.shop-screen .tag { font-size: 12px; color: var(--dim); border: 2px dashed var(--edge); padding: 2px 8px; }
+.odds { flex: 1; }
+.odd { display: grid; grid-template-columns: 160px 1fr 64px; grid-template-rows: auto auto; column-gap: 10px; align-items: center; margin-bottom: 10px; }
+.odd b { font: 400 20px 'Jersey 10', sans-serif; text-transform: uppercase; }
+.odd strong { font: 400 22px 'Jersey 10', sans-serif; text-align: right; color: var(--gold); }
+.odd span { grid-column: 2 / 4; font-size: 12px; color: var(--dim); }
+.obar { height: 16px; background: #0c0918; border: 3px solid var(--ink); }
+.obar i { display: block; height: 100%; background: var(--dither), #8a86a8; }
+.odd.f-stripe .obar i { background: repeating-linear-gradient(135deg, #2fd27a 0 5px, #16824a 5px 10px); }
+.odd.f-holo .obar i { background: linear-gradient(90deg, #ff3d96, #ffe15a, #2fd27a, #4fc3ff); }
+.odd.f-full .obar i { background: var(--gold); box-shadow: 0 0 10px var(--gold); }
+
+/* finitions de cartes (cosmétiques) */
+.card.f-stripe .face::before { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none; mix-blend-mode: soft-light;
+  background: repeating-linear-gradient(135deg, #fff 0 6px, #0000 6px 14px); }
+.card.f-holo .face, .card.f-full .face { box-shadow: 0 6px 0 var(--ink), 0 0 16px #aab4ff99; }
+.card.f-holo .face::before, .card.f-full .face::before { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none; mix-blend-mode: color-dodge; opacity: .55;
+  background: linear-gradient(115deg, #0000 15%, #ff3d96 28%, #ffe15a 38%, #2fd27a 48%, #4fc3ff 58%, #aab4ff 68%, #0000 82%) 0 0 / 300% 300%;
+  animation: holo 3.2s linear infinite; }
+.card.f-holo:hover .face::before, .card.f-full:hover .face::before { animation: none; background-position: calc(var(--gx) * 2) calc(var(--gy) * 2); opacity: .75; }
+@keyframes holo { from { background-position: 0% 0%; } to { background-position: 100% 100%; } }
+.card.f-full .face { background: radial-gradient(circle at 50% 38%, #ffe15a66, #0000 60%), var(--dither), #241046 !important; }
+.card.f-full .art { flex: 1; height: auto; margin: -2px -3px 0; padding: 18px 10px; background: none; border: 0; filter: drop-shadow(4px 4px 0 #0009); }
+.card.f-full .ctag { display: none; }
+.card.f-full .ctext { position: absolute; left: 6px; right: 6px; bottom: 6px; z-index: 4; opacity: 0; transform: translateY(6px); transition: opacity .15s, transform .15s; }
+.card.f-full:hover .ctext { opacity: 1; transform: none; }
 .packs { display: flex; gap: 22px; }
 .pack { position: relative; width: 210px; padding: 16px 14px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px;
   border: 4px solid var(--ink); box-shadow: var(--shine), var(--drop); }

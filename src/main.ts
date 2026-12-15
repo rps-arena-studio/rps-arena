@@ -10,6 +10,7 @@ import { startBackground } from './ui/background';
 import { cardHTML, cardKeywords, GameView, type MatchResult } from './ui/game';
 import { cardName, deckLabel, diffName, fromEngine, getLang, hero as heroTxt, keywords, langName, LANGS, setLang, symName, t, type Lang } from './i18n';
 import { TUTORIAL } from './ui/tutorial';
+import { FINISHES, SKINS } from './ui/cosmetics';
 import { CASH, dayKey, leftToday, loadWallet, rewardWin, saveWallet } from './ui/wallet';
 import { CARD_ICON, HERO_ICON, ICON_CASH, ICON_SOUND_OFF, ICON_SOUND_ON, SYM_ICON } from './ui/icons';
 
@@ -330,6 +331,8 @@ function shop() {
   const pool = Object.keys(CARDS).filter(id => !CARDS[id].hero);
   let h = [...dayKey()].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
   const daily: string[] = [];
+  // Carte de démonstration des finitions : une unité neutre avec une belle illustration.
+  const showcase = pool.find(id => id === 'golem' || (CARDS[id].unit && id !== 'sentinelle')) ?? pool[0];
   while (daily.length < 3 && daily.length < pool.length) { const id = pool[h % pool.length]; h = (h * 16807 + 11) % 2147483647; if (!daily.includes(id)) daily.push(id); }
   show('shop', `<div class="screen shop-screen"><header>${back()}<h2>${t('shop.title')}</h2>${cashBadge()}</header>
     <div class="shop-earn"><span>${t('cash.today', { n: earned, max: CASH.dailyCap })}</span>
@@ -340,6 +343,19 @@ function shop() {
         <div class="crate"><i>${SYM_ICON[p.sym]}</i><b>×${p.n}</b></div>
         <h4>${t(`shop.pack.${p.id}`)}</h4><p>${t(`shop.pack.${p.id}.sub`)}</p>${buy(p.cost)}</div>`).join('')}</div></section>
       <section class="daily"><h3>${t('shop.daily')}</h3><div class="dailies">${daily.map(id => `<div class="offer">${cardHTML(id, '', `data-zoom="${id}"`)}${buy(40)}</div>`).join('')}</div></section>
+    </div>
+    <section><h3>${t('shop.skins')}</h3><p class="sub">${t('shop.skins.sub')}</p><div class="skins">${SKINS.map(k => `<div class="skin sym-${HEROES[k.hero].sym}" style="--skin-bg:${k.bg}">
+      <div class="skin-pics"><i class="before">${HERO_ICON[k.hero]}</i><span>→</span><i style="filter:${k.filter}">${HERO_ICON[k.hero]}</i></div>
+      <h4>${t(`skin.${k.hero}`)}</h4><p>${heroTxt(k.hero).name}</p>${buy(k.price)}</div>`).join('')}</div></section>
+    <div class="shop-body">
+      <section><h3>${t('shop.finishes')}</h3><p class="sub">${t('shop.finishes.sub')}</p><div class="finishes">${FINISHES.map(f => `<div class="offer">
+        ${cardHTML(showcase, `f-${f.id}`)}<b>${t(`fin.${f.id}`)}</b>
+        ${f.id === 'full' ? `<em>${t('fin.fullHint')}</em><span class="tag">${t('shop.packOnly')}</span>` : f.price ? buy(f.price) : `<span class="tag">${t('shop.base')}</span>`}</div>`).join('')}</div></section>
+      <section class="odds"><h3>${t('shop.odds')}</h3><p class="sub">${t('shop.odds.sub')}</p>
+        ${FINISHES.map(f => `<div class="odd f-${f.id}"><b>${t(`fin.${f.id}`)}</b><div class="obar"><i style="width:${Math.max(1.5, f.chance * 100)}%"></i></div>
+          <strong>${(f.chance * 100).toLocaleString(getLang(), { maximumFractionDigits: 1 })} %</strong>
+          <span>${f.chance < .5 ? t('odds.oneIn', { n: Math.round(1 / f.chance) }) : ''} · ${t(f.units ? 'odds.units' : 'odds.all')}</span></div>`).join('')}
+        <p class="sub">${t('odds.mega')}<br>${t('odds.note')}</p></section>
     </div>
     <p class="hint">${t('shop.mock')}</p></div>`);
 }
