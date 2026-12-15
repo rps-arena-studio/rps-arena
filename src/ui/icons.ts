@@ -461,3 +461,23 @@ export const ICON_SOUND_OFF = sprite([
   '.......kk.......',
   '................',
 ]);
+
+/** Billet vert (monnaie du jeu) : un « $ » clair dans un médaillon, coins numérotés. */
+export const ICON_CASH = sprite([
+  '................',
+  '................',
+  '................',
+  'kkkkkkkkkkkkkkkk',
+  'kggggggggggggggk',
+  'kgPgPPpgpPPPgPpk',
+  'kgPPPpgggpPPPPpk',
+  'kgPPPpgPPpPPPPpk',
+  'kgPPPpgggpPPPPpk',
+  'kgPPPpPPgpPPPPpk',
+  'kgPPPpgggpPPPPpk',
+  'kgPgPPpgpPPPgPpk',
+  'kppppppppppppppk',
+  'kkkkkkkkkkkkkkkk',
+  '................',
+  '................',
+], 'cash');
