@@ -468,7 +468,7 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .b-list li { cursor: grab; }
 
 /* abandon */
-.forfeit-btn { position: absolute; left: 18px; top: 226px; z-index: 6; border: 3px solid var(--ink); border-radius: 0;
+.forfeit-btn { position: absolute; left: 18px; top: 272px; z-index: 6; border: 3px solid var(--ink); border-radius: 0;
   background: #2a2050cc; color: var(--dim); font: 700 14px 'Jersey 10', sans-serif; padding: 4px 12px; box-shadow: 0 3px 0 var(--ink); }
 .forfeit-btn:hover { color: var(--txt); background: #5a1a2a; }
 .pregame .forfeit-btn { display: none; }
@@ -636,3 +636,11 @@ body[data-screen=title] #sympat { opacity: .5; }
 }
 @media (prefers-reduced-motion: reduce) { #sympat i { animation: none; } }
 * { font-size-adjust: .62 !important; font-synthesis: none; }
+
+/* Glisser-déposer : zone de carte en pointillés, emplacements qui s'allument pendant le glisser. */
+.dropzone { width: 100px; height: 136px; display: grid; place-items: center; text-align: center; border: 3px dashed #ffffff40;
+  background: #0000001f; color: #ffffff66; font-size: 14px; line-height: 1.1; }
+#stage.dragging #myPlay .dropzone { border-color: var(--gold); color: var(--gold); animation: pulse .5s infinite alternate; }
+#stage.drag-unit #myUnits .unit.empty { border-color: var(--gold); background: #ffcc3318; }
+.over .dropzone, #myUnits .unit.empty.over { background: #ffcc3340 !important; scale: 1.05; }
+.hand .card[draggable=true] { cursor: grab; }

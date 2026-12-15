@@ -332,6 +332,36 @@ export class GameView {
         this.renderDecision();
       } else if (el.closest('#ultBtn')) this.toggleUlt();
     });
+    // Glisser-déposer : une carte de la main vers la zone de carte, ou une unité vers un emplacement libre.
+    let dragged: number | null = null;
+    const dropOk = (el: HTMLElement) => {
+      if (dragged === null) return null;
+      if (el.closest('#myPlay')) return el.closest<HTMLElement>('#myPlay');
+      const slot = el.closest<HTMLElement>('#myUnits .unit.empty');
+      return slot && CARDS[this.g.players[this.me].hand[dragged]]?.kind === 'unit' ? slot : null;
+    };
+    st.addEventListener('dragstart', e => {
+      const c = (e.target as HTMLElement).closest<HTMLElement>('[data-hand]');
+      if (!c || this.phase !== 'decide') { e.preventDefault(); return; }
+      dragged = Number(c.dataset.hand);
+      e.dataTransfer?.setData('text/plain', c.dataset.hand!);
+      st.classList.add('dragging', CARDS[this.g.players[this.me].hand[dragged]]?.kind === 'unit' ? 'drag-unit' : 'drag-card');
+    });
+    st.addEventListener('dragend', () => { dragged = null; st.classList.remove('dragging', 'drag-unit', 'drag-card'); });
+    st.addEventListener('dragover', e => {
+      const z = dropOk(e.target as HTMLElement);
+      if (z) { e.preventDefault(); z.classList.add('over'); }
+    });
+    st.addEventListener('dragleave', e => (e.target as HTMLElement).closest?.('.over')?.classList.remove('over'));
+    st.addEventListener('drop', e => {
+      const z = dropOk(e.target as HTMLElement);
+      if (!z || dragged === null) return;
+      e.preventDefault();
+      const i = dragged;
+      dragged = null;
+      st.classList.remove('dragging', 'drag-unit', 'drag-card');
+      if (this.sel.card !== i) this.pickCard(i);
+    });
     // Inclinaison 3D des cartes sous la souris.
     st.addEventListener('pointermove', e => {
       const el = (e.target as HTMLElement).closest<HTMLElement>('.tilt');
@@ -489,13 +519,13 @@ export class GameView {
     $('#hand', st).innerHTML = p.hand.map((id, i) => {
       const why = cardBlockReason(this.g, this.me, i, this.sel.target);
       const picked = this.sel.card === i;
-      return cardHTML(id, `${why ? 'blocked' : ''} ${picked ? 'picked' : ''}`, `data-hand="${i}" data-card="${id}" style="--i:${i};--n:${p.hand.length}" title="${why ? esc(why) : ''}"`);
+      return cardHTML(id, `${why ? 'blocked' : ''} ${picked ? 'picked' : ''}`, `draggable="${why ? 'false' : 'true'}" data-hand="${i}" data-card="${id}" style="--i:${i};--n:${p.hand.length}" title="${why ? esc(why) : ''}"`);
     }).join('');
 
     // Ton plan se lit directement sur le terrain : ton symbole face visible, ta carte à côté.
     const card = this.sel.card !== undefined ? p.hand[this.sel.card] : null;
     this.setSlot('#mySlot', this.sel.sym ?? null, !!this.sel.sym, 'preview');
-    $('#myPlay', st).innerHTML = card ? this.playHTML(card, this.sel.target, this.me, this.sel.trapSym) : '';
+    $('#myPlay', st).innerHTML = card ? this.playHTML(card, this.sel.target, this.me, this.sel.trapSym) : '<div class="dropzone">Glisse<br>une carte</div>';
     this.showPreview(null);
     const tp = $('#trapPick', st);
     tp.hidden = !(card && CARDS[card].needsSym);
