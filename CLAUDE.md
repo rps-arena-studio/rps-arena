@@ -52,5 +52,5 @@ Prochaines étapes, dans l'ordre :
 1. Faire jouer des humains, ajuster les chiffres (le Druide est un peu fort contre l'Assassin).
 2. 1v1 en ligne entre amis : serveur Node autoritaire qui exécute `resolveRound`, lien d'invitation.
 3. Deckbuilding simple, nouvelles cartes, sons et animations.
-4. Ranked : Glicko-2, placements, rangs Bronze → Challenger, saisons.
+4. Ranked : Glicko-2, placements, rangs Bronze → Gladiateur, saisons.
 5. Build Steam via Electron ou Tauri.

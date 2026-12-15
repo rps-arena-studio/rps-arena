@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deckProblems, isSuddenDeath, mulligan, newGame, resolveRound, startRound, timeLeft } from '../src/engine/engine';
+import { RANK_IDS, RANK_MIN, RANKED, rankOf } from '../src/engine/ranks';
 import { aiChoose } from '../src/engine/ai';
 import { HEROES } from '../src/engine/data';
 import { ROUND_SECONDS, TIMING, type GameState, type Side } from '../src/engine/types';
@@ -284,5 +285,27 @@ describe('une unité et une autre carte par manche', () => {
     g.players[0].energy = 9;
     resolveRound(g, [{ sym: 'P', target: hero, unit: 0, slot: 1 }, { sym: 'P', target: hero }]);
     expect(g.players[0].units.map(u => u.slot)).toEqual([0, 1]);
+  });
+});
+
+describe('rangs du mode Classé', () => {
+  it('8 rangs dans l’ordre, du Bronze au Gladiateur, à seuils croissants', () => {
+    expect(RANK_IDS).toEqual(['bronze', 'silver', 'gold', 'platinum', 'diamond', 'centurion', 'champion', 'gladiator']);
+    for (let i = 1; i < RANK_IDS.length; i++) expect(RANK_MIN[RANK_IDS[i]]).toBeGreaterThanOrEqual(RANK_MIN[RANK_IDS[i - 1]]);
+  });
+  it('Bronze à Diamant ont 3 divisions, de III à I', () => {
+    expect(rankOf(0)).toEqual({ id: 'bronze', division: 3 });
+    expect(rankOf(1099)).toEqual({ id: 'bronze', division: 1 });
+    expect(rankOf(1100)).toEqual({ id: 'silver', division: 3 });
+    expect(rankOf(1249)).toEqual({ id: 'silver', division: 1 });
+    expect(rankOf(RANKED.startRating).id).toBe('silver');
+    expect(rankOf(1699)).toEqual({ id: 'diamond', division: 1 });
+  });
+  it('Centurion et Champion sans division ; Gladiateur = cote de Champion + top du classement', () => {
+    expect(rankOf(1700)).toEqual({ id: 'centurion', division: 0 });
+    expect(rankOf(1900)).toEqual({ id: 'champion', division: 0 });
+    expect(rankOf(1900, 1).id).toBe('gladiator');
+    expect(rankOf(1900, RANKED.gladiatorSpots + 1).id).toBe('champion');
+    expect(rankOf(1800, 1).id).toBe('centurion');
   });
 });

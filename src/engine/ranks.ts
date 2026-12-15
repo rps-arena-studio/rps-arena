@@ -1,0 +1,43 @@
+// Rangs du mode Classé (docs/concept.md, partie 10). Pur et sans DOM : le futur serveur
+// s'en servira tel quel pour dire à chaque joueur où il en est.
+//
+// Une seule cote par joueur (Glicko-2 plus tard, voir README) ; le rang n'est qu'une lecture
+// de cette cote. Bronze à Diamant ont 3 divisions (III, II, I). Centurion et Champion n'en ont
+// pas. Gladiateur est réservé aux meilleurs de la saison : il faut la cote de Champion
+// ET être dans le top du classement.
+
+export const RANK_IDS = ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'centurion', 'champion', 'gladiator'] as const;
+export type RankId = typeof RANK_IDS[number];
+
+/** Cote minimale de chaque rang (Gladiateur : même seuil que Champion + place au classement). */
+export const RANK_MIN: Record<RankId, number> = {
+  bronze: 0, silver: 1100, gold: 1250, platinum: 1400, diamond: 1550, centurion: 1700, champion: 1850, gladiator: 1850,
+};
+
+export const RANKED = {
+  /** Matchs de placement avant d'obtenir un premier rang. */
+  placements: 5,
+  /** Nombre de places Gladiateur par saison. */
+  gladiatorSpots: 50,
+  /** Divisions des rangs Bronze à Diamant (III → II → I). */
+  divisions: 3,
+  /** Cote de départ d'un nouveau joueur. */
+  startRating: 1200,
+} as const;
+
+export interface Rank { id: RankId; /** 3, 2 ou 1 ; 0 = pas de division. */ division: number }
+
+const hasDivisions = (id: RankId) => RANK_IDS.indexOf(id) <= RANK_IDS.indexOf('diamond');
+
+/** Rang correspondant à une cote. `place` = position au classement (1 = premier), si connue. */
+export function rankOf(rating: number, place?: number): Rank {
+  let i = RANK_IDS.indexOf('champion');
+  while (i > 0 && rating < RANK_MIN[RANK_IDS[i]]) i--;
+  let id = RANK_IDS[i];
+  if (id === 'champion' && place !== undefined && place >= 1 && place <= RANKED.gladiatorSpots) id = 'gladiator';
+  if (!hasDivisions(id)) return { id, division: 0 };
+  const lo = RANK_MIN[id], hi = RANK_MIN[RANK_IDS[i + 1]];
+  const step = (hi - lo) / RANKED.divisions;
+  const d = Math.min(RANKED.divisions - 1, Math.floor((Math.max(rating, lo) - lo) / step));
+  return { id, division: RANKED.divisions - d };
+}

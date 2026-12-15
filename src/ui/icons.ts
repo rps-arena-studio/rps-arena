@@ -1,5 +1,6 @@
 // Icônes en pixel art maison (aucun asset externe) : chaque sprite est une grille 16x16
 // dessinée à la main, une lettre par pixel, rendue en SVG net (crispEdges).
+import type { RankId } from '../engine/ranks';
 import type { HeroId, Sym } from '../engine/types';
 
 /** Palette : peu de couleurs, saturées, avec un contour sombre unique. */
@@ -19,7 +20,7 @@ const PAL: Record<string, string> = {
   f: '#f6cfa2',
 };
 
-function sprite(rows: string[], cls = '') {
+function sprite(rows: string[], cls = '', pal: Record<string, string> = PAL) {
   let rects = '';
   rows.forEach((row, y) => {
     let x = 0;
@@ -27,7 +28,7 @@ function sprite(rows: string[], cls = '') {
       const c = row[x];
       let n = 1;
       while (row[x + n] === c) n++;
-      if (PAL[c]) rects += `<rect x="${x}" y="${y}" width="${n}" height="1" fill="${PAL[c]}"/>`;
+      if (pal[c]) rects += `<rect x="${x}" y="${y}" width="${n}" height="1" fill="${pal[c]}"/>`;
       x += n;
     }
   });
@@ -504,3 +505,51 @@ export const SKIN_ICON: Record<string, string> = {
     'kkkkkkkkkkkkkkkk',
   ]),
 };
+
+// ---- Emblèmes de rang : symétriques, on ne dessine que la moitié gauche (8 colonnes), le reste
+// est le miroir. Chaque rang empile des calques (aile, écu, gemme, couronne...) : plus le rang est
+// haut, plus l'emblème est chargé. Lettres locales : a clair, A principal, z sombre, c/C accent.
+type Layer = { rows: string[]; dy?: number };
+const SHIELD = [
+  '........', '........', '..kkkkkk', '..kaaaaa', '..kaAAAA', '..kaAAAA', '..kaAAAA', '..kaAAAA',
+  '..kaAAAA', '..kzAAAA', '...kzAAA', '...kzzAA', '....kzzA', '.....kzz', '......kk', '........',
+];
+const CHEV1 = ['', '', '', '', '....c...', '....cc..', '.....cc.', '......cc'];
+const CHEV2 = ['', '', '', '', '', '', '', '....c...', '....cc..', '.....cc.', '......cc'];
+const GEM = [
+  '........', '........', '......kk', '.....kaw', '....kaaa', '...kaawA', '...kaaaA', '...kkkkk',
+  '...kAAAz', '....kAAz', '....kAAz', '.....kAz', '......kz', '.......k',
+];
+const WINGS = ['', '', '', '', 'k.......', 'kck.....', 'kcck....', 'kcCck...', '.kcCck..', '.kccCk..', '..kcck..', '...kk...'];
+const CROWN = ['...k...k', '..kyk.ky', '..kyykyy', '..kYYYYY', '..kkkkkk'];
+const SPARK = ['w.......', '........', '........', '........', '........', '........', '........', '........',
+  '........', '........', '........', '........', '........', '........', '.w......', '........'];
+
+function compose(layers: Layer[]) {
+  const g = Array.from({ length: 16 }, () => Array(8).fill('.'));
+  for (const { rows, dy = 0 } of layers) rows.forEach((r, y) => [...r].forEach((c, x) => { if (c !== '.' && g[y + dy]) g[y + dy][x] = c; }));
+  return g.map(r => r.join('') + [...r].reverse().join(''));
+}
+
+const RANK_PAL: Record<RankId, Record<string, string>> = {
+  bronze: { a: '#f2b27a', A: '#c4733a', z: '#7a401c', c: '#ffe0b0' },
+  silver: { a: '#f4f6ff', A: '#b4bacc', z: '#666c84', c: '#7fd8ff' },
+  gold: { a: '#fff3a8', A: '#ffc83a', z: '#b07410', c: '#ffffff' },
+  platinum: { a: '#c8fff4', A: '#3fd6c0', z: '#18766f', c: '#ffffff', C: '#9be8de' },
+  diamond: { a: '#d8f2ff', A: '#4aa8ff', z: '#1f4aa8' },
+  centurion: { a: '#f2d6ff', A: '#b35cff', z: '#561c98', c: '#f2d6ff', C: '#9a4ae8' },
+  champion: { a: '#ffc4cc', A: '#ff3d5a', z: '#8a1028', c: '#ffd0d6', C: '#e0284a' },
+  gladiator: { a: '#eaffff', A: '#6ff0ff', z: '#1a86b0', c: '#fff3a8', C: '#ffc83a' },
+};
+const RANK_LAYERS: Record<RankId, Layer[]> = {
+  bronze: [{ rows: SHIELD }],
+  silver: [{ rows: SHIELD }, { rows: CHEV1 }],
+  gold: [{ rows: SHIELD }, { rows: CHEV1 }, { rows: CHEV2 }],
+  platinum: [{ rows: WINGS }, { rows: SHIELD }, { rows: CHEV1 }, { rows: CHEV2 }],
+  diamond: [{ rows: GEM, dy: 1 }],
+  centurion: [{ rows: WINGS }, { rows: GEM, dy: 1 }],
+  champion: [{ rows: WINGS, dy: 1 }, { rows: GEM, dy: 2 }, { rows: CROWN }],
+  gladiator: [{ rows: SPARK }, { rows: WINGS, dy: 1 }, { rows: GEM, dy: 2 }, { rows: CROWN }],
+};
+export const RANK_ICON = Object.fromEntries(Object.entries(RANK_LAYERS).map(([id, ls]) =>
+  [id, sprite(compose(ls), `rank rank-${id}`, { ...PAL, ...RANK_PAL[id as RankId] })])) as Record<RankId, string>;
