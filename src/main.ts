@@ -1294,8 +1294,19 @@ function gameSettings() {
     <div class="set-row"><span>${t('set.lang')}</span>
       <div class="langs">${LANGS.map(l => `<button class="fchip ${l === getLang() ? 'on' : ''}" data-lang="${l}" lang="${l}">${langName(l)}</button>`).join('')}</div></div>
     <p class="hint">${t('set.inGame')}</p>
-    <div class="row"><button class="btn danger" id="setForfeit">${tutoMode ? t('g.quitTuto') : t('g.forfeit')}</button>
+    <div class="row set-actions"><button class="btn danger" id="setForfeit" ${tutoMode ? '' : 'disabled'}>${tutoMode ? t('g.quitTuto') : `${t('g.forfeit')} <b class="ffn">2</b>`}</button>
     <button class="btn play" id="setClose">${t('set.resume')}</button></div></div>`;
+  if (tutoMode) return;
+  // Comme avant : le bouton Abandonner ne s'arme qu'après un petit compte à rebours.
+  let n = 2;
+  clearInterval(ffTimer);
+  ffTimer = window.setInterval(() => {
+    const b = overlay.querySelector<HTMLButtonElement>('#setForfeit');
+    if (!b) { clearInterval(ffTimer); return; }
+    n--;
+    if (n > 0) { b.querySelector('.ffn')!.textContent = String(n); sfx.tick(); }
+    else { clearInterval(ffTimer); b.disabled = false; b.textContent = t('ff.yesArmed'); b.classList.add('armed'); sfx.trap(); }
+  }, 1000);
 }
 
 // ------------------------------------------------------------ entrées
@@ -1352,7 +1363,12 @@ overlay.addEventListener('click', e => {
   if (q('[data-packhero]')) { packHero = q('[data-packhero]')!.dataset.packhero as HeroId; sfx.click(); shop(); return; }
   if (q('[data-buyfin]')) { const [id, f] = q('[data-buyfin]')!.dataset.buyfin!.split(':'); buyFinish(id, f as Finish); return; }
   if (q('#ffNo') || q('#setClose')) { sfx.click(); closeForfeit(); return; }
-  if (q('#setForfeit')) { closeForfeit(); askForfeit(); return; }
+  if (q('#setForfeit')) {
+    if ((q('#setForfeit') as HTMLButtonElement).disabled) return;
+    closeForfeit();
+    if (tutoMode) menu(); else view?.forfeit();
+    return;
+  }
   if (q('#ffYes')) { if (!(q('#ffYes') as HTMLButtonElement).disabled) { closeForfeit(); view?.forfeit(); } return; }
   const rtab = q('[data-rtab]');
   if (rtab) { sfx.click(); if (rtab.dataset.rtab === 'board') loadBoard(); ranked(rtab.dataset.rtab as 'board' | 'ladder'); return; }
