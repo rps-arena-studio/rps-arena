@@ -423,3 +423,41 @@ export const ICON_HEART = sprite([
 ], 'heart');
 export const ICON_BOLT = CARD_ICON.eclair.replace('class="ico px ', 'class="ico px bolt ');
 
+
+/** Haut-parleur actif (avec ondes) et coupé (avec croix), pour le bouton son du menu. */
+export const ICON_SOUND_ON = sprite([
+  '................',
+  '.......kk.......',
+  '......kek...k...',
+  '.....kwek..kbk..',
+  '.kkkkwwek...kbk.',
+  'kwwwwwwek.k..kb.',
+  'kweeeeeek.kbk.kb',
+  'kweeeeeek..kb.kb',
+  'kweeeeeek..kb.kb',
+  'kweeeeeek.kbk.kb',
+  'kEEEEEEEk.k..kb.',
+  '.kkkkEEEk...kbk.',
+  '.....kEEk..kbk..',
+  '......kEk...k...',
+  '.......kk.......',
+  '................',
+]);
+export const ICON_SOUND_OFF = sprite([
+  '................',
+  '.......kk.......',
+  '......kek.......',
+  '.....kwek.......',
+  '.kkkkwwek.......',
+  'kwwwwwwek.hk..kh',
+  'kweeeeeek.khk.hk',
+  'kweeeeeek..khhk.',
+  'kweeeeeek..khhk.',
+  'kweeeeeek.khk.hk',
+  'kEEEEEEEk.hk..kh',
+  '.kkkkEEEk.......',
+  '.....kEEk.......',
+  '......kEk.......',
+  '.......kk.......',
+  '................',
+]);

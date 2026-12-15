@@ -4,11 +4,12 @@ import { deckProblems } from './engine/engine';
 import { CARDS, HEROES } from './engine/data';
 import { RULES, SYM_NAME, type CardKind, type HeroId, type Sym } from './engine/types';
 import { canAdd, copies, HERO_IDS, isValid, loadDecks, newDeckId, poolFor, saveDecks, type SavedDeck } from './ui/decks';
-import { isMuted, setMuted, sfx } from './ui/audio';
+import { isMuted, setMuted, setSfxVolume, sfx } from './ui/audio';
+import { setMusicMuted, setMusicVolume, setTrack } from './ui/music';
 import { startBackground } from './ui/background';
 import { cardHTML, cardKeywords, GameView, KEYWORDS, type MatchResult } from './ui/game';
 import { TUTORIAL } from './ui/tutorial';
-import { CARD_ICON, HERO_ICON, SYM_ICON } from './ui/icons';
+import { CARD_ICON, HERO_ICON, ICON_SOUND_OFF, ICON_SOUND_ON, SYM_ICON } from './ui/icons';
 
 // Symboles qui flottent librement derrière l'écran d'accueil : chaque particule a sa propre
 // trajectoire en boucle (dérive + rotation), calculée une fois avec une graine fixe.
@@ -49,7 +50,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const KIND_NAME: Record<CardKind, string> = { unit: 'Unités', spell: 'Sorts', trap: 'Pièges', relic: 'Reliques' };
 const DIFFS: Difficulty[] = ['facile', 'normal', 'difficile'];
 
-type Screen = 'title' | 'menu' | 'play' | 'collection' | 'builder' | 'shop' | 'rules' | 'game' | 'end';
+type Screen = 'title' | 'menu' | 'play' | 'collection' | 'builder' | 'shop' | 'settings' | 'game' | 'end';
 let screen: Screen = 'title';
 let diff: Difficulty = (store.get('diff') as Difficulty) || 'normal';
 let decks = loadDecks();
@@ -64,11 +65,21 @@ let colHero: HeroId | 'all' = 'all';
 let draft: SavedDeck | null = null;
 let draftFrom: Screen = 'collection';
 
+// ---- son : réglages sauvegardés localement (volumes en pourcentage)
+const pct = (k: string, def: number) => { const n = Number(store.get(k)); return store.get(k) !== null && Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : def; };
+let sfxPct = pct('vol-sfx', 80);
+let musicPct = pct('vol-music', 60);
+setSfxVolume(sfxPct / 100);
+setMusicVolume(musicPct / 100);
+function applyMute(m: boolean) { setMuted(m); setMusicMuted(m); store.set('muted', m ? '1' : '0'); }
+applyMute(store.get('muted') === '1');
+
 const currentDeck = () => decks.find(d => d.id === deckId && isValid(d)) ?? decks.find(isValid) ?? null;
 
 function show(s: Screen, html: string) {
   screen = s;
   document.body.dataset.screen = s;
+  setTrack('menu');
   overlay.hidden = false;
   overlay.innerHTML = html;
 }
@@ -110,8 +121,8 @@ function menu() {
     </div>
     <div class="row">
       <button class="btn play" data-go="tuto">Tutoriel</button>
-      <button class="btn ghost" data-go="rules">Règles</button>
-      <button class="btn ghost" id="mute">${isMuted() ? 'Son coupé' : 'Son activé'}</button>
+      <button class="btn ghost" data-go="settings">Paramètres</button>
+      <button class="btn ghost iconbtn" id="mute" title="${isMuted() ? 'Activer le son' : 'Couper le son'}" aria-label="${isMuted() ? 'Activer le son' : 'Couper le son'}">${isMuted() ? ICON_SOUND_OFF : ICON_SOUND_ON}</button>
       <button class="btn ghost" data-go="title">Écran titre</button>
     </div>
     <p class="record">Bilan contre l'IA : ${record.w} victoires · ${record.l} défaites</p>
@@ -164,6 +175,7 @@ function launch() {
   clearGame();
   screen = 'game';
   document.body.dataset.screen = 'game';
+  setTrack('combat');
   overlay.hidden = true;
   overlay.innerHTML = '';
   const others = HERO_IDS.filter(h => h !== d.hero);
@@ -178,6 +190,7 @@ function launchTuto() {
   tutoMode = true;
   screen = 'game';
   document.body.dataset.screen = 'game';
+  setTrack('combat');
   overlay.hidden = true;
   overlay.innerHTML = '';
   view = new GameView(stage, TUTORIAL.hero, TUTORIAL.foe, 'facile', h => bg.setHeat(h), tutoEnd, undefined, TUTORIAL);
@@ -306,21 +319,15 @@ function shop() {
     <p>Ici tu ouvriras des paquets de cartes. Rien n'est à vendre pour l'instant : toutes les cartes sont débloquées.</p></div></div>`);
 }
 
-function rules() {
-  show('rules', `<div class="panel rules">
-    <h2>Les règles en 30 secondes</h2>
-    <ol>
-      <li><b>Avant le combat</b> : tu vois le héros adverse, puis tu peux remplacer les cartes de ta main de départ (elles repartent dans le deck). Ensuite 3, 2, 1, Fight!</li>
-      <li><b>Une partie = 3:00 = 15 manches de 12 s.</b> Pendant 9 s, choisis en secret un symbole (1, 2, 3), une cible (clique un ennemi) , au plus une unité et au plus une autre carte (glisse-les depuis ta main, ou clique-les). Pas de bouton Valider : tu peux changer d'avis jusqu'au bout, puis tout est révélé des deux côtés.</li>
-      <li><b>Pierre bat Ciseaux, Ciseaux bat Feuille, Feuille bat Pierre.</b> Le gagnant inflige 5 dégâts à sa cible, +2 si c'est le symbole de son héros.</li>
-      <li><b>Égalité</b> : pas de dégâts, mais l'ultime se charge plus vite et certaines cartes en profitent (Feinte, Sève du Druide).</li>
-      <li><b>Unités</b> (3 max) : chacune a un symbole et se déclenche quand tu gagnes avec ce symbole (Résonance). Ton plateau est public : il révèle ce que tu as envie de jouer.</li>
-      <li><b>Énergie</b> : 2 au départ, +1 par manche, max 5. Une carte par manche, une pioche par manche. Deck vide : tes sorts joués sont remélangés. Les pièges posent un symbole secret qui punit l'adversaire.</li>
-      <li><b>Ultime</b> : l'anneau autour de ton portrait (victoire +20, défaite +10, égalité +15, unité tuée +10). Plein : clique ton portrait ou touche U.</li>
-      <li><b>Mort subite</b> sur les 3 dernières manches : dégâts ×1,5 puis +10 % par manche, soins divisés par 2. <b>À 0:00</b> sans KO, le héros qui a le moins de PV perd (match nul à égalité).</li>
-    </ol>
-    <p class="hint">Les derniers symboles de l'adversaire sont affichés à côté de son portrait : c'est là que se gagne la partie.</p>
-    <button class="btn play" data-back>Compris</button></div>`);
+function settings() {
+  const slider = (id: string, label: string, v: number) => `<label class="set-row"><span>${label}</span>
+    <input type="range" id="${id}" min="0" max="100" step="5" value="${v}"><b id="${id}-v">${v} %</b></label>`;
+  show('settings', `<div class="panel settings">
+    <h2>Paramètres</h2>
+    ${slider('vol-sfx', 'Effets sonores', sfxPct)}
+    ${slider('vol-music', 'Musique', musicPct)}
+    <p class="hint">Réglages enregistrés sur cet appareil.</p>
+    <button class="btn play" data-back>OK</button></div>`);
 }
 
 function end(r: MatchResult) {
@@ -394,7 +401,7 @@ function go(to: string) {
   else if (to === 'play') play();
   else if (to === 'collection') collection();
   else if (to === 'shop') shop();
-  else if (to === 'rules') rules();
+  else if (to === 'settings') settings();
   else if (to === 'tuto') launchTuto();
   else if (to === 'builder-back') leaveBuilder();
 }
@@ -429,7 +436,7 @@ overlay.addEventListener('click', e => {
     saveDecks(decks);
     sfx.click(); leaveBuilder();
   }
-  else if (q('#mute')) { setMuted(!isMuted()); menu(); }
+  else if (q('#mute')) { applyMute(!isMuted()); sfx.click(); menu(); }
   else if (q('#again')) { sfx.lock(); launch(); }
   else if (q('[data-back]') || q('[data-menu]')) { sfx.click(); menu(); }
 });
@@ -489,7 +496,17 @@ overlay.addEventListener('mouseover', e => {
 overlay.addEventListener('input', e => {
   const el = e.target as HTMLInputElement;
   if (el.id === 'deckname' && draft) draft.name = el.value;
+  if (el.id === 'vol-sfx' || el.id === 'vol-music') {
+    const v = Number(el.value);
+    overlay.querySelector(`#${el.id}-v`)!.textContent = `${v} %`;
+    store.set(el.id, String(v));
+    if (el.id === 'vol-sfx') { sfxPct = v; setSfxVolume(v / 100); }
+    else { musicPct = v; setMusicVolume(v / 100); }
+  }
 });
+
+// Petit son de test quand on lâche le curseur des effets.
+overlay.addEventListener('change', e => { if ((e.target as HTMLElement).id === 'vol-sfx') sfx.select(); });
 
 overlay.addEventListener('pointermove', e => {
   const el = (e.target as HTMLElement).closest<HTMLElement>('.tilt');
@@ -512,7 +529,7 @@ addEventListener('keydown', e => {
   if (overlay.querySelector('.zoom')) { closeZoom(); return; }
   if (screen === 'game') { overlay.hidden ? askForfeit() : closeForfeit(); return; }
   if (screen === 'builder') go('builder-back');
-  else if (screen === 'play' || screen === 'collection' || screen === 'shop' || screen === 'rules') go('menu');
+  else if (screen === 'play' || screen === 'collection' || screen === 'shop' || screen === 'settings') go('menu');
 });
 
 // ------------------------------------------------------------ zoom d'une carte de la collection
