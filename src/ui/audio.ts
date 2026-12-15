@@ -86,8 +86,12 @@ export async function loadVoices(): Promise<void> {
   await Promise.all((Object.keys(VOICE_SRC) as VoiceLine[]).map(async k => {
     if (voiceBuf[k]) return;
     try {
-      const data = await (await fetch(VOICE_SRC[k])).arrayBuffer();
-      voiceBuf[k] = await a.decodeAudioData(data);
+      // Décodage local du base64 : pas de fetch(), que certaines pages intégrées (aperçus) bloquent.
+      const b64 = VOICE_SRC[k].slice(VOICE_SRC[k].indexOf(',') + 1);
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      voiceBuf[k] = await a.decodeAudioData(bytes.buffer);
     } catch { /* format non lu : on retombera sur la synthèse vocale */ }
   }));
 }
