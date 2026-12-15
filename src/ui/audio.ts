@@ -3,18 +3,24 @@
 let ctx: AudioContext | null = null;
 let bus: GainNode | null = null;
 let muted = false;
+/** Volume des effets (0 à 1), réglé dans Paramètres. */
+let sfxVolume = 1;
 
 export function setMuted(m: boolean) { muted = m; }
 export function isMuted() { return muted; }
+export function setSfxVolume(v: number) {
+  sfxVolume = Math.max(0, Math.min(1, v));
+  if (bus) bus.gain.value = 0.9 * sfxVolume;
+}
 
 function ac(): AudioContext | null {
-  if (muted) return null;
+  if (muted || sfxVolume === 0) return null;
   try {
     if (!ctx) {
       ctx = new AudioContext();
       // Chaîne commune : filtre doux + petit écho, puis un compresseur pour éviter les pics.
       bus = ctx.createGain();
-      bus.gain.value = 0.9;
+      bus.gain.value = 0.9 * sfxVolume;
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
       lp.frequency.value = 3200;
@@ -118,7 +124,7 @@ export function playVoice(k: VoiceLine): boolean {
  * enregistré) : voix anglaise, grave et lente. Silencieux si le navigateur n'en a pas.
  */
 export function announce(text: string) {
-  if (muted) return;
+  if (muted || sfxVolume === 0) return;
   try {
     const synth = window.speechSynthesis;
     if (!synth) return;
@@ -129,7 +135,7 @@ export function announce(text: string) {
     u.lang = 'en-US';
     u.rate = 0.85;
     u.pitch = 0.4;
-    u.volume = 1;
+    u.volume = sfxVolume;
     synth.speak(u);
   } catch { /* synthèse vocale indisponible */ }
 }
