@@ -617,8 +617,8 @@ function buildBackdrop(): string {
     s += `<path d="M${x + 40} ${y + t + ry - 6} l12 -10 M${x + 60} ${y + t + ry - 10} l12 -10 M${x + 80} ${y + t + ry - 16} l10 -9" stroke="${INKC}" stroke-width="1.4" opacity=".7"/>`;
     return s;
   };
-  out.push(platform(150, 575, false));
-  out.push(platform(1130, 575, true));
+  out.push(platform(150, 470, false));
+  out.push(platform(1130, 470, true));
 
   // --- Colonnes de premier plan (parallaxe), très sombres, aux bords
   out.push(

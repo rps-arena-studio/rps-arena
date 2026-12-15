@@ -27,8 +27,8 @@ const UNIT_TIP: Record<UnitAbility, string> = {
 };
 const HERO_IDS: HeroId[] = ['colosse', 'assassin', 'druide'];
 /** Emplacements des créatures (pieds) pour le joueur de gauche : devant, milieu, fond. */
-const SLOT_POS: [number, number, number][] = [[315, 560, 1], [415, 488, 0.88], [505, 425, 0.78]];
-const HERO_POS: [number, number][] = [[150, 575], [1130, 575]];
+const SLOT_POS: [number, number, number][] = [[305, 548, 0.92], [375, 486, 0.84], [430, 424, 0.76]];
+const HERO_POS: [number, number][] = [[150, 470], [1130, 470]];
 const ANIM_BUDGET = TIMING.reveal * 1000 - 350;
 
 function slotPos(side: Side, i: number) {
