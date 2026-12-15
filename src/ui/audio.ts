@@ -69,8 +69,46 @@ function thump(dur: number, vol = 0.12, freq = 500) {
   s.start();
 }
 
+// Voix d'annonceur (CC0, Kenney « Voiceover Pack: Fighter », voir src/assets/announcer/SOURCE.md).
+import v1 from '../assets/announcer/1.mp3?inline';
+import v2 from '../assets/announcer/2.mp3?inline';
+import v3 from '../assets/announcer/3.mp3?inline';
+import vFight from '../assets/announcer/fight.mp3?inline';
+
+export type VoiceLine = '3' | '2' | '1' | 'fight';
+const VOICE_SRC: Record<VoiceLine, string> = { '3': v3, '2': v2, '1': v1, fight: vFight };
+const voiceBuf: Partial<Record<VoiceLine, AudioBuffer>> = {};
+
+/** Décode les voix à l'avance (pendant l'intro) pour qu'elles partent sans délai. */
+export async function loadVoices(): Promise<void> {
+  const a = ac();
+  if (!a) return;
+  await Promise.all((Object.keys(VOICE_SRC) as VoiceLine[]).map(async k => {
+    if (voiceBuf[k]) return;
+    try {
+      const data = await (await fetch(VOICE_SRC[k])).arrayBuffer();
+      voiceBuf[k] = await a.decodeAudioData(data);
+    } catch { /* format non lu : on retombera sur la synthèse vocale */ }
+  }));
+}
+
+/** Joue une réplique de l'annonceur ; renvoie false si elle n'est pas disponible. */
+export function playVoice(k: VoiceLine): boolean {
+  const a = ac();
+  const buf = voiceBuf[k];
+  if (!a || !buf) return false;
+  const s = a.createBufferSource();
+  const g = a.createGain();
+  g.gain.value = 1.4;
+  s.buffer = buf;
+  // La voix passe à côté du filtre doux pour rester claire et percutante.
+  s.connect(g).connect(a.destination);
+  s.start();
+  return true;
+}
+
 /**
- * Annonce vocale façon jeu de combat, avec la synthèse vocale du navigateur (aucun échantillon
+ * Secours : annonce vocale, avec la synthèse vocale du navigateur (aucun échantillon
  * enregistré) : voix anglaise, grave et lente. Silencieux si le navigateur n'en a pas.
  */
 export function announce(text: string) {

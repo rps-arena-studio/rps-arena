@@ -5,7 +5,7 @@ import {
   RULES, SYMS, SYM_NAME, TIMING,
   type Choice, type GameEvent, type GameState, type HeroId, type PlayerState, type Side, type Step, type Sym, type Target, type Unit,
 } from '../engine/types';
-import { announce, sfx, warmVoices } from './audio';
+import { announce, loadVoices, playVoice, sfx, warmVoices, type VoiceLine } from './audio';
 import { Fx } from './fx';
 import { CARD_ICON, HERO_ICON, ICON_BOLT, ICON_HEART, SYM_ICON } from './icons';
 
@@ -106,12 +106,14 @@ export class GameView {
     // Avant le chrono : face-à-face des héros, mulligan, puis 3, 2, 1, Fight!
     this.stage.classList.add('pregame');
     warmVoices();
+    const voices = loadVoices();
     $('#roundNo', this.stage).textContent = `Manche 1 / ${TIMING.rounds}`;
     this.renderBoard(this.g.players);
     await this.intro();
     if (this.quit()) return;
     await this.mulliganStep();
     if (this.quit()) return;
+    await Promise.race([voices, wait(1500)]);
     await this.countdown();
     if (this.quit()) return;
     this.stage.classList.remove('pregame');
@@ -211,12 +213,13 @@ export class GameView {
     this.renderDecision();
     const el = $('#count', this.stage);
     el.hidden = false;
-    const beat = async (txt: string, voice: string, cls: string, ms: number) => {
+    const beat = async (txt: string, line: VoiceLine, voice: string, cls: string, ms: number) => {
       el.className = `count ${cls}`;
       el.innerHTML = `<i class="ring"></i><i class="ring r2"></i><b class="n">${txt}</b>`;
+      // Le son et l'image partent au même instant : les fichiers sont coupés au début de la voix.
+      if (!playVoice(line)) announce(voice);
       void el.offsetWidth;
       el.classList.add('show');
-      announce(voice);
       const c = { x: 640, y: 330 };
       if (cls === 'go') {
         sfx.fight();
@@ -230,13 +233,13 @@ export class GameView {
       }
       await wait(ms);
     };
-    await beat('3', 'Three', 'c3', 850);
+    await beat('3', '3', 'Three', 'c3', 950);
     if (this.quit()) return;
-    await beat('2', 'Two', 'c2', 850);
+    await beat('2', '2', 'Two', 'c2', 950);
     if (this.quit()) return;
-    await beat('1', 'One', 'c1', 850);
+    await beat('1', '1', 'One', 'c1', 950);
     if (this.quit()) return;
-    await beat('Fight!', 'Fight!', 'go', 900);
+    await beat('Fight!', 'fight', 'Fight!', 'go', 1000);
     el.hidden = true;
   }
 
