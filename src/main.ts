@@ -52,6 +52,7 @@ function menu() {
       <div class="row">
         <div class="diff">${(['facile', 'normal', 'difficile'] as Difficulty[]).map(d => `<button data-diff="${d}" class="${d === diff ? 'on' : ''}">${d}</button>`).join('')}</div>
         <button class="btn play" id="play">Jouer</button>
+        <button class="btn ghost" id="arena" title="Nouvelle interface dessinée, en test">Arène (bêta)</button>
         <button class="btn ghost" id="rules">Règles</button>
         <button class="btn ghost" id="deck">Deck</button>
         <button class="btn ghost" id="mute">${isMuted() ? 'Son coupé' : 'Son activé'}</button>
@@ -126,6 +127,7 @@ overlay.addEventListener('click', e => {
   if (h) { hero = h.dataset.hero as HeroId; store.set('hero', hero); sfx.select(); menu(); }
   else if (d) { diff = d.dataset.diff as Difficulty; store.set('diff', diff); sfx.click(); menu(); }
   else if (el.closest('#play') || el.closest('#again')) { sfx.lock(); start(); }
+  else if (el.closest('#arena')) { sfx.lock(); void openArenaView(); }
   else if (el.closest('#rules')) { sfx.click(); rules(); }
   else if (el.closest('#deck')) { sfx.click(); deck(); }
   else if (el.closest('#mute')) { setMuted(!isMuted()); menu(); }
@@ -139,4 +141,13 @@ overlay.addEventListener('pointermove', e => {
   el.style.setProperty('--rx', `${-((e.clientY - r.top) / r.height - 0.5) * 18}deg`);
 });
 
+/** Nouvelle interface « Arène » (bêta), chargée à part : l'interface arcade reste intacte. */
+async function openArenaView() {
+  overlay.hidden = true;
+  const { openArena } = await import('./arena/arena');
+  if (location.hash !== '#arene') history.replaceState(null, '', '#arene');
+  openArena({ hero, diff, onExit: () => { history.replaceState(null, '', location.pathname + location.search); menu(); } });
+}
+
 menu();
+if (location.hash === '#arene') void openArenaView();

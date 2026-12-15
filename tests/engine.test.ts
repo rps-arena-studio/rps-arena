@@ -220,3 +220,36 @@ describe('mulligan', () => {
     expect(a.players[0].deck).toEqual(b.players[0].deck);
   });
 });
+
+describe('plusieurs cartes par manche', () => {
+  it("on joue autant de cartes que l'énergie le permet, dans l'ordre", () => {
+    const g = game();
+    g.players[0].hand = ['eclair', 'eclair', 'eclair'];
+    g.players[0].energy = 2;
+    resolveRound(g, [{ sym: 'P', target: hero, cards: [0, 1, 2] }, { sym: 'P', target: hero }]);
+    expect(g.players[1].hp).toBe(22 - 4); // 2 Éclairs payés, le 3e est refusé
+    expect(g.players[0].energy).toBe(0);
+    expect(g.players[0].hand).toEqual(['eclair']);
+    expect(g.players[0].discard).toEqual(['eclair', 'eclair']);
+  });
+
+  it('le plafond de 3 créatures compte les créatures posées dans la même manche', () => {
+    const g = game();
+    g.players[0].hand = ['sentinelle', 'dryade', 'sentinelle', 'dryade'];
+    g.players[0].energy = 5;
+    g.players[0].units = [{ uid: 99, defId: 'golem', name: 'Golem', sym: 'R', hp: 6, maxHp: 6, ability: 'golem' }];
+    resolveRound(g, [{ sym: 'P', target: hero, cards: [0, 1, 2, 3] }, { sym: 'P', target: hero }]);
+    expect(g.players[0].units.length).toBe(3);
+    expect(g.players[0].energy).toBe(1);
+    expect(g.players[0].hand).toEqual(['sentinelle', 'dryade']);
+  });
+
+  it("la même relique ne peut pas être posée deux fois dans la manche", () => {
+    const g = game();
+    g.players[0].hand = ['carapace', 'carapace'];
+    g.players[0].energy = 5;
+    resolveRound(g, [{ sym: 'P', target: hero, cards: [0, 1] }, { sym: 'P', target: hero }]);
+    expect(g.players[0].relics).toEqual(['carapace']);
+    expect(g.players[0].hand).toEqual(['carapace']);
+  });
+});

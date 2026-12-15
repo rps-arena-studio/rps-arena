@@ -60,19 +60,26 @@ export function startRound(g: GameState): void {
   }
 }
 
-/** Pourquoi une carte n'est pas jouable (null si elle l'est). */
-export function cardBlockReason(g: GameState, side: Side, handIdx: number, target: Target): string | null {
+/**
+ * Pourquoi une carte n'est pas jouable (null si elle l'est). `already` = index des cartes déjà
+ * choisies cette manche : leur coût, leurs créatures et leurs reliques comptent.
+ */
+export function cardBlockReason(g: GameState, side: Side, handIdx: number, target: Target, already: readonly number[] = []): string | null {
   const p = g.players[side];
   const id = p.hand[handIdx];
   if (!id) return 'Carte absente';
+  if (already.includes(handIdx)) return 'Carte déjà jouée';
   const def = CARDS[id];
-  if (def.cost > p.energy) return 'Pas assez d’énergie';
-  if (def.kind === 'unit' && p.units.length >= RULES.maxUnits) return 'Plateau plein (3 unités)';
+  const before = already.map(i => CARDS[p.hand[i]]).filter(Boolean);
+  const spent = before.reduce((sum, d) => sum + d.cost, 0);
+  if (def.cost > p.energy - spent) return 'Pas assez d’énergie';
+  const newUnits = before.filter(d => d.kind === 'unit').length;
+  if (def.kind === 'unit' && p.units.length + newUnits >= RULES.maxUnits) return 'Plateau plein (3 unités)';
   if (def.needsUnitTarget) {
     if (target.type !== 'unit') return 'Cible une unité adverse';
     if (!g.players[other(side)].units.some(u => u.uid === target.uid)) return 'Cible invalide';
   }
-  if (def.kind === 'relic' && p.relics.includes(id)) return 'Relique déjà active';
+  if (def.kind === 'relic' && (p.relics.includes(id) || before.some(d => d.id === id))) return 'Relique déjà active';
   return null;
 }
 
@@ -83,9 +90,13 @@ export function sanitizeChoice(g: GameState, side: Side, c: Choice): Choice {
     const uid = out.target.uid;
     if (!foe.units.some(u => u.uid === uid)) out.target = { type: 'hero' };
   }
-  if (c.card !== undefined && cardBlockReason(g, side, c.card, out.target) === null) {
-    out.card = c.card;
-    if (CARDS[g.players[side].hand[c.card]].needsSym) out.trapSym = c.trapSym ?? c.sym;
+  // Plusieurs cartes possibles : on garde, dans l'ordre, celles que l'énergie permet de payer.
+  const wanted = c.cards ?? (c.card !== undefined ? [c.card] : []);
+  const ok: number[] = [];
+  for (const i of wanted) if (cardBlockReason(g, side, i, out.target, ok) === null) ok.push(i);
+  if (ok.length) {
+    out.cards = ok;
+    if (ok.some(i => CARDS[g.players[side].hand[i]].needsSym)) out.trapSym = c.trapSym ?? c.sym;
   }
   if (c.ult && g.players[side].ult >= RULES.ultMax) out.ult = true;
   return out;
@@ -171,17 +182,18 @@ export function resolveRound(g: GameState, rawChoices: [Choice, Choice]): Step[]
   };
 
   // 1. Paiement et retrait des cartes (avant tout effet, pour que l'état soit cohérent).
-  const played: [string | null, string | null] = [null, null];
+  const played: [string[], string[]] = [[], []];
   for (const s of [0, 1] as Side[]) {
     const c = choices[s];
     const p = P[s];
-    if (c.card !== undefined) {
-      const id = p.hand[c.card];
+    const idxs = c.cards ?? [];
+    for (const i of idxs) {
+      const id = p.hand[i];
       p.energy -= CARDS[id].cost;
-      p.hand.splice(c.card, 1);
-      played[s] = id;
+      played[s].push(id);
       if (CARDS[id].kind === 'spell' || CARDS[id].kind === 'trap') p.discard.push(id);
     }
+    if (idxs.length) p.hand = p.hand.filter((_, i) => !idxs.includes(i));
     if (c.ult) p.ult = 0;
     p.history.push(c.sym);
   }
@@ -200,9 +212,7 @@ export function resolveRound(g: GameState, rawChoices: [Choice, Choice]): Step[]
   }
 
   // 4. Cartes jouées.
-  for (const s of [0, 1] as Side[]) {
-    const id = played[s];
-    if (!id) continue;
+  for (const s of [0, 1] as Side[]) for (const id of played[s]) {
     const def = CARDS[id];
     const c = choices[s];
     emit({ t: 'card', side: s, cardId: id });
