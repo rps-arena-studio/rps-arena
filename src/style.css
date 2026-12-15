@@ -87,7 +87,13 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .ultbar.ready span { color: var(--ink); text-shadow: none; }
 .ultbar.ready.mine { cursor: pointer; animation: pulse .5s infinite alternate; }
 .ultbar.armed { box-shadow: 0 0 0 3px var(--gold), 0 0 22px var(--gold); animation: none; }
-.passive { margin: 0; font-size: 12.5px; line-height: 1.3; color: #d9d2f5; }
+.portrait { cursor: help; }
+.ptip { display: none; position: absolute; left: -4px; width: 270px; z-index: 30; padding: 8px 10px; text-align: left; pointer-events: none;
+  background: #1b1533; border: 3px solid var(--gold); box-shadow: 4px 4px 0 #000; font-size: 13px; line-height: 1.3; color: #e6e0ff; }
+.ptip b { display: block; font: 400 17px/1.1 'Jersey 10', sans-serif; color: var(--gold); margin-bottom: 3px; }
+.portrait:hover .ptip { display: block; }
+.hpanel.foe .ptip { top: calc(100% + 10px); }
+.hpanel.me .ptip { bottom: calc(100% + 10px); }
 .pips { display: flex; flex-wrap: wrap; gap: 5px; }
 .pip { display: flex; align-items: center; gap: 4px; border-radius: 0; border: 2px solid var(--ink); padding: 1px 7px 1px 2px; font-size: 12px; }
 .pip .ico { width: 20px; height: 20px; }
@@ -174,10 +180,12 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 #stage:not(.deciding) .symcard:not(.picked) { opacity: .45; }
 
 .side-r { position: absolute; left: 976px; top: 12px; width: 290px; height: 560px; display: flex; flex-direction: column; gap: 10px; }
-.foe-hand { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; color: var(--dim); }
-.backs { display: flex; height: 36px; margin-bottom: 4px; }
+.side-bar { display: flex; align-items: center; gap: 8px; }
+.foe-hand { flex: 1; display: flex; align-items: center; gap: 6px; cursor: help; }
+.foe-hand > b { font: 400 22px/1 'Jersey 10', sans-serif; color: #ff9ad0; text-shadow: 2px 2px 0 var(--ink); }
+.backs { display: flex; height: 36px; padding-right: 8px; }
 .backs i { width: 26px; height: 36px; border-radius: 4px; border: 2px solid var(--ink); margin-right: -8px;
-  background: repeating-linear-gradient(45deg, #5a3aa8 0 5px, #3a2470 5px 10px); }
+  background: repeating-linear-gradient(45deg, #e0559e 0 5px, #9a2a6a 5px 10px); }
 .clock { text-align: center; background: var(--panel); border: 3px solid var(--edge); border-radius: 0; padding: 8px; box-shadow: 0 5px 0 var(--ink); }
 .clock .time { font: 400 46px/1 'Jersey 10', sans-serif; text-shadow: 0 4px 0 var(--ink); }
 .clock .round { font-size: 13px; color: var(--dim); margin: 4px 0 6px; font-weight: 700; }
@@ -224,12 +232,19 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
   background: #ff4d6dee; color: #fff; font: 400 15px 'Jersey 10', sans-serif; padding: 4px 14px; border-radius: 0; border: 3px solid var(--ink); }
 .toast.show { animation: fade 1.6s forwards; }
 
-.trap-pick { position: absolute; left: 990px; top: 548px; z-index: 12; display: flex; gap: 6px; align-items: center;
-  background: var(--panel); border: 3px solid var(--gold); border-radius: 0; padding: 4px 8px; box-shadow: 0 5px 0 var(--ink); }
-.trap-pick[hidden] { display: none; }
-.trap-pick span { font-weight: 700; color: var(--gold); font-size: 13px; }
-.tp { width: 38px; height: 38px; border: 3px solid var(--ink); border-radius: 0; padding: 3px; background: #241b48; }
-.tp.on { background: var(--gold); }
+/* Piège : le choix du symbole se fait en grand dans la zone d'aperçu. */
+.trap-pick { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+  background: var(--panel); border: 4px solid var(--gold); padding: 10px 10px 12px; box-shadow: 0 5px 0 var(--ink), 0 0 26px #ffd16655; }
+.trap-pick h3 { margin: 0; font: 400 26px/1 'Jersey 10', sans-serif; color: var(--gold); text-shadow: 3px 3px 0 var(--ink); }
+.trap-pick p { margin: 0; font-size: 14px; color: var(--txt); }
+.tp-row { display: flex; gap: 10px; }
+.tp { width: 78px; height: 92px; border: 4px solid var(--ink); border-radius: 0; padding: 6px 6px 2px; background: #241b48; color: var(--txt);
+  display: flex; flex-direction: column; align-items: center; gap: 2px; box-shadow: 0 4px 0 var(--ink); cursor: pointer; transition: translate .08s; }
+.tp svg, .tp .ico { width: 54px; height: 54px; }
+.tp b { font: 400 16px/1 'Jersey 10', sans-serif; }
+.tp:hover { translate: 0 -3px; background: #34286a; }
+.tp.on { background: var(--gold); color: var(--ink); box-shadow: 0 4px 0 var(--ink), 0 0 18px var(--gold); }
+.trap-pick:not(:has(.tp.on)) .tp { animation: pulse .7s infinite alternate; }
 
 .btn { border: 4px solid var(--ink); border-radius: 0; box-shadow: 0 5px 0 var(--ink); padding: 8px 14px; font-size: 16px;
   background: var(--gold); color: var(--ink); transition: translate .08s, box-shadow .08s; }
@@ -323,7 +338,6 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .diff button { border: 0; padding: 10px 14px; background: #2a2050; font-weight: 700; text-transform: capitalize; }
 .diff button.on { background: var(--gold); color: var(--ink); }
 .btn.play { font-size: 22px; padding: 10px 30px; background: var(--c-P); }
-.record { color: var(--dim); margin-top: 14px; }
 .panel { box-shadow: 0 8px 0 var(--ink), 0 0 0 2000px #0b0816b8; background: #1b1533; border: 4px solid var(--edge); border-radius: 0; padding: 24px 32px; width: 760px; max-height: 680px; overflow: auto; }
 .panel h2 { margin: 0 0 12px; font-size: 30px; color: var(--gold); text-shadow: 0 3px 0 var(--ink); }
 .settings { min-width: 520px; }
@@ -486,11 +500,14 @@ h1, h2, h3, .btn, .hname, .cname, .clock, .banner, .uname, .vs, .symcard b, .cos
 .poolcard[draggable=true] { cursor: grab; }
 .b-list li { cursor: grab; }
 
-/* abandon */
-.forfeit-btn { position: absolute; left: 18px; top: 272px; z-index: 6; border: 3px solid var(--ink); border-radius: 0;
-  background: #2a2050cc; color: var(--dim); font: 700 14px 'Jersey 10', sans-serif; padding: 4px 12px; box-shadow: 0 3px 0 var(--ink); }
-.forfeit-btn:hover { color: var(--txt); background: #5a1a2a; }
-.pregame .forfeit-btn { display: none; }
+/* abandon et paramètres, sous le chrono */
+.side-btn { height: 36px; border: 3px solid var(--ink); border-radius: 0; background: #2a2050; color: var(--dim);
+  font: 700 15px 'Jersey 10', sans-serif; padding: 0 12px; box-shadow: 0 3px 0 var(--ink); }
+.side-btn .ico, .side-btn svg { width: 22px; height: 22px; display: block; }
+#gameSetBtn { width: 40px; padding: 4px; display: grid; place-items: center; }
+.side-btn:hover { color: var(--txt); background: #3a2d70; }
+.forfeit-btn:hover { background: #5a1a2a; }
+.pregame .side-btn { visibility: hidden; }
 .confirm { width: 560px; text-align: center; }
 .confirm p { color: var(--dim); }
 #ffYes { min-width: 200px; }
@@ -641,7 +658,6 @@ html, body { font: 400 16px/1.2 'Jersey 10', system-ui, sans-serif; font-size-ad
 .vs-pic { border-radius: 0 !important; box-shadow: var(--shine), 10px 10px 0 #000; }
 .vs-name, .vs-mid { text-shadow: 5px 5px 0 var(--ink); }
 .diff button { border-radius: 0 !important; }
-.passive { font-size: 12px; line-height: 1.15; }
 
 /* Symboles « électrons libres » derrière l'écran d'accueil : dérive en boucle + rotation, chacun à son rythme. */
 #sympat { position: fixed; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .6s; }
@@ -669,7 +685,8 @@ body[data-screen=title] #sympat { opacity: .5; }
 .card.tint-P .face { background: var(--dither), #168a4e; }
 .card.tint-S .face { background: var(--dither), #b8166a; }
 .card.k-unit.tint-neutral .face { background: var(--dither), #5c5a6e; }
-.ctext .kw { font-weight: 400; color: #8a1a3a; -webkit-text-stroke: .5px #8a1a3a; }
+/* Gras net : la police pixel n'a pas de vraie graisse grasse, on double chaque pixel d'un cran à droite (pas de faux gras ni de contour, qui floutent). */
+.ctext .kw { font-weight: 400; color: #000; -webkit-text-stroke: 0; text-shadow: 1px 0 0 #000; }
 .card.zoomed .ctext { font-size: 9.5px; overflow: visible; }
 
 /* Zoom d'une carte de la collection, avec la bulle des mots-clés au survol. */
@@ -683,7 +700,7 @@ body[data-screen=title] #sympat { opacity: .5; }
   opacity: 0; translate: -12px 0; transition: opacity .15s, translate .15s; pointer-events: none; }
 .zoom-card:hover .kwtip { opacity: 1; translate: 0 0; }
 .kwtip p { margin: 0; padding: 10px 12px; background: #f4ead8; color: var(--ink); border: 4px solid var(--ink); box-shadow: 6px 6px 0 #000; font-size: 18px; line-height: 1.15; }
-.kwtip b { display: block; font-weight: 400; font-size: 22px; color: #8a1a3a; }
+.kwtip b { display: block; font-weight: 400; font-size: 22px; color: #000; text-shadow: 1px 0 0 #000; }
 .zoom-hint { margin: 0; color: var(--dim); font-size: 18px; }
 @keyframes zoomIn { from { scale: .4; rotate: -8deg; opacity: 0; } }
 @keyframes fadeIn { from { opacity: 0; } }
@@ -709,3 +726,17 @@ body[data-screen=title] #sympat { opacity: .5; }
 .tuto-do { margin-top: 8px; color: var(--gold); font-size: 17px; animation: tutoBlink 1s steps(2) infinite; }
 @keyframes tutoBlink { 50% { opacity: .4; } }
 .tuto-bubble .btn.play { margin-top: 10px; font-size: 18px; padding: 6px 18px; }
+.trap-pick .tp-txt { font-size: 15px; line-height: 1.15; color: var(--dim); padding: 0 4px; }
+.trap-pick .tp-txt .kw { color: var(--txt); text-shadow: 1px 0 0 var(--txt); }
+
+/* Piles de deck des deux joueurs, entre les deux profils. */
+.decks { position: absolute; left: 14px; top: 300px; width: 290px; display: flex; justify-content: center; gap: 44px; pointer-events: auto; }
+.pile { display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: help; }
+.pile .stack { position: relative; width: 78px; height: 108px; }
+.pile .stack i { position: absolute; left: calc(var(--k) * 4px); top: calc(var(--k) * -4px); width: 70px; height: 100px;
+  border: 3px solid var(--ink); box-shadow: 3px 3px 0 #000; background: repeating-linear-gradient(45deg, #5a3aa8 0 6px, #3a2470 6px 12px); }
+.pile.foe .stack i { background: repeating-linear-gradient(45deg, #e0559e 0 6px, #9a2a6a 6px 12px); }
+.pile .stack b { position: absolute; left: 0; top: 0; width: 70px; height: 100px; display: grid; place-items: center; z-index: 2;
+  translate: calc(var(--top, 3) * 4px) calc(var(--top, 3) * -4px); font: 400 44px/1 'Jersey 10', sans-serif; color: #fff; text-shadow: 3px 3px 0 var(--ink), -1px -1px 0 var(--ink); }
+.pile span { font: 400 16px/1 'Jersey 10', sans-serif; color: var(--dim); text-shadow: 2px 2px 0 var(--ink); }
+.pregame .decks { opacity: 0; }

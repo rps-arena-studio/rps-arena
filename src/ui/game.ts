@@ -7,7 +7,7 @@ import {
 } from '../engine/types';
 import { announce, loadVoices, playVoice, sfx, warmVoices, type VoiceLine } from './audio';
 import { Fx } from './fx';
-import { CARD_ICON, HERO_ICON, ICON_BOLT, ICON_HEART, SYM_ICON } from './icons';
+import { CARD_ICON, HERO_ICON, ICON_BOLT, ICON_HEART, ICON_SOUND_ON, SYM_ICON } from './icons';
 import { Coach, type TutoCtx, type TutoScript } from './tutorial';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel)!;
@@ -306,6 +306,7 @@ export class GameView {
     <canvas id="fx"></canvas>
     <section class="hpanel foe" id="foeHero"></section>
     <section class="hpanel me" id="myHero"></section>
+    <section class="decks" id="decks"></section>
     <section class="board">
       <div class="row foe" id="foeUnits"></div>
       <div class="arena">
@@ -321,7 +322,6 @@ export class GameView {
     </section>
     <section class="syms" id="syms"></section>
     <section class="side-r">
-      <div class="foe-hand" id="foeHand"></div>
       <div class="clock" id="clock">
         <div class="time" id="time">3:00</div>
         <div class="round" id="roundNo"></div>
@@ -331,18 +331,18 @@ export class GameView {
         </div>
         <div class="sd" id="sd"></div>
       </div>
+      <div class="side-bar">
+        <div class="foe-hand" id="foeHand"></div>
+        <button class="side-btn" id="gameSetBtn" title="Paramètres du son">${ICON_SOUND_ON}</button>
+        <button class="side-btn forfeit-btn" id="forfeitBtn" title="Abandonner (Échap)">Abandonner</button>
+      </div>
       <div class="peek" id="preview"></div>
     </section>
-    <button class="forfeit-btn" id="forfeitBtn" title="Abandonner (Échap)">Abandonner</button>
     <section class="hand" id="hand"></section>
     <div class="toast" id="toast"></div>
     <div class="intro" id="intro" hidden></div>
     <div class="mull" id="mull" hidden></div>
-    <div class="count" id="count" hidden></div>
-    <div class="trap-pick" id="trapPick" hidden>
-      <span>Piéger</span>
-      ${SYMS.map(s => `<button data-trap="${s}" class="tp sym-${s}" title="${SYM_NAME[s]}">${SYM_ICON[s]}</button>`).join('')}
-    </div>`;
+    <div class="count" id="count" hidden></div>`;
   }
 
   private bind() {
@@ -513,7 +513,8 @@ export class GameView {
     const extras = this.extras(p, isMe);
     el.innerHTML = `
       <div class="htop">
-        <div class="portrait sym-${h.sym}"><div class="pic">${HERO_ICON[p.hero]}</div><span class="aff">${SYM_ICON[h.sym]}</span></div>
+        <div class="portrait sym-${h.sym}"><div class="pic">${HERO_ICON[p.hero]}</div><span class="aff">${SYM_ICON[h.sym]}</span>
+          <div class="ptip"><b>Passif · ${esc(h.name)}</b>${esc(h.passive)}</div></div>
         <div class="hinfo">
           <div class="hname">${esc(h.name)} <em>${isMe ? 'toi' : `bot ${this.diff}`}</em></div>
           <div class="hp"><i style="width:${pct}%"></i><span>${ICON_HEART}${Math.max(0, p.hp)} / ${p.maxHp}</span></div>
@@ -525,7 +526,6 @@ export class GameView {
         <i style="width:${(p.ult / RULES.ultMax) * 100}%"></i>
         <span><b>${esc(h.ultName)}</b>${ready ? (isMe ? (this.sel.ult ? ' · activé' : ' · prêt (U)') : ' · prêt') : ` · ${p.ult} %`}</span>
       </button>
-      <p class="passive">${esc(h.passive)}</p>
       ${extras ? `<div class="pips">${extras}</div>` : ''}
       <div class="hist"><small>Derniers coups</small>${hist.map(s => `<span class="chip sym-${s}" title="${SYM_NAME[s]}">${SYM_ICON[s]}</span>`).join('') || '<em>aucun</em>'}</div>
       ${targeted ? '<div class="reticle"></div>' : ''}`;
@@ -571,9 +571,14 @@ export class GameView {
     $('#foeUnits', st).innerHTML = units(this.foe);
     const fp = players[this.foe];
     const mp = players[this.me];
-    $('#foeHand', st).innerHTML = `<div class="backs">${fp.hand.map(() => '<i></i>').join('')}</div>
-      <span>Adversaire : ${fp.hand.length} en main · ${fp.deck.length} au deck</span>
-      <span>Toi : ${mp.deck.length} au deck · ${mp.discard.length} à remélanger</span>`;
+    const pile = (label: string, n: number, side: string, tip: string) => `<div class="pile ${side}" title="${tip}">
+      <div class="stack">${Array.from({ length: Math.min(4, Math.max(1, Math.ceil(n / 3))) }, (_, k) => `<i style="--k:${k}"></i>`).join('')}<b style="--top:${Math.min(4, Math.max(1, Math.ceil(n / 3))) - 1}">${n}</b></div>
+      <span>${label}</span></div>`;
+    $('#decks', st).innerHTML = pile('Deck adverse', fp.deck.length, 'foe', `Adversaire : ${fp.deck.length} cartes dans son deck`)
+      + pile('Ton deck', mp.deck.length, 'me', `Toi : ${mp.deck.length} cartes dans ton deck · ${mp.discard.length} à remélanger`);
+    const fh = $('#foeHand', st);
+    fh.title = `Adversaire : ${fp.hand.length} en main · ${fp.deck.length} au deck\nToi : ${mp.deck.length} au deck · ${mp.discard.length} à remélanger`;
+    fh.innerHTML = `<div class="backs">${fp.hand.map(() => '<i></i>').join('')}</div><b>${fp.hand.length}</b>`;
   }
 
   /** Grand aperçu lisible de la carte survolée (main, unité, carte jouée), dans la colonne de droite. */
@@ -581,6 +586,15 @@ export class GameView {
     const el = $('#preview', this.stage);
     const sel = this.phase === 'decide' && this.sel.card !== undefined ? this.g.players[this.me].hand[this.sel.card] : null;
     const show = id ?? sel;
+    // Carte qui demande un symbole (piège) : le choix se fait en grand ici, tant qu'on ne lit pas une autre carte.
+    if (sel && CARDS[sel].needsSym && (!id || id === sel)) {
+      el.innerHTML = `<div class="trap-pick" id="trapPick">
+        <h3>${esc(CARDS[sel].name)}</h3>
+        <p>Quel symbole l’adversaire va-t-il jouer ?</p>
+        <div class="tp-row">${SYMS.map(s => `<button data-trap="${s}" class="tp sym-${s} ${this.sel.trapSym === s ? 'on' : ''}" title="${SYM_NAME[s]}">${SYM_ICON[s]}<b>${SYM_NAME[s]}</b></button>`).join('')}</div>
+        <p class="tp-txt">${kwText(CARDS[sel].text)}</p></div>`;
+      return;
+    }
     el.innerHTML = show ? cardHTML(show, 'big') : '<p class="phint">Survole une carte pour la lire.</p>';
   }
 
@@ -605,9 +619,6 @@ export class GameView {
       ? `<div class="staged-card" draggable="true" data-staged="card" title="Glisse-la dans ta main pour la reprendre">${this.playHTML(card, this.sel.target, this.me, this.sel.trapSym)}</div>`
       : '<div class="playzone">Glisse<br>une carte</div>';
     this.showPreview(null);
-    const tp = $('#trapPick', st);
-    tp.hidden = !(card && CARDS[card].needsSym);
-    tp.querySelectorAll<HTMLElement>('[data-trap]').forEach(b => b.classList.toggle('on', b.dataset.trap === this.sel.trapSym));
     this.coach?.check();
   }
 
@@ -715,7 +726,7 @@ export class GameView {
   private async resolve() {
     this.phase = 'resolve';
     this.stage.classList.remove('deciding');
-    $('#trapPick', this.stage).hidden = true;
+    this.showPreview(null);
     if (!this.sel.sym) {
       this.sel.sym = SYMS[Math.floor(Math.random() * 3)];
       this.toast('Temps écoulé : symbole au hasard');
