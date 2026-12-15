@@ -854,3 +854,49 @@ html, body { cursor: var(--cur); }
 .b-skinrow button i { display: block; width: 100%; height: 100%; }
 .b-skinrow button i svg { width: 100%; height: 100%; }
 .b-skinrow button.on { background: var(--gold); }
+
+/* ------------------------------------------------------------ classé : classement et rangs */
+.rank-bronze { --rc: #c4733a; } .rank-silver { --rc: #b4bacc; } .rank-gold { --rc: #ffc83a; } .rank-platinum { --rc: #3fd6c0; }
+.rank-diamond { --rc: #4aa8ff; } .rank-master { --rc: #b35cff; } .rank-grandmaster { --rc: #ff3d5a; } .rank-challenger { --rc: #6ff0ff; }
+.ico.rank { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--rc, #fff) 70%, transparent)); }
+.rk-season { font: 400 20px 'Jersey 10', sans-serif; color: var(--ink); background: var(--gold); padding: 2px 10px; border: 3px solid var(--ink); }
+.ranked-mode { display: flex; flex-direction: column; gap: 10px; }
+.ranked-mode .btn { align-self: flex-start; position: relative; z-index: 1; }
+.mode.off.ranked-mode { opacity: .8; filter: grayscale(.3); }
+
+.rk-ladder { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.stairs { display: flex; align-items: flex-end; justify-content: center; gap: 10px; height: 330px; }
+.step { width: 136px; display: flex; flex-direction: column; align-items: center; text-align: center; animation: pop .45s cubic-bezier(.3, 1.6, .5, 1) both;
+  animation-delay: calc(var(--i) * 70ms); }
+.step .ico { width: 88px; height: 88px; }
+.step b { font: 400 24px/1 'Jersey 10', sans-serif; color: var(--rc); text-shadow: 3px 3px 0 var(--ink); margin-top: 4px; white-space: nowrap; }
+.step span { font-size: 13px; color: var(--dim); margin: 2px 0 6px; }
+.step i { display: block; width: 100%; height: calc(26px + var(--i) * 24px); border: 4px solid var(--ink); box-shadow: var(--drop, 0 5px 0 var(--ink));
+  background: var(--dither, none), linear-gradient(180deg, var(--rc), color-mix(in srgb, var(--rc) 35%, #120c24)); }
+.rk-arrow { display: flex; align-items: center; gap: 12px; margin: 14px 40px 0; font: 400 20px 'Jersey 10', sans-serif; color: var(--dim); text-transform: uppercase; }
+.rk-arrow i { flex: 1; height: 8px; position: relative; background: linear-gradient(90deg, #c4733a, #b4bacc, #ffc83a, #3fd6c0, #4aa8ff, #b35cff, #ff3d5a, #6ff0ff);
+  border: 3px solid var(--ink); }
+.rk-arrow i::after { content: ''; position: absolute; right: -16px; top: -11px; border: 12px solid transparent; border-left: 14px solid #6ff0ff; }
+.rk-rules { margin: 14px 40px 0; padding: 12px 18px; border: 4px solid var(--ink); background: var(--dither, none), #241640; box-shadow: var(--drop, 0 5px 0 var(--ink)); }
+.rk-rules h3 { margin-bottom: 6px; }
+.rk-rules ul { margin: 0; padding-left: 18px; columns: 2; column-gap: 34px; font-size: 14px; line-height: 1.45; }
+.rk-rules li { break-inside: avoid; margin-bottom: 3px; }
+.rk-skill { margin: 8px 0 0; color: var(--gold); font-weight: 700; text-align: center; }
+
+.rk-board { flex: 1; display: flex; flex-direction: column; align-items: center; min-height: 0; }
+.rk-me { position: relative; display: flex; align-items: center; gap: 14px; width: 760px; padding: 6px 16px; margin-bottom: 6px;
+  border: 4px solid var(--ink); background: var(--dither, none), #241640; box-shadow: var(--drop, 0 5px 0 var(--ink)); }
+.rk-me > div:not(.rk-q) { display: flex; flex-direction: column; }
+.rk-me span:not(.soon) { color: var(--dim); font-size: 13px; }
+.rk-me .soon { top: 50%; translate: 0 -50%; left: auto; right: 16px; }
+.rk-q { width: 44px; height: 44px; display: grid; place-items: center; font: 400 34px 'Jersey 10', sans-serif; color: var(--dim);
+  border: 4px dashed var(--dim); }
+.rk-table { width: 760px; border-collapse: collapse; font-size: 15px; }
+.rk-table th { text-align: left; color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: 1px; padding: 0 10px 4px; }
+.rk-table td { padding: 0 10px; height: 32px; background: #1b1433; border-top: 3px solid var(--ink); }
+.rk-table tr td:first-child { width: 64px; font: 400 22px 'Jersey 10', sans-serif; color: var(--rc); box-shadow: inset 5px 0 0 var(--rc); }
+.rk-table td .ico { display: inline-block; width: 28px; height: 28px; vertical-align: middle; margin: -4px 8px -4px 0; }
+.rk-table .who { font-weight: 700; }
+.rk-cell { color: var(--rc); font-weight: 700; }
+.rk-table tr.gap td { height: 12px; padding: 0; text-align: center; color: var(--dim); background: none; border: 0; box-shadow: none; font: 14px/1 sans-serif; }
+.rk-board .hint { margin-top: 8px; }

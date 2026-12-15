@@ -12,7 +12,8 @@ import { cardName, deckLabel, diffName, fromEngine, getLang, hero as heroTxt, ke
 import { TUTORIAL } from './ui/tutorial';
 import { FINISHES, SKINS, heroPic } from './ui/cosmetics';
 import { CASH, dayKey, leftToday, loadWallet, rewardWin, saveWallet } from './ui/wallet';
-import { CARD_ICON, HERO_ICON, ICON_CASH, ICON_SOUND_OFF, ICON_SOUND_ON, SYM_ICON } from './ui/icons';
+import { RANK_IDS, RANKED, RANK_MIN, rankOf, type RankId } from './engine/ranks';
+import { CARD_ICON, HERO_ICON, ICON_CASH, RANK_ICON, ICON_SOUND_OFF, ICON_SOUND_ON, SYM_ICON } from './ui/icons';
 
 // Symboles qui flottent librement derrière l'écran d'accueil : chaque particule a sa propre
 // trajectoire en boucle (dérive + rotation), calculée une fois avec une graine fixe.
@@ -53,7 +54,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const KINDS: CardKind[] = ['unit', 'spell', 'trap', 'relic'];
 const DIFFS: Difficulty[] = ['facile', 'normal', 'difficile'];
 
-type Screen = 'title' | 'menu' | 'play' | 'collection' | 'builder' | 'shop' | 'settings' | 'game' | 'end';
+type Screen = 'title' | 'menu' | 'play' | 'collection' | 'builder' | 'shop' | 'ranked' | 'settings' | 'game' | 'end';
 let screen: Screen = 'title';
 let diff: Difficulty = (store.get('diff') as Difficulty) || 'normal';
 let decks = loadDecks();
@@ -127,6 +128,7 @@ function menu() {
     </div>
     <div class="row">
       <button class="btn play" data-go="tuto">${t('menu.tuto')}</button>
+      <button class="btn ghost" data-go="ranked">${t('menu.ranks')}</button>
       <button class="btn ghost" data-go="settings">${t('menu.settings')}</button>
       <button class="btn ghost iconbtn" id="mute" title="${t(isMuted() ? 'sound.on' : 'sound.off')}" aria-label="${t(isMuted() ? 'sound.on' : 'sound.off')}">${isMuted() ? ICON_SOUND_OFF : ICON_SOUND_ON}</button>
       <button class="btn ghost" data-go="title">${t('menu.title')}</button>
@@ -168,7 +170,8 @@ function play() {
           <button class="btn play" id="launch" ${cur ? '' : 'disabled'}>${t('play.launch')}</button>
         </div>
         <div class="mode off"><div class="m-head"><b>${t('play.quick')}</b><span>${t('play.quick.sub')}</span></div>${soon()}</div>
-        <div class="mode off"><div class="m-head"><b>${t('play.ranked')}</b><span>${t('play.ranked.sub')}</span></div>${soon()}</div>
+        <div class="mode off ranked-mode"><div class="m-head"><b>${t('play.ranked')}</b><span>${t('play.ranked.sub')}</span></div>${soon()}
+          <button class="btn ghost" data-go="ranked-ladder">${t('play.ranked.see')}</button></div>
       </section>
     </div>
   </div>`);
@@ -212,6 +215,45 @@ function tutoEnd(r: MatchResult) {
     <p>${t('tutoEnd.text')}</p>
     <div class="row"><button class="btn play" data-go="play">${t('tutoEnd.play')}</button><button class="btn ghost" data-menu>${t('menu')}</button></div>
   </div>`;
+}
+
+// ------------------------------------------------------------ classé : classement et rangs
+
+const rankName = (id: RankId, div = 0) => t(`rank.${id}`) + (div ? ' ' + ['', 'I', 'II', 'III'][div] : '');
+
+/** Classement d'exemple (pas encore de jeu en ligne) : quelques places choisies pour montrer tous les rangs. */
+const MOCK_BOARD: [number, string, HeroId, number, number, number][] = [
+  [1, 'Ciselune', 'assassin', 2164, 212, 98], [2, 'Granit_88', 'colosse', 2121, 187, 91], [3, 'Sève', 'druide', 2087, 240, 131],
+  [51, 'LameVive', 'assassin', 1868, 160, 104], [140, 'Feuillemorte', 'druide', 1742, 133, 96], [420, 'Kaillou', 'colosse', 1611, 98, 77],
+  [1200, 'Tranchant', 'assassin', 1522, 74, 61], [2600, 'Mousse', 'druide', 1331, 52, 49], [4100, 'Pierrot', 'colosse', 1141, 31, 34],
+  [6000, 'Galet', 'colosse', 1062, 18, 25],
+];
+
+function ranked(tab: 'board' | 'ladder' = 'board') {
+  const body = tab === 'board'
+    ? `<div class="rk-board">
+        <div class="rk-me"><div class="rk-q">?</div><div><b>${t('rk.you')} · ${t('rk.unranked')}</b>
+          <span>${t('rk.placements', { n: 0, max: RANKED.placements })}</span></div><span class="soon">${t('soon')}</span></div>
+        <table class="rk-table"><thead><tr><th>${t('rk.place')}</th><th>${t('rk.player')}</th><th>${t('rk.rank')}</th><th>${t('rk.rating')}</th><th>${t('rk.wl')}</th></tr></thead>
+        <tbody>${MOCK_BOARD.map(([place, name, h, rating, w, l], i) => {
+          const r = rankOf(rating, place);
+          const gap = i > 0 && place - MOCK_BOARD[i - 1][0] > 1 ? '<tr class="gap"><td colspan="5">⋯</td></tr>' : '';
+          return `${gap}<tr class="rank-${r.id}"><td>${place}</td><td class="who">${HERO_ICON[h]}${esc(name)}</td>
+            <td class="rk-cell">${RANK_ICON[r.id]}${rankName(r.id, r.division)}</td><td>${rating}</td><td>${w} / ${l}</td></tr>`;
+        }).join('')}</tbody></table>
+        <p class="hint">${t('rk.mock')}</p></div>`
+    : `<div class="rk-ladder">
+        <div class="stairs">${RANK_IDS.map((id, i) => `<div class="step rank-${id}" style="--i:${i}">
+          ${RANK_ICON[id]}<b>${rankName(id)}</b><span>${id === 'challenger' ? t('rk.top', { n: RANKED.challengerSpots }) : t('rk.from', { n: RANK_MIN[id] })}</span><i></i></div>`).join('')}</div>
+        <div class="rk-arrow"><span>${t('rk.low')}</span><i></i><span>${t('rk.high')}</span></div>
+        <div class="rk-rules"><h3>${t('rk.how')}</h3><ul>
+          <li>${t('rk.r1', { n: RANKED.placements })}</li><li>${t('rk.r2')}</li><li>${t('rk.r3')}</li>
+          <li>${t('rk.r4')}</li><li>${t('rk.r5', { n: RANKED.challengerSpots })}</li><li>${t('rk.r6')}</li></ul>
+          <p class="rk-skill">${t('rk.skill')}</p></div></div>`;
+  show('ranked', `<div class="screen ranked-screen">
+    <header>${back()}<h2>${t('rk.title')}</h2><span class="rk-season">${t('rk.season')}</span>
+      <nav class="tabs"><button class="${tab === 'board' ? 'on' : ''}" data-rtab="board">${t('rk.board')}</button><button class="${tab === 'ladder' ? 'on' : ''}" data-rtab="ladder">${t('rk.ladder')}</button></nav>
+    </header>${body}</div>`);
 }
 
 // ------------------------------------------------------------ collection
@@ -479,6 +521,8 @@ function go(to: string) {
   else if (to === 'play') play();
   else if (to === 'collection') collection();
   else if (to === 'shop') shop();
+  else if (to === 'ranked') ranked();
+  else if (to === 'ranked-ladder') ranked('ladder');
   else if (to === 'settings') settings();
   else if (to === 'tuto') launchTuto();
   else if (to === 'builder-back') leaveBuilder();
@@ -496,6 +540,8 @@ overlay.addEventListener('click', e => {
   if (zc) { openZoom(zc.dataset.zoom!); return; }
   if (q('#ffNo') || q('#setClose')) { sfx.click(); closeForfeit(); return; }
   if (q('#ffYes')) { if (!(q('#ffYes') as HTMLButtonElement).disabled) { closeForfeit(); view?.forfeit(); } return; }
+  const rtab = q('[data-rtab]');
+  if (rtab) { sfx.click(); ranked(rtab.dataset.rtab as 'board' | 'ladder'); return; }
   if (btn) go(btn.dataset.go!);
   else if (pick) { deckId = pick.dataset.pick!; store.set('deck', deckId); sfx.select(); play(); }
   else if (edit) { const d = decks.find(x => x.id === edit.dataset.edit); if (d) { sfx.click(); openBuilder(d, screen); } }
@@ -609,7 +655,7 @@ addEventListener('keydown', e => {
   if (overlay.querySelector('.zoom')) { closeZoom(); return; }
   if (screen === 'game') { overlay.hidden ? askForfeit() : closeForfeit(); return; }
   if (screen === 'builder') go('builder-back');
-  else if (screen === 'play' || screen === 'collection' || screen === 'shop' || screen === 'settings') go('menu');
+  else if (screen === 'play' || screen === 'collection' || screen === 'shop' || screen === 'ranked' || screen === 'settings') go('menu');
 });
 
 // ------------------------------------------------------------ zoom d'une carte de la collection
