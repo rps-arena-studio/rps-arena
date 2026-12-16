@@ -171,6 +171,54 @@
       "prompt": "side-view fighting game stage background, empty goofy neighborhood street arena at sunset, colorful bleachers in the distance, wide empty stone floor in the lower third, no people, no characters, no text, no signs",
       "todo": "Décor généré trop chargé (grand panneau au milieu du terrain) : à refaire",
       "skip": true
+    },
+    {
+      "id": "test-golem",
+      "kind": "test",
+      "styleKey": "illus",
+      "size": [
+        768,
+        1024
+      ],
+      "seed": 5,
+      "prompt": "a small grumpy rock golem with huge muscular stone arms and cool sunglasses, flexing proudly, sparkles of dust"
+    },
+    {
+      "id": "test-druide",
+      "kind": "test",
+      "styleKey": "illus",
+      "size": [
+        768,
+        1024
+      ],
+      "seed": 5,
+      "prompt": "a laid-back sloth druid wearing sunglasses and a leafy green poncho, a tiny potted plant growing on his head, holding a wooden staff with a glowing flower"
+    },
+    {
+      "id": "test-sentinelle",
+      "kind": "test",
+      "styleKey": "illus",
+      "size": [
+        768,
+        1024
+      ],
+      "seed": 5,
+      "prompt": "a chubby pigeon security guard in a blue uniform and cap holding a small round shield, very serious face"
+    },
+    {
+      "id": "test-menu",
+      "kind": "test",
+      "styleKey": "illusScene",
+      "size": [
+        1344,
+        768
+      ],
+      "seed": 5,
+      "prompt": "a lively night market arena plaza in a whimsical town, colorful string lights, glowing paper lanterns, a big round stone duel arena in the middle, purple and orange sunset sky"
     }
-  ]
+  ],
+  "styles": {
+    "illus": "high quality hi-bit pixel art illustration, very detailed, clean crisp pixels, bright vibrant saturated colors, warm golden lighting with glowing neon rim light, soft bloom, rich shading, cheerful whimsical offbeat fantasy world, collectible card game character art, centered composition, no text, no border, no watermark",
+    "illusScene": "high quality hi-bit pixel art illustration, very detailed, clean crisp pixels, bright vibrant saturated colors, warm golden hour lighting, glowing lanterns and neon accents, soft bloom, whimsical offbeat fantasy town, game menu background, no characters in front, no text, no watermark"
+  }
 }

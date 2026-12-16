@@ -19,8 +19,8 @@ const rawOf = id => readdirSync(`${root}art/raw`).find(f => f.replace(/\.[^.]+$/
 let last = 0;
 
 async function fetchImage(s) {
-  const [width, height] = SIZE[s.kind];
-  const style = s.kind === 'card' || s.kind === 'background' ? man.cardStyle : s.kind === 'icon' ? man.iconStyle : man.style;
+  const [width, height] = s.size ?? SIZE[s.kind];
+  const style = s.styleKey ? man.styles[s.styleKey] : s.kind === 'card' || s.kind === 'background' ? man.cardStyle : s.kind === 'icon' ? man.iconStyle : man.style;
   const prompt = `${s.prompt}, ${style}`;
   const seed = s.seed ?? 7;
   const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&seed=${seed}&model=flux&nologo=true&enhance=false`;
@@ -51,7 +51,9 @@ for (const s of man.sprites) {
       writeFileSync(`${root}art/raw/${s.id}.gen.jpg`, await fetchImage(s));
     } catch (e) { console.log(`  ${e.message}`); continue; }
     raw = `${s.id}.gen.jpg`;
-  } else if (existsSync(out) && statSync(out).mtimeMs >= statSync(`${root}art/raw/${raw}`).mtimeMs && !only.includes(s.id)) continue;
+    if (s.kind === 'test') { made++; continue; } // essai de style : image brute seulement
+  } else if (s.kind === 'test') continue;
+  else if (existsSync(out) && statSync(out).mtimeMs >= statSync(`${root}art/raw/${raw}`).mtimeMs && !only.includes(s.id)) continue;
   const opts = s.kind === 'card' ? { keepBg: true, width: 72, h: 96 } : s.kind === 'background' ? { keepBg: true, width: 320, h: 180 } : { h: s.height };
   if (raw.includes('.gen.')) opts.cropBottom = 0.06; // logo Pollinations en bas à droite
   const r = await pixelize(`${root}art/raw/${raw}`, out, opts.h, opts);
