@@ -19,6 +19,10 @@ import { FRAMES } from './profile';
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel)!;
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const esc = (s: string) => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+/** Visuels générés par IA quand ils existent, sinon les anciennes icônes. */
+const symArt = (s: Sym) => hasSprite(`sym-${s}`) ? spriteHTML(`sym-${s}`, 'ico sym-art') : SYM_ICON[s];
+const boltArt = () => hasSprite('ico-energy') ? spriteHTML('ico-energy', 'ico bolt') : ICON_BOLT;
+const heartArt = () => hasSprite('ico-heart') ? spriteHTML('ico-heart', 'ico heart') : ICON_HEART;
 const SYM_COLOR: Record<Sym, string> = { R: '#ff9a3c', P: '#41e08a', S: '#ff4fa3' };
 const BEATEN: Record<Sym, Sym> = { R: 'S', P: 'R', S: 'P' };
 /** Durée max des animations d'une manche : la révélation dure TIMING.reveal secondes en tout. */
@@ -68,11 +72,11 @@ export function cardHTML(id: string, extra = '', attrs = '') {
   // Full art : l'illustration pixel art remplit la carte, le texte n'apparaît qu'au survol.
   const art = hasSprite(id) ? spriteHTML(id, d.unit ? 'creature' : 'scene') : CARD_ICON[id] ?? '';
   return `<div class="card tilt k-${d.kind} ${sym ? 'sym-' + sym : ''} ${tint} ${hasSprite(id) ? 'has-art' : ''} ${extra}" ${attrs}>
-    <div class="face"><div class="cost" title="${t('g.energy')}">${ICON_BOLT}<b>${d.cost}</b></div>
+    <div class="face"><div class="cost" title="${t('g.energy')}">${boltArt()}<b>${d.cost}</b></div>
     <div class="art">${art}</div>
     <div class="cname">${esc(cardName(id))}</div>
     <div class="ctext">${kwText(cardText(id))}</div>
-    <div class="ctag">${kind}</div>${d.unit ? `<div class="chp">${ICON_HEART}<b>${d.unit.hp}</b></div>` : ''}</div></div>`;
+    <div class="ctag">${kind}</div>${d.unit ? `<div class="chp">${heartArt()}<b>${d.unit.hp}</b></div>` : ''}</div></div>`;
 }
 
 /** Durée de base de l'animation d'un événement (ms), avant compression dans le budget de la manche. */
@@ -243,7 +247,7 @@ export class GameView {
         <div class="vs-pic${me ? ` av fr-${me.frame}` : ''}${!me && hasSprite(id) ? ' spr' : ''}">${me ? me.pic : hasSprite(id) ? spriteHTML(id) : cls === 'me' && this.myPic ? this.myPic : HERO_ICON[id]}</div>
         ${me ? `<div class="vs-name">${esc(me.name)}</div><div class="vs-who">${esc(me.title) || '&nbsp;'}</div>`
           : `<div class="vs-who">${who}</div><div class="vs-name">${esc(ht.name)}</div>`}
-        <div class="vs-aff">${me ? `${esc(ht.name)} · ` : ''}${SYM_ICON[h.sym]}${symName(h.sym)} · ${t('hp', { hp: h.hp })}</div>
+        <div class="vs-aff">${me ? `${esc(ht.name)} · ` : ''}${symArt(h.sym)}${symName(h.sym)} · ${t('hp', { hp: h.hp })}</div>
       </div>`;
     };
     const el = $('#intro', this.stage);
@@ -271,7 +275,7 @@ export class GameView {
     el.innerHTML = `<h2>${t('g.mull.title')}</h2>
       <p>${t('g.mull.text')}</p>
       <div class="mcards"></div>
-      <p class="mfoe">${t('g.mull.foe')} <b>${esc(foeTxt.name)}</b> ${SYM_ICON[foe.sym]} ${esc(foeTxt.passive)}</p>
+      <p class="mfoe">${t('g.mull.foe')} <b>${esc(foeTxt.name)}</b> ${symArt(foe.sym)} ${esc(foeTxt.passive)}</p>
       <button class="btn play" id="mOk">${t('g.mull.go')}</button>
       <div class="mtime"><i></i></div>`;
     render(this.g.players[this.me].hand);
@@ -444,6 +448,7 @@ export class GameView {
     </section>
     <div class="foe-hand" id="foeHand"></div>
     <div class="peek" id="preview"></div>
+    <div class="hint" id="hint"></div>
     <section class="hand" id="hand"></section>
     <div class="toast" id="toast"></div>
     <div class="intro" id="intro" hidden></div>
@@ -467,6 +472,10 @@ export class GameView {
         this.renderDecision();
       } else if (staged) this.unpick(staged.dataset.staged as 'unit' | 'card');
       else if (symBtn) this.pickSym(symBtn.dataset.sym as Sym);
+      else if (this.sel.unit !== undefined && el.closest('#myUnits .unit.empty[data-slot]')) {
+        // Déplacer l'unité posée : un simple clic sur un autre emplacement libre.
+        this.pickCard(this.sel.unit, Number(el.closest<HTMLElement>('#myUnits .unit.empty[data-slot]')!.dataset.slot));
+      }
       else if (cardEl) this.pickCard(Number(cardEl.dataset.hand));
       else if (foeT) {
         const uid = foeT.dataset.uid;
@@ -696,25 +705,22 @@ export class GameView {
     el.classList.toggle('low', p.hp <= p.maxHp * 0.3);
     const hist = p.history.slice(-5);
     const extras = this.extras(p, isMe);
+    const ultPct = Math.round((p.ult / RULES.ultMax) * 100);
     el.innerHTML = `
-      <div class="htop">
-        <div class="portrait sym-${h.sym}"><div class="pic">${hasSprite(p.hero) ? spriteHTML(p.hero, 'face') : isMe && this.myPic ? this.myPic : HERO_ICON[p.hero]}</div><span class="aff">${SYM_ICON[h.sym]}</span>
-          <div class="ptip"><b>${t('g.passive', { name: esc(ht.name) })}</b>${esc(ht.passive)}</div></div>
-        <div class="hinfo">
-          <div class="hname">${esc(ht.name)} <em>${isMe ? t('g.youLow') : this.net ? esc(this.foeName()) : t('g.botLow', { d: diffName(this.diff) })}</em></div>
-          <div class="hp"><i style="width:${pct}%"></i><span>${ICON_HEART}${Math.max(0, p.hp)} / ${p.maxHp}</span></div>
-          <div class="hrow">
-            <div class="energy" title="${t('g.energy')}">${Array.from({ length: RULES.maxEnergy }, (_, i) => `<b class="${i < p.energy ? 'on' : ''}">${ICON_BOLT}</b>`).join('')}
-              ${p.hero === 'assassin' && p.streak > 0 ? `<span class="tagx">${t('g.momentum', { n: Math.min(3, p.streak) })}</span>` : ''}</div>
-            <div class="hist" title="${t('g.lastMoves')}">${hist.map(s => `<span class="chip sym-${s}" title="${symName(s)}">${SYM_ICON[s]}</span>`).join('')}</div>
-          </div>
+      <div class="portrait sym-${h.sym}"><div class="pic">${hasSprite(p.hero) ? spriteHTML(p.hero, 'face') : isMe && this.myPic ? this.myPic : HERO_ICON[p.hero]}</div>
+        <div class="ptip"><b>${t('g.passive', { name: esc(ht.name) })}</b>${esc(ht.passive)}</div></div>
+      <div class="hinfo">
+        <div class="hname"><b>${esc(ht.name)}</b> <em>${isMe ? t('g.youLow') : this.net ? esc(this.foeName()) : t('g.botLow', { d: diffName(this.diff) })}</em></div>
+        <div class="hp"><i style="width:${pct}%"></i><span>${Math.max(0, p.hp)}</span></div>
+        <div class="hrow">
+          <div class="energy" title="${t('g.energy')}">${Array.from({ length: RULES.maxEnergy }, (_, i) => `<b class="${i < p.energy ? 'on' : ''}">${boltArt()}</b>`).join('')}
+            ${p.hero === 'assassin' && p.streak > 0 ? `<span class="tagx">${t('g.momentum', { n: Math.min(3, p.streak) })}</span>` : ''}</div>
+          ${extras ? `<div class="pips">${extras}</div>` : ''}
+          <div class="hist" title="${t('g.lastMoves')}">${hist.map(s => `<span class="chip sym-${s}" title="${symName(s)}">${symArt(s)}</span>`).join('')}</div>
         </div>
       </div>
-      <button class="ultbar ${ready ? 'ready' : ''} ${isMe && this.sel.ult ? 'armed' : ''} ${isMe ? 'mine' : ''}" ${isMe ? 'id="ultBtn"' : 'tabindex="-1"'} title="${esc(ht.ultText)}">
-        <i style="width:${(p.ult / RULES.ultMax) * 100}%"></i>
-        <span><b>${esc(ht.ultName)}</b>${ready ? (isMe ? (this.sel.ult ? t('g.ult.armed') : t('g.ult.readyKey')) : t('g.ult.ready')) : ` · ${p.ult} %`}</span>
-      </button>
-      ${extras ? `<div class="pips">${extras}</div>` : ''}`;
+      <button class="ultbar ${ready ? 'ready' : ''} ${isMe && this.sel.ult ? 'armed' : ''} ${isMe ? 'mine' : ''}" ${isMe ? 'id="ultBtn"' : 'tabindex="-1"'} style="--u:${ultPct}%"
+        title="${esc(ht.ultName)} : ${esc(ht.ultText)}${ready && isMe ? ` (${t('g.ult.readyKey')})` : ''}"><span>${ready ? (isMe && this.sel.ult ? '✓' : 'ULT') : `${ultPct}%`}</span></button>`;
   }
 
   /** Une créature sur le terrain : créée une seule fois (pour ne pas couper ses animations), puis mise à jour. */
@@ -726,8 +732,8 @@ export class GameView {
       delete el.dataset.slot;
       delete el.dataset.staged;
       el.innerHTML = `${this.actorHTML(u.defId, side)}
-        <div class="utag">${u.sym ? `<span class="res" title="${t('g.resonance', { sym: symName(u.sym) })}">${SYM_ICON[u.sym]}</span>` : `<span class="res guard" title="${t('g.guard')}">${t('g.guardLetter')}</span>`}
-        <span class="uhp">${ICON_HEART}<b></b></span></div>`;
+        <div class="utag">${u.sym ? `<span class="res" title="${t('g.resonance', { sym: symName(u.sym) })}">${symArt(u.sym)}</span>` : `<span class="res guard" title="${t('g.guard')}">${t('g.guardLetter')}</span>`}
+        <span class="uhp">${heartArt()}<b></b></span><span class="ueff">${esc(t(`g.unit.${u.ability}`).split(/[:：]/).pop()!.trim())}</span></div>`;
     }
     el.className = `unit spot ${el.className.match(/p\d/)![0]} ${u.sym ? 'sym-' + u.sym : 'neutral'} ${targeted ? 'targeted' : ''} ${u.hp < u.maxHp ? 'hurt' : ''}`;
     el.title = `${cardName(u.defId)} · ${t(`g.unit.${u.ability}`)}`;
@@ -747,7 +753,7 @@ export class GameView {
   /** Reliques et piège : petites pastilles, le détail est dans l'infobulle. */
   private extras(p: PlayerState, mine: boolean) {
     const relics = p.relics.map(r => `<span class="pip relic" title="${esc(cardName(r))}${t('colon')}${esc(cardText(r))}">${CARD_ICON[r] ?? ''}<b>${esc(cardName(r))}</b></span>`);
-    const trap = p.trap ? `<span class="pip trap" title="${mine ? t('g.myTrap', { sym: symName(p.trap) }) : t('g.foeTrapTip')}">${mine ? SYM_ICON[p.trap] : ''}<b>${mine ? t('g.trapOn', { sym: symName(p.trap) }) : t('g.trapHidden')}</b></span>` : '';
+    const trap = p.trap ? `<span class="pip trap" title="${mine ? t('g.myTrap', { sym: symName(p.trap) }) : t('g.foeTrapTip')}">${mine ? symArt(p.trap) : ''}<b>${mine ? t('g.trapOn', { sym: symName(p.trap) }) : t('g.trapHidden')}</b></span>` : '';
     return relics.join('') + trap;
   }
 
@@ -801,7 +807,7 @@ export class GameView {
       el.innerHTML = `<div class="trap-pick" id="trapPick">
         <h3>${esc(cardName(sel))}</h3>
         <p>${t('g.trapAsk')}</p>
-        <div class="tp-row">${SYMS.map(s => `<button data-trap="${s}" class="tp sym-${s} ${this.sel.trapSym === s ? 'on' : ''}" title="${symName(s)}">${SYM_ICON[s]}<b>${symName(s)}</b></button>`).join('')}</div>
+        <div class="tp-row">${SYMS.map(s => `<button data-trap="${s}" class="tp sym-${s} ${this.sel.trapSym === s ? 'on' : ''}" title="${symName(s)}">${symArt(s)}<b>${symName(s)}</b></button>`).join('')}</div>
         <p class="tp-txt">${kwText(cardText(sel))}</p></div>`;
       return;
     }
@@ -814,7 +820,7 @@ export class GameView {
     this.renderBoard(this.g.players);
 
     $('#syms', st).innerHTML = SYMS.map((s, i) => `<button class="symcard tilt sym-${s} ${this.sel.sym === s ? 'picked' : ''}" data-sym="${s}" title="${t('g.beats', { a: symName(s), b: symName(BEATEN[s]), n: i + 1 })}">
-        <div class="face">${SYM_ICON[s]}<b>${symName(s)}</b><kbd>${i + 1}</kbd></div></button>`).join('');
+        <div class="face">${symArt(s)}<b>${symName(s)}</b><kbd>${i + 1}</kbd></div></button>`).join('');
 
     $('#hand', st).innerHTML = p.hand.map((id, i) => {
       const picked = this.sel.card === i || this.sel.unit === i;
@@ -822,6 +828,10 @@ export class GameView {
       return cardHTML(id, `${why ? 'blocked' : ''} ${picked ? 'picked staged' : ''} ${myFinish(id)}`, `data-hand="${i}" data-card="${id}" style="--i:${i};--n:${p.hand.length}" title="${why ? esc(why) : ''}"`);
     }).join('');
 
+    // Une seule consigne à la fois, juste au-dessus de la main.
+    const hint = !this.sel.sym ? t('g.hint.sym') : this.sel.unit !== undefined ? t('g.hint.unit') : this.sel.card !== undefined ? t('g.hint.ready') : t('g.hint.card');
+    $('#hint', st).textContent = hint;
+    $('#hint', st).classList.toggle('urgent', !this.sel.sym);
     // Ton plan se lit directement sur le terrain : ton symbole face visible, ta carte à côté.
     const card = this.sel.card !== undefined ? p.hand[this.sel.card] : null;
     this.setSlot('#mySlot', this.sel.sym ?? null, !!this.sel.sym, 'preview');
@@ -852,7 +862,7 @@ export class GameView {
   private setSlot(id: string, sym: Sym | null, flipped: boolean, state = '') {
     const slot = $(id, this.stage);
     slot.className = `slot ${state} ${sym ? 'sym-' + sym : ''}`;
-    $('.front', slot).innerHTML = sym ? `${SYM_ICON[sym]}<b>${symName(sym)}</b>` : '';
+    $('.front', slot).innerHTML = sym ? `${symArt(sym)}<b>${symName(sym)}</b>` : '';
     slot.classList.toggle('flipped', flipped);
   }
 
@@ -1071,6 +1081,8 @@ export class GameView {
           this.fx.shake(18);
           const caster = $(ev.side === this.me ? '#myHero' : '#foeHero', this.stage);
           this.act(caster, 'ult');
+          this.stage.classList.remove('ultdim'); void this.stage.offsetWidth; this.stage.classList.add('ultdim');
+          setTimeout(() => this.stage.classList.remove('ultdim'), 750);
           const c = this.fx.center(caster);
           this.fx.burst(c.x, c.y, SYM_COLOR[h.sym], 60, 10);
           await this.pause(d);
@@ -1144,7 +1156,12 @@ export class GameView {
         }
         case 'death': {
           const el = this.stage.querySelector(`[data-uid="${ev.uid}"]`);
-          if (el) { this.act(el, 'dying', true); const c = this.fx.center(el); this.fx.burst(c.x, c.y, '#ffffff', 40, 8); }
+          if (el) {
+            this.act(el, 'dying', true);
+            const c = this.fx.center(el);
+            const col = SYM_COLOR[CARDS[(el as HTMLElement).dataset.card ?? '']?.unit?.sym ?? 'R'] ?? '#ffffff';
+            setTimeout(() => { this.fx.burst(c.x, c.y, '#ffffff', 30, 9); this.fx.burst(c.x, c.y, col, 40, 7); this.fx.shake(10); }, 220);
+          }
           sfx.hit(true);
           await this.pause(d);
           this.renderBoard(snap);

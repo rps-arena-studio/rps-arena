@@ -12,7 +12,7 @@ const root = new URL('../../', import.meta.url).pathname;
 const man = JSON.parse(readFileSync(`${root}art/sprites.json`, 'utf8'));
 const only = process.argv.slice(2);
 const token = process.env.POLLINATIONS_TOKEN;
-const SIZE = { hero: [768, 1024], unit: [768, 768], card: [768, 1024], background: [1344, 768] };
+const SIZE = { hero: [768, 1024], unit: [768, 768], icon: [768, 768], card: [768, 1024], background: [1344, 768] };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 const rawOf = id => readdirSync(`${root}art/raw`).find(f => f.replace(/\.[^.]+$/, '') === id);
@@ -20,7 +20,7 @@ let last = 0;
 
 async function fetchImage(s) {
   const [width, height] = SIZE[s.kind];
-  const style = s.kind === 'card' || s.kind === 'background' ? man.cardStyle : man.style;
+  const style = s.kind === 'card' || s.kind === 'background' ? man.cardStyle : s.kind === 'icon' ? man.iconStyle : man.style;
   const prompt = `${s.prompt}, ${style}`;
   const seed = s.seed ?? 7;
   const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&seed=${seed}&model=flux&nologo=true&enhance=false`;

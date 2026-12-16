@@ -1,24 +1,36 @@
 {
-  "style": "detailed 16-bit pixel art game sprite, crisp pixels, limited palette, bold dark outline, dramatic lighting, full body, three-quarter view facing right, centered, isolated on a plain flat solid magenta #FF00FF background, no text, no frame, no ground, no shadow",
-  "cardStyle": "detailed 16-bit pixel art illustration, dynamic action scene, crisp pixels, vibrant limited palette, dramatic lighting, fantasy arcade game card art, no text, no border",
+  "universe": "RPS Arena : une arène de quartier un peu absurde où des champions trop sûrs d'eux (lunettes de soleil, poses de frimeur) s'affrontent à Pierre-Feuille-Ciseaux. Couleurs vives et saturées, proportions trapues et rigolotes, contour sombre épais, humour visuel.",
+  "style": "goofy funny character, detailed 16-bit arcade pixel art game sprite, chunky cartoon proportions, swagger pose, saturated vibrant colors, thick dark outline, crisp pixels, full body, side view facing right, centered, isolated on a plain flat solid magenta #FF00FF background, no text, no ground, no shadow",
+  "cardStyle": "goofy funny scene, detailed 16-bit arcade pixel art illustration, dynamic action, cartoon exaggeration, saturated vibrant colors, thick dark outlines, crisp pixels, collectible card game art, no text, no border, no frame",
+  "iconStyle": "single bold game icon, 16-bit pixel art, chunky, saturated colors, thick dark outline, centered, isolated on a plain flat solid magenta #FF00FF background, no text",
   "sprites": [
     { "id": "colosse", "kind": "hero", "height": 96, "prompt": "huge muscular golem made of orange boulders, glowing visor slit eyes, fists clenched, fighting stance" },
     { "id": "assassin", "kind": "hero", "height": 100, "prompt": "cool anthropomorphic calico cat secret agent in black suit, white shirt, black tie, black sunglasses, standing confidently" },
-    { "id": "druide", "kind": "hero", "height": 96, "prompt": "wise anthropomorphic badger druid in a green leaf cloak, antler crown, holding a gnarled wooden staff with a glowing green crystal" },
-    { "id": "golem", "kind": "unit", "height": 56, "prompt": "small chunky stone golem creature with mossy shoulders and glowing orange core, ready to punch" },
-    { "id": "dryade", "kind": "unit", "height": 60, "prompt": "small graceful dryad spirit made of living wood and leaves, flower in her hair, glowing green eyes" },
-    { "id": "faucheur", "kind": "unit", "height": 60, "prompt": "fierce pink mantis warrior with huge scythe blade arms, menacing stance" },
-    { "id": "sentinelle", "kind": "unit", "height": 58, "prompt": "bronze clockwork owl sentinel with a round shield, steady guardian pose" },
-    { "id": "eclair", "kind": "card", "prompt": "a lightning bolt crashing down from a storm cloud onto a rocky arena, electric sparks" },
-    { "id": "bouclier", "kind": "card", "prompt": "a glowing blue magical shield bubble deflecting arrows" },
-    { "id": "feinte", "kind": "card", "prompt": "a hooded rogue splitting into smoky illusion copies, purple mist" },
-    { "id": "embuscade", "kind": "card", "prompt": "a hidden steel bear trap in tall grass snapping shut, glowing purple runes" },
-    { "id": "charge", "kind": "card", "prompt": "a giant orange rock golem charging forward with a shockwave of shattered stones" },
-    { "id": "carapace", "kind": "card", "prompt": "an ancient stone armor chestplate relic on a pedestal, glowing orange cracks" },
-    { "id": "dague", "kind": "card", "prompt": "a sharp throwing dagger flying fast with a pink motion trail at night" },
-    { "id": "jumelles", "kind": "card", "prompt": "two crossed twin curved blades relic glowing pink on dark velvet" },
-    { "id": "ronces", "kind": "card", "prompt": "thorny green vines bursting from the ground and wrapping around an enemy" },
-    { "id": "bosquet", "kind": "card", "prompt": "a small sacred glowing grove with a magic tree and floating green leaves, relic" },
-    { "id": "arena", "kind": "background", "prompt": "side-view fighting game stage background, ancient ruined colosseum arena at dusk, stone floor in the lower third, torches, mountains and purple sky, parallax layers, no characters" }
+    { "id": "druide", "kind": "hero", "height": 96, "seed": 11, "prompt": "chill anthropomorphic sloth druid wearing sunglasses and a leafy green poncho, a small potted plant growing on his head, holding a wooden staff with a sprouting flower" },
+
+    { "id": "golem", "kind": "unit", "height": 56, "seed": 11, "prompt": "tiny grumpy rock creature with huge muscular arms and tiny legs, wearing sunglasses, flexing" },
+    { "id": "dryade", "kind": "unit", "height": 60, "seed": 11, "prompt": "cheerful little lettuce leaf fairy with leaf wings and a flower crown, waving a tiny watering can" },
+    { "id": "faucheur", "kind": "unit", "height": 60, "seed": 11, "prompt": "pink praying mantis barber with scissor blade arms and a curly mustache, menacing grin" },
+    { "id": "sentinelle", "kind": "unit", "height": 58, "seed": 11, "prompt": "chubby pigeon security guard wearing a guard cap and holding a tiny round shield, very serious face" },
+
+    { "id": "eclair", "kind": "card", "seed": 11, "prompt": "a grumpy storm cloud with sunglasses zapping a surprised opponent with a lightning bolt" },
+    { "id": "bouclier", "kind": "card", "seed": 11, "prompt": "a smug turtle holding up a glowing blue frying pan as a shield, arrows bouncing off" },
+    { "id": "feinte", "kind": "card", "seed": 11, "prompt": "a sneaky raccoon in a trench coat leaving a cardboard cutout of himself behind, puff of smoke" },
+    { "id": "embuscade", "kind": "card", "seed": 11, "prompt": "a giant banana peel hidden in the grass under a glowing purple question mark, a foot about to slip" },
+    { "id": "charge", "kind": "card", "seed": 11, "prompt": "an orange rock golem charging like a bull through a brick wall, bricks flying everywhere" },
+    { "id": "carapace", "kind": "card", "seed": 11, "prompt": "a shiny stone armor chestplate with sunglasses sitting on a velvet pillow in a museum, glowing orange cracks" },
+    { "id": "dague", "kind": "card", "seed": 11, "prompt": "a tiny ninja cat throwing a sparkling pink dagger with a motion trail, night rooftops" },
+    { "id": "jumelles", "kind": "card", "seed": 11, "prompt": "two identical twin pink blades with little faces high-fiving each other, sparkles" },
+    { "id": "ronces", "kind": "card", "seed": 11, "prompt": "thorny green vines with angry little faces bursting from the ground and tickling a panicking knight" },
+    { "id": "bosquet", "kind": "card", "seed": 11, "prompt": "a tiny happy forest grove growing inside a teacup, glowing green leaves floating" },
+
+    { "id": "sym-R", "kind": "icon", "height": 48, "seed": 11, "prompt": "an angry round grey rock with sunglasses and a big fist, rock paper scissors rock" },
+    { "id": "sym-P", "kind": "icon", "height": 48, "seed": 11, "prompt": "a smug folded white paper sheet character with a little face and crossed arms, rock paper scissors paper" },
+    { "id": "sym-S", "kind": "icon", "height": 48, "seed": 11, "prompt": "a hyperactive pink pair of scissors character with googly eyes snapping, rock paper scissors scissors" },
+    { "id": "ico-energy", "kind": "icon", "height": 20, "seed": 11, "prompt": "a yellow lightning bolt energy icon" },
+    { "id": "ico-heart", "kind": "icon", "height": 20, "seed": 11, "prompt": "a red pixel heart health icon" },
+
+    { "id": "card-back", "kind": "card", "seed": 11, "prompt": "ornate collectible card back pattern, a pink and purple swirl with a cool sunglasses emblem in the center, symmetrical" },
+    { "id": "arena", "kind": "background", "seed": 11, "prompt": "side-view fighting game stage background, a goofy neighborhood street arena at sunset with a crowd of silly animal spectators on bleachers, neon signs, wide empty stone floor in the lower third, no characters in the foreground" }
   ]
 }
