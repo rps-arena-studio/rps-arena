@@ -1,0 +1,41 @@
+name: Graphismes (génération IA)
+
+# Génère les sprites manquants listés dans art/sprites.json (API gratuite Pollinations)
+# et les convertit en pixel art. Ne modifie pas la branche : le résultat est un paquet
+# « sprites » à télécharger depuis l'onglet Actions, à relire puis à committer.
+on:
+  push:
+    branches-ignore: [main]
+    paths: ['art/**', 'scripts/art/**']
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: "Identifiants à régénérer, séparés par des espaces (vide = seulement les manquants)"
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Générer les images
+        env:
+          POLLINATIONS_TOKEN: ${{ secrets.POLLINATIONS_TOKEN }}
+          IDS: ${{ github.event.inputs.ids }}
+        run: node scripts/art/generate.mjs $IDS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sprites
+          path: |
+            art/raw/*.gen.*
+            src/assets/sprites/*.png
