@@ -1,0 +1,178 @@
+/* ============================================================================
+   Thème « Lune Violette » : la DA de tout le jeu.
+   Fond noir de nuit, lueurs violettes, cadres pixel blancs (double filet), accent
+   cœur rouge, titres en Silkscreen, textes en Pixelify Sans. Sobre et lumineux :
+   beaucoup de noir, peu d'éléments, chacun bien encadré.
+   Chargé en dernier : il remplace les aplats « arcade » des autres feuilles.
+   ========================================================================== */
+:root {
+  --ink: #05030a; --panel: #0b0816; --edge: #f2edff; --txt: #f4f0ff; --dim: #9d94bb;
+  --gold: #b48cff; --red: #ff3b5c; --violet: #7c4dff; --glow: #a77bff;
+  --c-R: #ff9a4a; --c-P: #4fe39a; --c-S: #ff5fae;
+  --dither: linear-gradient(#0000, #0000);
+  --shine: inset 0 0 0 0 #0000;
+  --drop: 0 0 0 3px #05030a, 0 0 0 5px #f2edff33;
+  --frame: 0 0 0 3px #05030a, 0 0 0 5px #f2edff40;
+  --title: 'Silkscreen', 'Pixelify Sans', monospace;
+}
+html, body { background: #05030a; font-family: 'Pixelify Sans', system-ui, sans-serif; font-weight: 400; letter-spacing: .2px; }
+.crt { display: none; }
+#bg { image-rendering: pixelated; }
+h1, h2, h3, .btn, .cname, .banner, .vs, .logo, .blade b, .m-head b, .hname b, .vs-name, .count .n, .rt-head b, .clock .time { font-family: var(--title) !important; font-weight: 700 !important; }
+::selection { background: var(--violet); }
+
+/* --------------------------------------------------------------- cadres et boutons */
+.panel, .mode, .clock, .mull, .zoom-card, .trap-pick, .toast, .settings, .end, .b-deck, .b-pool, .pickdeck, .modes, .decktile, .hslot, .poolcard .card .face, .pf-id, .pf-stats {
+  border-radius: 0 !important; }
+.panel, .mode, .end, .settings, .b-deck, .pf-id, .pf-stats {
+  background: #0b0816e6 !important; border: 3px solid var(--edge) !important; box-shadow: var(--frame) !important; }
+.mode.on { border-color: var(--edge) !important; }
+.mode.sym-R, .mode.sym-P, .mode.sym-S { background: radial-gradient(120% 90% at 0 0, color-mix(in srgb, var(--c, #7c4dff) 22%, #0000), #0000 60%), #0b0816e6 !important; }
+.mode.sym-R { --c: var(--c-R); } .mode.sym-P { --c: var(--c-P); } .mode.sym-S { --c: var(--c-S); }
+
+.btn { background: #05030a !important; color: var(--txt) !important; border: 3px solid var(--edge) !important; box-shadow: var(--frame) !important;
+  text-transform: uppercase; letter-spacing: 1px; font-size: 14px !important; padding: 10px 18px !important; transition: background .15s, box-shadow .15s, translate .1s; }
+.btn:hover:not(:disabled) { background: #160f2e !important; box-shadow: var(--frame), 0 0 22px #7c4dff88 !important; translate: 0 -1px; }
+.btn:active:not(:disabled) { translate: 0 1px; }
+.btn.play { background: var(--violet) !important; color: #fff !important; }
+.btn.play:hover:not(:disabled) { background: #8f63ff !important; }
+.btn.danger { background: #3a0712 !important; border-color: var(--red) !important; }
+.side-btn { background: #05030a !important; border: 2px solid #f2edff55 !important; color: var(--dim) !important; }
+.side-btn:hover { color: #fff !important; border-color: var(--edge) !important; }
+.tabs, .tabs button { border-radius: 0 !important; }
+.tabs button { background: none !important; border: 0 !important; border-bottom: 3px solid #0000 !important; color: var(--dim) !important; font-family: var(--title); text-transform: uppercase; }
+.tabs button.on { color: #fff !important; border-bottom-color: var(--glow) !important; }
+.fchip { border-radius: 0 !important; background: #05030a !important; border: 2px solid #f2edff44 !important; color: var(--dim) !important; }
+.fchip.on { border-color: var(--glow) !important; color: #fff !important; box-shadow: 0 0 12px #7c4dff66; }
+.diff button { border-radius: 0 !important; background: #05030a !important; border: 2px solid #f2edff44 !important; }
+.diff button.on { background: var(--violet) !important; border-color: var(--edge) !important; color: #fff !important; }
+input, select { border-radius: 0 !important; }
+
+/* --------------------------------------------------------------- écran titre et menu principal */
+.logo { color: #fff; text-shadow: 0 0 28px #7c4dffaa, 4px 4px 0 #05030a; letter-spacing: 2px; }
+.logo span { animation: none !important; }
+.logo .l-R, .logo .l-P, .logo .l-S { color: #fff !important; }
+.logo .l-P { color: var(--glow) !important; }
+.blade { border-radius: 0 !important; background: #0b0816e6 !important; border: 3px solid var(--edge) !important; box-shadow: var(--frame) !important; transition: box-shadow .2s, translate .15s, background .2s !important; }
+.blade.main { background: linear-gradient(90deg, #2a1666, #0b0816 70%) !important; }
+.blade:hover { box-shadow: var(--frame), 0 0 28px #7c4dff88 !important; translate: 6px 0 !important; }
+.blade i { filter: drop-shadow(0 0 10px #7c4dff88); }
+.blade b { text-transform: uppercase; letter-spacing: 1px; }
+.blade span { color: var(--dim) !important; }
+.dock-btn { border-radius: 0 !important; background: #05030a !important; border: 2px solid #f2edff44 !important; box-shadow: none !important; }
+.dock-btn:hover { border-color: var(--edge) !important; box-shadow: 0 0 16px #7c4dff66 !important; }
+.pf-chip, .plate-net { border-radius: 0 !important; background: #05030a !important; border: 2px solid #f2edff55 !important; box-shadow: none !important; }
+.decktile { background: #0b0816 !important; border: 2px solid #f2edff44 !important; box-shadow: none !important; }
+.decktile.picked { border-color: var(--edge) !important; box-shadow: var(--frame), 0 0 20px #7c4dff77 !important; }
+.screen header h2 { text-transform: uppercase; letter-spacing: 2px; text-shadow: 0 0 20px #7c4dff99; }
+.hint, .m-head span { color: var(--dim) !important; }
+#sympat { display: none; }
+
+/* --------------------------------------------------------------- cartes : illustration, nom, phrase de lore, cadre pixel */
+.card .face { background: #0b0816 !important; border: 3px solid var(--edge) !important; box-shadow: var(--frame), 0 10px 24px #000c !important; }
+.card .art { background: radial-gradient(80% 55% at 50% 42%, color-mix(in srgb, var(--tone, #7c4dff) 45%, #0000), #0000 70%) !important; }
+.card .art .px.scene { -webkit-mask: linear-gradient(#000 62%, #0000 92%); mask: linear-gradient(#000 62%, #0000 92%); }
+.card.k-unit.sym-R { --tone: var(--c-R); } .card.k-unit.sym-P { --tone: var(--c-P); } .card.k-unit.sym-S { --tone: var(--c-S); }
+.card.k-unit.tint-neutral { --tone: #9aa7ff; } .card.k-spell { --tone: #4f8bff; } .card.k-trap { --tone: #b46bff; } .card.k-relic { --tone: #ffb84a; }
+.card .cname { background: linear-gradient(#0000, #0b0816 38%) !important; padding: 22px 6px 6px !important; font-size: 11px !important; letter-spacing: .5px; text-shadow: none !important; text-align: left !important; }
+.card .clore { display: block; margin-top: 3px; font: 400 9px/1.15 'Pixelify Sans', sans-serif; color: var(--dim); text-transform: none; letter-spacing: 0; }
+.card.mini .clore { display: none; }
+.card .ctag { background: none !important; color: #f2edff88 !important; font-family: var(--title); font-size: 8px !important; }
+.card .cost { left: 6px !important; top: 6px !important; width: 26px !important; height: 26px !important; background: var(--violet) !important; border: 2px solid var(--edge) !important; filter: none !important; }
+.card .cost .bolt, .card .cost .px { display: none; }
+.card .cost b { margin: 0 !important; font: 700 14px/1 var(--title) !important; text-shadow: none !important; }
+.card .chp { right: 6px !important; bottom: auto !important; top: 6px !important; width: 30px !important; height: 28px !important; filter: drop-shadow(0 0 6px #ff3b5c88) !important; }
+.card .chp b { font: 700 12px/1 var(--title) !important; margin: -2px 0 0 !important; }
+.card .ctag { right: 40px !important; }
+.card:not(.k-unit) .ctag { right: 6px !important; }
+.card .ctext { background: #05030af2 !important; color: var(--txt) !important; border: 2px solid var(--edge) !important; font: 400 11px/1.25 'Pixelify Sans', sans-serif !important; padding: 6px !important; }
+.card .ctext .kw { color: var(--glow); }
+.card:hover .face, .card.picked .face { box-shadow: var(--frame), 0 0 26px #7c4dffaa !important; }
+.card.f-holo .face, .card.f-full .face { box-shadow: var(--frame), 0 0 22px #ff5fae88 !important; }
+.tilt > .face::after { background: linear-gradient(115deg, #0000 40%, #ffffff1c 46%, #0000 52%) calc(var(--gx) * 2 - 50%) 0 / 200% 100% !important; }
+
+/* --------------------------------------------------------------- combat */
+.combat .floor { background: repeating-conic-gradient(#120c22 0 25%, #0d0819 0 50%) 0 0 / 64px 64px !important;
+  -webkit-mask: radial-gradient(60% 70% at 50% 0, #000 30%, #0000 75%); mask: radial-gradient(60% 70% at 50% 0, #000 30%, #0000 75%); }
+.combat .sky { background: radial-gradient(40% 55% at 50% 30%, #3b1d8a55, #0000 70%), #0000 !important; }
+.combat .hills { background: #0e0920 !important; opacity: .9; }
+.combat .hills::after { background: #07050f !important; }
+.combat .haze { background: radial-gradient(ellipse 75% 65% at 50% 60%, #0000 45%, #05030ad9) !important; }
+.combat .actor .spr { filter: drop-shadow(0 0 1px #000) drop-shadow(0 6px 10px #0009); }
+.combat .actor .shadow { background: radial-gradient(#7c4dff55, #0000 70%); }
+
+.combat .hud .portrait { border: 3px solid var(--edge) !important; box-shadow: var(--frame) !important; background: #0b0816 !important; }
+.combat .hud .hname b { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; }
+.combat .hud .hname em { font-size: 12px; color: var(--dim); font-style: normal; }
+.combat .hud .hp { border: 3px solid var(--edge) !important; background: #05030a !important; box-shadow: var(--frame) !important; height: 20px !important; }
+.combat .hud .hp i { background: linear-gradient(#ff5f7a, #e0203f) !important; box-shadow: 0 0 12px #ff3b5c88; }
+.combat .hud .hp span { font: 700 13px/1 var(--title) !important; text-shadow: 1px 1px 0 #000 !important; }
+.combat .hud .ultbar { border: 3px solid var(--edge) !important; background: conic-gradient(var(--violet) var(--u), #05030a 0) !important; box-shadow: var(--frame) !important; }
+.combat .hud .ultbar span { background: #05030a !important; font: 700 11px/1 var(--title) !important; }
+.combat .hud .ultbar.ready { background: var(--glow) !important; box-shadow: var(--frame), 0 0 20px #a77bff !important; }
+.combat .hud .ultbar.ready span { background: var(--violet) !important; color: #fff !important; }
+.combat .hud .chip { background: #05030a !important; border: 1px solid #f2edff33; }
+.combat .hud .chip:last-child { outline-color: var(--glow) !important; }
+.combat .rt-seg { background: #05030a !important; border-color: #f2edff55 !important; }
+.combat .rt-seg i { background: #f2edff !important; }
+.combat .rt-seg i.r { background: var(--glow) !important; }
+.combat .rt-seg i.off { background: #1a1430 !important; }
+.combat .rt.hurry .rt-seg i.c:not(.off) { background: var(--red) !important; }
+.combat .clock .time { font-size: 12px !important; color: var(--dim) !important; text-shadow: none !important; }
+.combat .rt-head b { font-size: 34px !important; text-shadow: 0 0 18px #7c4dffaa !important; }
+
+.slot .back, .slot .front { border: 3px solid var(--edge) !important; box-shadow: var(--frame) !important; }
+.slot .front { background: radial-gradient(#7c4dff44, #0b0816 70%) !important; }
+.slot.sym-R .front { background: radial-gradient(#ff9a4a55, #0b0816 70%) !important; }
+.slot.sym-P .front { background: radial-gradient(#4fe39a55, #0b0816 70%) !important; }
+.slot.sym-S .front { background: radial-gradient(#ff5fae55, #0b0816 70%) !important; }
+.slot.winner .front { box-shadow: var(--frame), 0 0 34px #a77bff !important; }
+.vs { color: #fff !important; text-shadow: 0 0 16px #7c4dff !important; font-size: 18px !important; }
+
+.symcard .face { background: #0b0816 !important; border: 3px solid var(--edge) !important; box-shadow: var(--frame) !important; animation: none !important; }
+.symcard.sym-R .face { background: radial-gradient(70% 60% at 50% 40%, #ff9a4a3a, #0b0816 75%) !important; }
+.symcard.sym-P .face { background: radial-gradient(70% 60% at 50% 40%, #4fe39a3a, #0b0816 75%) !important; }
+.symcard.sym-S .face { background: radial-gradient(70% 60% at 50% 40%, #ff5fae3a, #0b0816 75%) !important; }
+.symcard b { font: 700 11px/1 var(--title) !important; text-transform: uppercase; text-shadow: none !important; }
+.symcard kbd { color: #f2edff66 !important; font-family: var(--title) !important; }
+.symcard:hover .face { box-shadow: var(--frame), 0 0 20px #7c4dff77 !important; }
+.symcard.picked .face { box-shadow: var(--frame), 0 0 0 7px var(--glow), 0 0 34px #a77bff !important; }
+.combat .symcard { transition: opacity .2s; }
+.combat .symcard .face { transition: translate .18s cubic-bezier(.3, 1.4, .5, 1), scale .18s cubic-bezier(.3, 1.4, .5, 1), box-shadow .2s !important; }
+
+.combat .hint { font: 400 15px/1 'Pixelify Sans', sans-serif !important; background: #05030ae6 !important; border: 2px solid var(--edge) !important; box-shadow: var(--frame); padding: 8px 14px !important; }
+.combat .hint::before { content: '♥ '; color: var(--red); }
+.combat .hint.urgent { color: #fff !important; }
+.combat .unit .utag .ueff { background: #05030ae6 !important; border: 2px solid #f2edff66 !important; font: 400 12px/1 'Pixelify Sans', sans-serif !important; }
+.combat .unit .utag .res { background: #05030a !important; border: 2px solid #f2edff66 !important; }
+.combat .unit .rune { border-color: #a77bff40 !important; }
+.combat.drag-unit .squad.me .unit.empty .rune, .combat .squad.me .unit.empty:hover .rune { border-color: var(--glow) !important; background: #7c4dff22 !important; }
+
+.banner { background: #05030a !important; color: #fff !important; border: 3px solid var(--edge) !important; box-shadow: var(--frame), 0 0 30px #7c4dff88 !important; text-shadow: none !important; font-size: 22px !important; letter-spacing: 2px; }
+.banner.win { color: var(--c-P) !important; } .banner.lose { color: var(--red) !important; } .banner.ult { color: var(--glow) !important; }
+.float { font-family: var(--title) !important; font-weight: 700; }
+.float.dmg { color: #fff !important; text-shadow: 0 0 10px #ff3b5c, 2px 2px 0 #000 !important; }
+.float.dmg.big { color: var(--red) !important; }
+.toast { background: #05030a !important; border: 2px solid var(--edge) !important; color: #fff !important; }
+.reticle { border-color: var(--red) !important; border-width: 3px !important; border-style: solid !important; opacity: .7; box-shadow: 0 0 18px #ff3b5c55; }
+
+/* Face-à-face, mulligan, décompte */
+.intro { background: #05030af2 !important; }
+.vs-mid { color: #fff !important; text-shadow: 0 0 30px #7c4dff !important; font-family: var(--title) !important; }
+.vs-name { text-transform: uppercase; letter-spacing: 2px; }
+.mull { background: #05030aee !important; }
+.mull h2 { color: #fff !important; text-shadow: 0 0 20px #7c4dff !important; text-transform: uppercase; letter-spacing: 2px; }
+.count .n { color: #fff !important; -webkit-text-stroke: 0 !important; text-shadow: 0 0 40px var(--glow, #7c4dff), 6px 6px 0 #000 !important; }
+.count.go .n { color: var(--glow) !important; }
+.card .ctext { bottom: 48px !important; }
+
+/* Silkscreen est large : titres un peu plus petits, sans inclinaison. */
+.logo { font-size: 44px !important; gap: 10px !important; letter-spacing: 0 !important; }
+.logo.big { font-size: 54px !important; }
+.logo span { text-shadow: 0 0 24px #7c4dff99, 4px 4px 0 #05030a !important; }
+.logo small { font-size: 18px !important; color: var(--glow) !important; }
+.blade b { font-size: 20px !important; transform: none !important; text-shadow: none !important; letter-spacing: 1px; }
+.blade.main b { font-size: 32px !important; }
+.dock-btn b { font: 400 13px/1 'Pixelify Sans', sans-serif !important; letter-spacing: 0 !important; }
+.screen header h2 { transform: none !important; font-style: normal !important; font-size: 30px !important; }
+h2 { letter-spacing: 1px; }

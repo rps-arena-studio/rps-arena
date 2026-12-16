@@ -1,0 +1,224 @@
+{
+  "universe": "RPS Arena : une arène de quartier un peu absurde où des champions trop sûrs d'eux (lunettes de soleil, poses de frimeur) s'affrontent à Pierre-Feuille-Ciseaux. Couleurs vives et saturées, proportions trapues et rigolotes, contour sombre épais, humour visuel.",
+  "style": "goofy funny character, detailed 16-bit arcade pixel art game sprite, chunky cartoon proportions, swagger pose, saturated vibrant colors, thick dark outline, crisp pixels, full body, side view facing right, centered, isolated on a plain flat solid magenta #FF00FF background, no text, no ground, no shadow",
+  "cardStyle": "goofy funny scene, detailed 16-bit arcade pixel art illustration, dynamic action, cartoon exaggeration, saturated vibrant colors, thick dark outlines, crisp pixels, collectible card game art, no text, no border, no frame",
+  "iconStyle": "single bold game icon, 16-bit pixel art, chunky, saturated colors, thick dark outline, centered, isolated on a plain flat solid magenta #FF00FF background, no text",
+  "sprites": [
+    {
+      "id": "colosse",
+      "kind": "hero",
+      "height": 96,
+      "prompt": "huge muscular golem made of orange boulders, glowing visor slit eyes, fists clenched, fighting stance"
+    },
+    {
+      "id": "assassin",
+      "kind": "hero",
+      "height": 100,
+      "prompt": "cool anthropomorphic calico cat secret agent in black suit, white shirt, black tie, black sunglasses, standing confidently"
+    },
+    {
+      "id": "druide",
+      "kind": "hero",
+      "height": 96,
+      "seed": 11,
+      "prompt": "chill anthropomorphic sloth druid wearing sunglasses and a leafy green poncho, a small potted plant growing on his head, holding a wooden staff with a sprouting flower"
+    },
+    {
+      "id": "golem",
+      "kind": "unit",
+      "height": 56,
+      "seed": 23,
+      "prompt": "a small angry grey boulder creature with huge muscular arms, tiny legs and black sunglasses, cartoon mascot",
+      "todo": "Rendu IA gratuit pas assez bon : à refaire (déposer une image dans art/raw/<id>.png, ou changer seed/prompt puis supprimer art/raw/<id>.gen.jpg)",
+      "skip": true
+    },
+    {
+      "id": "dryade",
+      "kind": "unit",
+      "height": 60,
+      "seed": 11,
+      "prompt": "cheerful little lettuce leaf fairy with leaf wings and a flower crown, waving a tiny watering can"
+    },
+    {
+      "id": "faucheur",
+      "kind": "unit",
+      "height": 60,
+      "seed": 23,
+      "prompt": "a pink praying mantis with two giant scissor blades instead of arms and a curly mustache, grinning"
+    },
+    {
+      "id": "sentinelle",
+      "kind": "unit",
+      "height": 58,
+      "seed": 11,
+      "prompt": "chubby pigeon security guard wearing a guard cap and holding a tiny round shield, very serious face",
+      "todo": "Rendu IA gratuit pas assez bon : à refaire (déposer une image dans art/raw/<id>.png, ou changer seed/prompt puis supprimer art/raw/<id>.gen.jpg)",
+      "skip": true
+    },
+    {
+      "id": "eclair",
+      "kind": "card",
+      "seed": 11,
+      "prompt": "a grumpy storm cloud with sunglasses zapping a surprised opponent with a lightning bolt"
+    },
+    {
+      "id": "bouclier",
+      "kind": "card",
+      "seed": 11,
+      "prompt": "a smug turtle holding up a glowing blue frying pan as a shield, arrows bouncing off"
+    },
+    {
+      "id": "feinte",
+      "kind": "card",
+      "seed": 11,
+      "prompt": "a sneaky raccoon in a trench coat leaving a cardboard cutout of himself behind, puff of smoke"
+    },
+    {
+      "id": "embuscade",
+      "kind": "card",
+      "seed": 11,
+      "prompt": "a giant banana peel hidden in the grass under a glowing purple question mark, a foot about to slip"
+    },
+    {
+      "id": "charge",
+      "kind": "card",
+      "seed": 11,
+      "prompt": "an orange rock golem charging like a bull through a brick wall, bricks flying everywhere"
+    },
+    {
+      "id": "carapace",
+      "kind": "card",
+      "seed": 11,
+      "prompt": "a shiny stone armor chestplate with sunglasses sitting on a velvet pillow in a museum, glowing orange cracks"
+    },
+    {
+      "id": "dague",
+      "kind": "card",
+      "seed": 11,
+      "prompt": "a tiny ninja cat throwing a sparkling pink dagger with a motion trail, night rooftops"
+    },
+    {
+      "id": "jumelles",
+      "kind": "card",
+      "seed": 11,
+      "prompt": "two identical twin pink blades with little faces high-fiving each other, sparkles"
+    },
+    {
+      "id": "ronces",
+      "kind": "card",
+      "seed": 11,
+      "prompt": "thorny green vines with angry little faces bursting from the ground and tickling a panicking knight"
+    },
+    {
+      "id": "bosquet",
+      "kind": "card",
+      "seed": 11,
+      "prompt": "a tiny happy forest grove growing inside a teacup, glowing green leaves floating"
+    },
+    {
+      "id": "sym-R",
+      "kind": "icon",
+      "height": 48,
+      "seed": 23,
+      "prompt": "cartoon mascot of a grey rock with angry eyebrows and black sunglasses raising a fist",
+      "todo": "Rendu IA gratuit pas assez bon : à refaire (déposer une image dans art/raw/<id>.png, ou changer seed/prompt puis supprimer art/raw/<id>.gen.jpg)",
+      "skip": true
+    },
+    {
+      "id": "sym-P",
+      "kind": "icon",
+      "height": 48,
+      "seed": 23,
+      "prompt": "cartoon mascot of a white paper sheet with a smug face and tiny arms crossed",
+      "todo": "Rendu IA gratuit pas assez bon : à refaire (déposer une image dans art/raw/<id>.png, ou changer seed/prompt puis supprimer art/raw/<id>.gen.jpg)",
+      "skip": true
+    },
+    {
+      "id": "sym-S",
+      "kind": "icon",
+      "height": 48,
+      "seed": 23,
+      "prompt": "cartoon mascot of a pink pair of scissors with big googly eyes, blades open like a shouting mouth",
+      "todo": "Rendu IA gratuit pas assez bon : à refaire (déposer une image dans art/raw/<id>.png, ou changer seed/prompt puis supprimer art/raw/<id>.gen.jpg)",
+      "skip": true
+    },
+    {
+      "id": "ico-energy",
+      "kind": "icon",
+      "height": 20,
+      "seed": 23,
+      "prompt": "a single yellow lightning bolt shape, simple video game energy icon",
+      "todo": "Rendu IA gratuit pas assez bon : à refaire (déposer une image dans art/raw/<id>.png, ou changer seed/prompt puis supprimer art/raw/<id>.gen.jpg)",
+      "skip": true
+    },
+    {
+      "id": "ico-heart",
+      "kind": "icon",
+      "height": 20,
+      "seed": 23,
+      "prompt": "a single red heart shape, simple video game health icon"
+    },
+    {
+      "id": "card-back",
+      "kind": "card",
+      "seed": 11,
+      "prompt": "ornate collectible card back pattern, a pink and purple swirl with a cool sunglasses emblem in the center, symmetrical"
+    },
+    {
+      "id": "arena",
+      "kind": "background",
+      "seed": 23,
+      "prompt": "side-view fighting game stage background, empty goofy neighborhood street arena at sunset, colorful bleachers in the distance, wide empty stone floor in the lower third, no people, no characters, no text, no signs",
+      "todo": "Décor généré trop chargé (grand panneau au milieu du terrain) : à refaire",
+      "skip": true
+    },
+    {
+      "id": "test-golem",
+      "kind": "test",
+      "styleKey": "illus",
+      "size": [
+        768,
+        1024
+      ],
+      "seed": 5,
+      "prompt": "a small grumpy rock golem with huge muscular stone arms and cool sunglasses, flexing proudly, sparkles of dust"
+    },
+    {
+      "id": "test-druide",
+      "kind": "test",
+      "styleKey": "illus",
+      "size": [
+        768,
+        1024
+      ],
+      "seed": 5,
+      "prompt": "a laid-back sloth druid wearing sunglasses and a leafy green poncho, a tiny potted plant growing on his head, holding a wooden staff with a glowing flower"
+    },
+    {
+      "id": "test-sentinelle",
+      "kind": "test",
+      "styleKey": "illus",
+      "size": [
+        768,
+        1024
+      ],
+      "seed": 5,
+      "prompt": "a chubby pigeon security guard in a blue uniform and cap holding a small round shield, very serious face"
+    },
+    {
+      "id": "test-menu",
+      "kind": "test",
+      "styleKey": "illusScene",
+      "size": [
+        1344,
+        768
+      ],
+      "seed": 5,
+      "prompt": "a lively night market arena plaza in a whimsical town, colorful string lights, glowing paper lanterns, a big round stone duel arena in the middle, purple and orange sunset sky"
+    }
+  ],
+  "styles": {
+    "illus": "high quality hi-bit pixel art illustration, very detailed, clean crisp pixels, bright vibrant saturated colors, warm golden lighting with glowing neon rim light, soft bloom, rich shading, cheerful whimsical offbeat fantasy world, collectible card game character art, centered composition, no text, no border, no watermark",
+    "illusScene": "high quality hi-bit pixel art illustration, very detailed, clean crisp pixels, bright vibrant saturated colors, warm golden hour lighting, glowing lanterns and neon accents, soft bloom, whimsical offbeat fantasy town, game menu background, no characters in front, no text, no watermark"
+  }
+}

@@ -1,21 +1,19 @@
 // Fond animé en WebGL : tourbillon façon tapis de jeu, en aplats pixelisés + teinte qui vire au rouge en mort subite.
 const VERT = `attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
+// Nuit violette : ciel noir, poussière d'étoiles qui scintille, halo violet au centre (rouge en mort subite).
 const FRAG = `precision mediump float;
 uniform vec2 r;uniform float t;uniform float heat;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 void main(){
   vec2 uv=(gl_FragCoord.xy-.5*r)/r.y;
-  float d=length(uv);
-  float a=atan(uv.y,uv.x)+t*.06+ .9/(d+.35);
-  vec2 q=vec2(cos(a),sin(a))*d*3.;
-  for(int i=0;i<4;i++){q+=.55*vec2(sin(q.y*1.3+t*.25),cos(q.x*1.1-t*.2));}
-  float v=.5+.5*sin(q.x+q.y);
-  v=floor(v*7.)/7.; // aplats posterisés : look pixel art, pas de dégradé
-  vec3 cool=mix(vec3(.10,.05,.20),vec3(.04,.30,.36),smoothstep(.15,.55,v));
-  cool=mix(cool,vec3(.55,.10,.32),smoothstep(.6,.95,v));
-  vec3 hot=mix(vec3(.20,.03,.06),vec3(.62,.10,.08),smoothstep(.15,.55,v));
-  hot=mix(hot,vec3(.85,.45,.08),smoothstep(.6,.95,v));
-  vec3 col=mix(cool,hot,heat);
-  col*=1.-.6*floor(smoothstep(.45,1.3,d)*4.)/4.;
+  vec3 glowC=mix(vec3(.42,.22,.95),vec3(.95,.18,.28),heat);
+  float d=length(uv*vec2(.8,1.1)-vec2(0.,.05));
+  vec3 col=vec3(.012,.008,.03);
+  col+=glowC*.22*exp(-d*d*3.5);
+  col+=glowC*.08*exp(-abs(uv.x)*7.)*smoothstep(-.6,.5,uv.y);
+  vec2 g=floor(gl_FragCoord.xy);
+  float s=h(g);
+  if(s>.985){float tw=.5+.5*sin(t*(1.5+s*3.)+s*40.);col+=vec3(.75,.7,1.)*tw*(s-.985)*45.;}
   gl_FragColor=vec4(col,1.);
 }`;
 
@@ -48,7 +46,7 @@ export function startBackground(canvas: HTMLCanvasElement) {
   const uT = gl.getUniformLocation(prog, 't');
   const uH = gl.getUniformLocation(prog, 'heat');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const PIX = 6; // rendu basse résolution, étiré en pixelated : look arcade
+  const PIX = 3; // basse résolution étirée sans flou : étoiles en gros pixels
 
   const resize = () => {
     canvas.width = Math.ceil(innerWidth / PIX);
