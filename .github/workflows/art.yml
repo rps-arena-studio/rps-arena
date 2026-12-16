@@ -1,12 +1,13 @@
 name: Graphismes (génération IA)
 
-# Génère les sprites manquants listés dans art/sprites.json (API gratuite Pollinations)
-# et les convertit en pixel art. Ne modifie pas la branche : le résultat est un paquet
-# « sprites » à télécharger depuis l'onglet Actions, à relire puis à committer.
+# Génère les sprites manquants listés dans art/sprites.json (API gratuite Pollinations),
+# les convertit en pixel art et les ajoute à la branche (jamais sur main) : on les voit
+# dans la Pull Request avant de fusionner. Se lance quand art/ change, ou à la main depuis
+# l'onglet Actions (avec, au choix, des identifiants à régénérer).
 on:
   push:
     branches-ignore: [main]
-    paths: ['art/**', 'scripts/art/**']
+    paths: ['art/**', 'scripts/art/**', '.github/workflows/art.yml']
   workflow_dispatch:
     inputs:
       ids:
@@ -15,10 +16,15 @@ on:
         default: ''
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: art-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   generate:
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -39,3 +45,12 @@ jobs:
           path: |
             art/raw/*.gen.*
             src/assets/sprites/*.png
+      - name: Ajouter les images à la branche
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add art/raw src/assets/sprites
+          git diff --cached --quiet && echo "Rien de nouveau" && exit 0
+          git commit -m "Graphismes : sprites générés par IA"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
