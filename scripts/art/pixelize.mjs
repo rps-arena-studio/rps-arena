@@ -57,26 +57,36 @@ export async function pixelize(input, output, height, { keepBg = false, width, c
 }
 
 /** Retire le fond uni (blanc, noir, magenta…) en partant des bords de l'image. */
+const STEP = Number(process.env.BG_STEP ?? 6);
 function removeBackground(a, W, H) {
   let transparentEdge = 0;
   for (let x = 0; x < W; x++) if (a[x * 4 + 3] < 128) transparentEdge++;
   if (transparentEdge > W * 0.8) return; // l'image a déjà un fond transparent
-  const ref = [a[0], a[1], a[2]];
+  // Couleur de fond = moyenne des bords. Le remplissage suit les dégradés doux (vignette, halo)
+  // de proche en proche, et s'arrête sur les contours nets du personnage.
+  const ref = [0, 0, 0];
+  let nb = 0;
+  for (let x = 0; x < W; x += 4) for (const y of [0, H - 1]) { const i = (y * W + x) * 4; ref[0] += a[i]; ref[1] += a[i + 1]; ref[2] += a[i + 2]; nb++; }
+  for (let y = 0; y < H; y += 4) for (const x of [0, W - 1]) { const i = (y * W + x) * 4; ref[0] += a[i]; ref[1] += a[i + 1]; ref[2] += a[i + 2]; nb++; }
+  ref[0] /= nb; ref[1] /= nb; ref[2] /= nb;
+  const dist = (i, j) => Math.abs(a[i] - a[j]) + Math.abs(a[i + 1] - a[j + 1]) + Math.abs(a[i + 2] - a[j + 2]);
   const near = i => Math.abs(a[i] - ref[0]) + Math.abs(a[i + 1] - ref[1]) + Math.abs(a[i + 2] - ref[2]) < 60;
+  const farOk = i => Math.abs(a[i] - ref[0]) + Math.abs(a[i + 1] - ref[1]) + Math.abs(a[i + 2] - ref[2]) < 200;
   const seen = new Uint8Array(W * H);
   const stack = [];
-  for (let x = 0; x < W; x++) stack.push(x, (H - 1) * W + x);
-  for (let y = 0; y < H; y++) stack.push(y * W, y * W + W - 1);
+  for (let x = 0; x < W; x++) stack.push(x, -1, (H - 1) * W + x, -1);
+  for (let y = 0; y < H; y++) stack.push(y * W, -1, y * W + W - 1, -1);
   while (stack.length) {
-    const p = stack.pop();
+    const from = stack.pop(), p = stack.pop();
     if (seen[p]) continue;
+    const ok = near(p * 4) || (from >= 0 && dist(p * 4, from * 4) < STEP && farOk(p * 4));
+    if (!ok) continue;
     seen[p] = 1;
-    if (!near(p * 4)) continue;
-    a[p * 4 + 3] = 0;
     const x = p % W, y = (p / W) | 0;
-    if (x > 0) stack.push(p - 1); if (x < W - 1) stack.push(p + 1);
-    if (y > 0) stack.push(p - W); if (y < H - 1) stack.push(p + W);
+    if (x > 0) stack.push(p - 1, p); if (x < W - 1) stack.push(p + 1, p);
+    if (y > 0) stack.push(p - W, p); if (y < H - 1) stack.push(p + W, p);
   }
+  for (let p = 0; p < W * H; p++) if (seen[p]) a[p * 4 + 3] = 0;
   // Fond magenta (prompt des générations) : on retire aussi les restes enfermés à l'intérieur.
   if (ref[0] > 200 && ref[1] < 80 && ref[2] > 200) for (let i = 0; i < a.length; i += 4) if (near(i)) a[i + 3] = 0;
 }

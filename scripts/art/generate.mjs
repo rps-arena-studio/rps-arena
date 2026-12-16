@@ -40,7 +40,7 @@ async function fetchImage(s) {
 
 let made = 0;
 for (const s of man.sprites) {
-  if (only.length && !only.includes(s.id)) continue;
+  if (only.length ? !only.includes(s.id) : s.skip) continue; // skip : visuel mis de côté (voir son champ todo)
   const out = `${root}src/assets/sprites/${s.id}.png`;
   let raw = rawOf(s.id);
   const manual = raw && !raw.startsWith(`${s.id}.gen.`);

@@ -28,7 +28,9 @@
       "kind": "unit",
       "height": 56,
       "seed": 23,
-      "prompt": "a small angry grey boulder creature with huge muscular arms, tiny legs and black sunglasses, cartoon mascot"
+      "prompt": "a small angry grey boulder creature with huge muscular arms, tiny legs and black sunglasses, cartoon mascot",
+      "todo": "Rendu IA gratuit pas assez bon : à refaire (déposer une image dans art/raw/<id>.png, ou changer seed/prompt puis supprimer art/raw/<id>.gen.jpg)",
+      "skip": true
     },
     {
       "id": "dryade",
@@ -49,7 +51,9 @@
       "kind": "unit",
       "height": 58,
       "seed": 11,
-      "prompt": "chubby pigeon security guard wearing a guard cap and holding a tiny round shield, very serious face"
+      "prompt": "chubby pigeon security guard wearing a guard cap and holding a tiny round shield, very serious face",
+      "todo": "Rendu IA gratuit pas assez bon : à refaire (déposer une image dans art/raw/<id>.png, ou changer seed/prompt puis supprimer art/raw/<id>.gen.jpg)",
+      "skip": true
     },
     {
       "id": "eclair",
@@ -116,28 +120,36 @@
       "kind": "icon",
       "height": 48,
       "seed": 23,
-      "prompt": "cartoon mascot of a grey rock with angry eyebrows and black sunglasses raising a fist"
+      "prompt": "cartoon mascot of a grey rock with angry eyebrows and black sunglasses raising a fist",
+      "todo": "Rendu IA gratuit pas assez bon : à refaire (déposer une image dans art/raw/<id>.png, ou changer seed/prompt puis supprimer art/raw/<id>.gen.jpg)",
+      "skip": true
     },
     {
       "id": "sym-P",
       "kind": "icon",
       "height": 48,
       "seed": 23,
-      "prompt": "cartoon mascot of a white paper sheet with a smug face and tiny arms crossed"
+      "prompt": "cartoon mascot of a white paper sheet with a smug face and tiny arms crossed",
+      "todo": "Rendu IA gratuit pas assez bon : à refaire (déposer une image dans art/raw/<id>.png, ou changer seed/prompt puis supprimer art/raw/<id>.gen.jpg)",
+      "skip": true
     },
     {
       "id": "sym-S",
       "kind": "icon",
       "height": 48,
       "seed": 23,
-      "prompt": "cartoon mascot of a pink pair of scissors with big googly eyes, blades open like a shouting mouth"
+      "prompt": "cartoon mascot of a pink pair of scissors with big googly eyes, blades open like a shouting mouth",
+      "todo": "Rendu IA gratuit pas assez bon : à refaire (déposer une image dans art/raw/<id>.png, ou changer seed/prompt puis supprimer art/raw/<id>.gen.jpg)",
+      "skip": true
     },
     {
       "id": "ico-energy",
       "kind": "icon",
       "height": 20,
       "seed": 23,
-      "prompt": "a single yellow lightning bolt shape, simple video game energy icon"
+      "prompt": "a single yellow lightning bolt shape, simple video game energy icon",
+      "todo": "Rendu IA gratuit pas assez bon : à refaire (déposer une image dans art/raw/<id>.png, ou changer seed/prompt puis supprimer art/raw/<id>.gen.jpg)",
+      "skip": true
     },
     {
       "id": "ico-heart",
@@ -156,7 +168,9 @@
       "id": "arena",
       "kind": "background",
       "seed": 23,
-      "prompt": "side-view fighting game stage background, empty goofy neighborhood street arena at sunset, colorful bleachers in the distance, wide empty stone floor in the lower third, no people, no characters, no text, no signs"
+      "prompt": "side-view fighting game stage background, empty goofy neighborhood street arena at sunset, colorful bleachers in the distance, wide empty stone floor in the lower third, no people, no characters, no text, no signs",
+      "todo": "Décor généré trop chargé (grand panneau au milieu du terrain) : à refaire",
+      "skip": true
     }
   ]
 }
