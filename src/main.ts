@@ -1,6 +1,7 @@
 import './style.css';
 import './shop.css';
 import './combat.css';
+import './theme.css';
 import type { Difficulty } from './engine/ai';
 import { deckProblems } from './engine/engine';
 import { CARDS, HEROES } from './engine/data';

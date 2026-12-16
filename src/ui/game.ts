@@ -11,6 +11,7 @@ import { CARD_ICON, HERO_ICON, ICON_BOLT, ICON_HEART, ICON_SOUND_ON, SYM_ICON } 
 import { Coach, type TutoCtx, type TutoScript } from './tutorial';
 import { cardName, cardText, diffName, fromEngine, hero as heroTxt, keywords, symName, t } from '../i18n';
 import type { OnlineLink } from '../net/match';
+import { cardLore } from '../i18n/lore';
 import type { UiKey } from '../i18n/fr';
 import { heroPic } from './cosmetics';
 import { LOOK, SPRITES, hasSprite, spriteHTML } from './sprites';
@@ -74,7 +75,7 @@ export function cardHTML(id: string, extra = '', attrs = '') {
   return `<div class="card tilt k-${d.kind} ${sym ? 'sym-' + sym : ''} ${tint} ${hasSprite(id) ? 'has-art' : ''} ${extra}" ${attrs}>
     <div class="face"><div class="cost" title="${t('g.energy')}">${boltArt()}<b>${d.cost}</b></div>
     <div class="art">${art}</div>
-    <div class="cname">${esc(cardName(id))}</div>
+    <div class="cname">${esc(cardName(id))}<small class="clore">${esc(cardLore(id))}</small></div>
     <div class="ctext">${kwText(cardText(id))}</div>
     <div class="ctag">${kind}</div>${d.unit ? `<div class="chp">${heartArt()}<b>${d.unit.hp}</b></div>` : ''}</div></div>`;
 }

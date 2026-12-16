@@ -58,94 +58,97 @@
 .actor .shadow { position: absolute; left: 50%; bottom: -10px; width: calc(var(--h) * .62); height: 22px; translate: -50% 0; border-radius: 50%;
   background: radial-gradient(#000a, #0000 70%); }
 .actor .body { transform-origin: 50% 100%; }
-.actor .idle { transform-origin: 50% 100%; animation: breathe calc(var(--br) / 2) steps(2, jump-none) var(--d) infinite alternate; }
-.actor.floaty .idle { animation: breathe calc(var(--br) / 2) steps(2, jump-none) var(--d) infinite alternate, hover 1.2s steps(4, jump-none) var(--d) infinite alternate; }
-.actor.floaty .shadow { animation: shadowPulse 1.2s steps(4, jump-none) var(--d) infinite alternate; }
+.actor .idle { transform-origin: 50% 100%; animation: breathe var(--br) ease-in-out var(--d) infinite alternate; }
+.actor.floaty .idle { animation: breathe var(--br) ease-in-out var(--d) infinite alternate, hover 1.9s ease-in-out var(--d) infinite alternate; }
+.actor.floaty .shadow { animation: shadowPulse 1.9s ease-in-out var(--d) infinite alternate; }
 .actor .spr { display: block; height: var(--h); width: auto; max-width: none; image-rendering: pixelated;
   filter: drop-shadow(0 0 0 #0000); }
 .actor .spr.svg { width: calc(var(--h) * .8); }
 .actor.foe .spr { transform: scaleX(-1); }
 
-@keyframes breathe { from { scale: 1 1; translate: 0 0; } to { scale: 1.03 .96; translate: 0 2px; } }
-@keyframes hover { from { translate: 0 0; } to { translate: 0 -12px; } }
+@keyframes breathe { from { scale: 1 1; } to { scale: .985 1.025; } }
+@keyframes hover { from { translate: 0 0; } to { translate: 0 -14px; } }
 @keyframes shadowPulse { from { scale: 1; opacity: 1; } to { scale: .8; opacity: .6; } }
 
-/* Les actions sont courtes et franches (arcade) : chacune a sa propre silhouette de mouvement. */
-/* Attaque : recul éclair, ruée avec traînée, arrêt sur image à l'impact, retour. */
-.actor.atk .body { animation: atk .34s cubic-bezier(.2, .8, .3, 1); }
-.actor.atk .spr { animation: trail .34s steps(1); }
+/* Toutes les animations sont fluides (60 images/s) : courbes d'accélération, écrasement-étirement,
+   jamais d'effet « image par image ». Chaque action a sa propre silhouette de mouvement. */
+.actor .body, .actor .spr { will-change: transform, filter; }
+/* Attaque : on se ramasse, ruée avec traînée lumineuse, impact, retour en souplesse. */
+.actor.atk .body { animation: atk .46s cubic-bezier(.25, .1, .25, 1); }
+.actor.atk .spr { animation: trail .46s ease-out; }
 @keyframes atk {
-  0% { transform: none; }
-  12% { transform: translateX(calc(var(--dir) * -26px)) scale(.9, 1.08); }
-  36% { transform: translateX(calc(var(--dir) * 150px)) scale(1.18, .86); }
-  58% { transform: translateX(calc(var(--dir) * 150px)) scale(1.18, .86); }
+  0% { transform: none; animation-timing-function: cubic-bezier(.3, 0, .5, 1); }
+  18% { transform: translateX(calc(var(--dir) * -22px)) scale(.92, 1.08); animation-timing-function: cubic-bezier(.6, 0, .9, .4); }
+  38% { transform: translateX(calc(var(--dir) * 150px)) scale(1.16, .88); animation-timing-function: ease-out; }
+  50% { transform: translateX(calc(var(--dir) * 138px)) scale(.96, 1.04); animation-timing-function: cubic-bezier(.3, 0, .2, 1); }
   100% { transform: none; }
 }
-@keyframes trail { 12% { filter: drop-shadow(calc(var(--dir) * -24px) 0 0 #ffffff55) drop-shadow(calc(var(--dir) * -48px) 0 0 #ffffff22); } 58% { filter: none; } }
-/* Sort : saut sur place, anneau d'énergie au sol, éclat coloré. */
-.actor.cast .body { animation: cast .3s cubic-bezier(.2, .9, .3, 1); }
-.actor.cast .spr { animation: glow .3s steps(3); }
-.actor.cast .shadow, .actor.ult .shadow { animation: ring .4s ease-out; }
+@keyframes trail { 0%, 22% { filter: none; } 36% { filter: drop-shadow(calc(var(--dir) * -30px) 0 2px #a77bff88) drop-shadow(calc(var(--dir) * -60px) 0 4px #a77bff33); } 60%, 100% { filter: none; } }
+/* Sort : on prend appui, on s'élève dans une aura violette, on retombe. */
+.actor.cast .body { animation: cast .5s cubic-bezier(.3, .7, .4, 1); }
+.actor.cast .spr { animation: glow .5s ease-out; }
+.actor.cast .shadow, .actor.ult .shadow { animation: ring .55s ease-out; }
 @keyframes cast {
   0% { transform: none; }
-  30% { transform: translateY(-34px) scale(.9, 1.12); }
-  60% { transform: translateY(0) scale(1.14, .88); }
+  15% { transform: scale(1.08, .92); }
+  45% { transform: translateY(-30px) scale(.95, 1.06); }
+  75% { transform: translateY(-4px) scale(1.04, .97); }
   100% { transform: none; }
 }
-@keyframes glow { 0%, 100% { filter: none; } 33% { filter: drop-shadow(0 0 0 #c86bff) brightness(1.8) saturate(1.6); } }
-@keyframes ring { 0% { box-shadow: 0 0 0 0 #c86bffcc; } 100% { box-shadow: 0 0 0 40px #c86bff00; } }
-/* Ultime : on grossit d'un coup, éclair doré, l'écran s'assombrit. */
-.actor.ult .body { animation: ult .7s cubic-bezier(.2, .9, .3, 1); }
-.actor.ult .spr { animation: ultGlow .7s steps(6); }
-@keyframes ult { 0% { transform: none; } 20% { transform: scale(1.35) translateY(-20px); } 70% { transform: scale(1.3) translateY(-20px); } 100% { transform: none; } }
-@keyframes ultGlow { 0%, 100% { filter: none; } 20%, 60% { filter: drop-shadow(0 0 0 #ffd166) brightness(2) sepia(.6); } }
-.combat.ultdim::after { content: ''; position: absolute; inset: 0; z-index: 640; background: #000; animation: dim .7s ease-out forwards; pointer-events: none; }
-@keyframes dim { 0% { opacity: 0; } 20%, 70% { opacity: .55; } 100% { opacity: 0; } }
-/* Coup reçu : flash blanc, gros recul, tremblement, rouge. */
-.actor.hurt .body { animation: hurt .3s steps(6); }
-.actor.hurt .spr { animation: flash .3s steps(1); }
+@keyframes glow { 0%, 100% { filter: none; } 45% { filter: drop-shadow(0 0 14px #a77bff) drop-shadow(0 0 4px #fff) brightness(1.25); } }
+@keyframes ring { 0% { box-shadow: 0 0 0 0 #a77bffcc; } 100% { box-shadow: 0 0 0 46px #a77bff00; } }
+/* Ultime : on grandit lentement puis tout explose, l'écran s'assombrit. */
+.actor.ult .body { animation: ult .8s cubic-bezier(.3, .7, .3, 1); }
+.actor.ult .spr { animation: ultGlow .8s ease-out; }
+@keyframes ult { 0% { transform: none; } 35% { transform: scale(1.28) translateY(-18px); } 60% { transform: scale(1.32) translateY(-20px); } 100% { transform: none; } }
+@keyframes ultGlow { 0%, 100% { filter: none; } 40%, 60% { filter: drop-shadow(0 0 22px #ff3b5c) drop-shadow(0 0 6px #fff) brightness(1.5); } }
+.combat.ultdim::after { content: ''; position: absolute; inset: 0; z-index: 640; background: radial-gradient(#0000 20%, #000); animation: dim .8s ease-out forwards; pointer-events: none; }
+@keyframes dim { 0% { opacity: 0; } 25%, 70% { opacity: .75; } 100% { opacity: 0; } }
+/* Coup reçu : choc blanc, recul amorti (ressort), rougeur qui s'estompe. */
+.actor.hurt .body { animation: hurt .5s cubic-bezier(.2, .8, .3, 1); }
+.actor.hurt .spr { animation: flash .5s ease-out; }
 @keyframes hurt {
-  0% { transform: translateX(calc(var(--dir) * -34px)) rotate(calc(var(--dir) * -6deg)); }
-  25% { transform: translateX(calc(var(--dir) * -20px)) rotate(calc(var(--dir) * 3deg)); }
-  50% { transform: translateX(calc(var(--dir) * -28px)); }
-  75% { transform: translateX(calc(var(--dir) * -8px)); }
+  0% { transform: none; }
+  10% { transform: translateX(calc(var(--dir) * -32px)) rotate(calc(var(--dir) * -5deg)) scale(1.06, .94); }
+  35% { transform: translateX(calc(var(--dir) * -14px)) rotate(calc(var(--dir) * 2deg)); }
+  60% { transform: translateX(calc(var(--dir) * -20px)) rotate(calc(var(--dir) * -1deg)); }
   100% { transform: none; }
 }
 @keyframes flash {
   0% { filter: brightness(0) invert(1); }
-  34% { filter: brightness(0) invert(1); }
-  35% { filter: sepia(1) saturate(8) hue-rotate(-50deg); }
+  12% { filter: brightness(0) invert(1); }
+  30% { filter: drop-shadow(0 0 10px #ff3b5c) sepia(1) saturate(5) hue-rotate(-50deg); }
   100% { filter: none; }
 }
-/* Soin : petit bond joyeux, vert. */
-.actor.heal .body { animation: hop .35s ease-out; }
-.actor.heal .spr { animation: healGlow .35s steps(3); }
-@keyframes hop { 40% { transform: translateY(-14px) scale(.95, 1.06); } }
-@keyframes healGlow { 0%, 100% { filter: none; } 33% { filter: drop-shadow(0 0 0 #41e08a) brightness(1.6) hue-rotate(60deg); } }
-/* Apparition : chute éclair, écrasement, rebond. */
-.actor.summon .body { animation: summon .34s cubic-bezier(.6, 0, .8, .5); }
+/* Soin : petit bond joyeux, lueur verte douce. */
+.actor.heal .body { animation: hop .5s cubic-bezier(.3, .7, .4, 1); }
+.actor.heal .spr { animation: healGlow .6s ease-out; }
+@keyframes hop { 0%, 100% { transform: none; } 40% { transform: translateY(-16px) scale(.96, 1.05); } 70% { transform: scale(1.03, .97); } }
+@keyframes healGlow { 0%, 100% { filter: none; } 40% { filter: drop-shadow(0 0 14px #41e08a) brightness(1.3); } }
+/* Apparition : chute, écrasement à l'atterrissage, rebond élastique. */
+.actor.summon .body { animation: summon .55s linear; }
 @keyframes summon {
-  0% { transform: translateY(-320px) scale(.7, 1.4); opacity: 0; }
-  50% { transform: translateY(0) scale(.8, 1.25); opacity: 1; }
-  65% { transform: scale(1.35, .7); }
-  82% { transform: scale(.92, 1.08); }
+  0% { transform: translateY(-320px) scale(.8, 1.3); opacity: 0; animation-timing-function: cubic-bezier(.5, 0, 1, .6); }
+  40% { transform: translateY(0) scale(.85, 1.2); opacity: 1; animation-timing-function: ease-out; }
+  55% { transform: scale(1.3, .72); animation-timing-function: ease-in-out; }
+  75% { transform: scale(.94, 1.07); animation-timing-function: ease-in-out; }
   100% { transform: none; }
 }
-/* Mort : flash, gonfle, éclate (les pixels partent dans les particules). */
-.actor.dying .body { animation: die .4s steps(8) forwards; }
-.actor.dying .spr { animation: dieFx .4s steps(8) forwards; }
-.actor.dying .shadow { animation: fadeOut .4s forwards; }
+/* Mort : choc, la créature se tord, s'élève en lumière et se dissout. */
+.actor.dying .body { animation: die .6s cubic-bezier(.4, 0, .6, 1) forwards; }
+.actor.dying .spr { animation: dieFx .6s ease-out forwards; }
+.actor.dying .shadow { animation: fadeOut .5s forwards; }
 @keyframes die {
   0% { transform: none; opacity: 1; }
-  30% { transform: scale(1.15, .9); }
-  60% { transform: scale(1.3, 1.25) translateY(-10px); opacity: 1; }
-  100% { transform: scale(.2, 1.6) translateY(-30px); opacity: 0; }
+  20% { transform: scale(1.12, .9); }
+  50% { transform: scale(.94, 1.12) translateY(-12px); opacity: 1; }
+  100% { transform: scale(.5, 1.5) translateY(-50px); opacity: 0; }
 }
-@keyframes dieFx { 0% { filter: brightness(0) invert(1); } 30% { filter: none; } 60%, 100% { filter: brightness(0) invert(1); } }
-.fighter.ko .actor.dying .body { animation: ko .6s steps(6) forwards; }
-@keyframes ko { 0% { transform: none; } 30% { transform: translateY(-20px) rotate(calc(var(--dir) * -10deg)); } 100% { transform: translate(calc(var(--dir) * -40px), 10px) rotate(calc(var(--dir) * -90deg)); opacity: .35; } }
-.fighter.low .actor .spr { animation: lowHp .5s steps(2) infinite; }
-@keyframes lowHp { 50% { filter: drop-shadow(0 0 0 #ff4d6d) brightness(1.3) sepia(.4) hue-rotate(-30deg); } }
+@keyframes dieFx { 0% { filter: brightness(0) invert(1); } 25% { filter: none; } 100% { filter: brightness(0) invert(1) drop-shadow(0 0 12px #a77bff); } }
+.fighter.ko .actor.dying .body { animation: ko .9s cubic-bezier(.4, 0, .3, 1) forwards; }
+@keyframes ko { 0% { transform: none; } 25% { transform: translateY(-24px) rotate(calc(var(--dir) * -8deg)); } 100% { transform: translate(calc(var(--dir) * -40px), 10px) rotate(calc(var(--dir) * -90deg)); opacity: .3; } }
+.fighter.low .actor .spr { animation: lowHp 1.2s ease-in-out infinite; }
+@keyframes lowHp { 50% { filter: drop-shadow(0 0 10px #ff3b5c); } }
 
 /* --------------------------------------------------------------- créatures */
 .combat .squad { position: absolute; inset: 0; pointer-events: none; }
@@ -168,16 +171,16 @@
 .combat #myUnits .unit.empty.over .rune { background: #ffd16666; border-style: solid; }
 .combat .unit.ghost { cursor: grab; }
 .combat .unit.ghost .actor { opacity: .6; filter: drop-shadow(0 0 6px var(--gold)); animation: none; }
-.combat .unit.ghost .actor .idle { animation: hover .5s steps(3) infinite alternate; }
+.combat .unit.ghost .actor .idle { animation: hover .5s ease-in-out infinite alternate; }
 .combat .unit .utag { position: absolute; left: 50%; bottom: -30px; translate: -50% 0; display: flex; align-items: center; gap: 2px; z-index: 2; }
 .combat .unit .utag .res { position: static; display: grid; place-items: center; width: 26px; height: 26px; padding: 3px; background: var(--ink); border: 0; }
-.combat .unit .utag .res.guard { background: #9aa7ff; color: var(--ink); font: 400 15px 'Jersey 10', sans-serif; }
+.combat .unit .utag .res.guard { background: #9aa7ff; color: var(--ink); font: 400 15px 'Pixelify Sans', sans-serif; }
 .combat .unit .utag .uhp { position: relative; width: 32px; height: 32px; display: grid; place-items: center; filter: drop-shadow(2px 2px 0 #000); }
 .combat .unit .utag .uhp .heart { position: absolute; inset: 0; width: 100%; height: 100%; }
-.combat .unit .utag .uhp b { position: relative; margin-top: -4px; font: 400 17px 'Jersey 10', sans-serif; color: #fff; text-shadow: 0 2px 0 var(--ink), 1px 0 0 var(--ink), -1px 0 0 var(--ink); }
+.combat .unit .utag .uhp b { position: relative; margin-top: -4px; font: 400 17px 'Pixelify Sans', sans-serif; color: #fff; text-shadow: 0 2px 0 var(--ink), 1px 0 0 var(--ink), -1px 0 0 var(--ink); }
 .combat .unit.hurt .utag .uhp b { color: var(--gold); }
 .combat .unit .utag .ueff { margin-left: 3px; padding: 2px 6px; background: #0b0716d9; border: 2px solid #ffffff22; white-space: nowrap;
-  font: 400 14px/1 'Jersey 10', sans-serif; color: #fff; }
+  font: 400 14px/1 'Pixelify Sans', sans-serif; color: #fff; }
 .combat .unit.sym-R .utag .ueff { border-color: var(--c-R); } .combat .unit.sym-P .utag .ueff { border-color: var(--c-P); } .combat .unit.sym-S .utag .ueff { border-color: var(--c-S); }
 .combat .unit .reticle { inset: 0 10px -8px; }
 .combat .unit.targeted .actor .spr { filter: drop-shadow(0 0 6px #ff4d6d); }
@@ -200,9 +203,9 @@
 .combat .hud .hname b { font-weight: 400; }
 .combat .hud .hname em { opacity: .7; }
 .combat .hud .hp { height: 22px; border: 3px solid var(--ink); background: #1a0f24; box-shadow: 3px 3px 0 #000a; }
-.combat .hud .hp i { transition: width .18s steps(4); }
+.combat .hud .hp i { transition: width .18s ease-in-out; }
 .combat .hud.foe .hp i { left: auto; right: 0; }
-.combat .hud .hp span { position: absolute; inset: 0; padding: 0 8px; display: flex; align-items: center; font: 400 20px/1 'Jersey 10', sans-serif; }
+.combat .hud .hp span { position: absolute; inset: 0; padding: 0 8px; display: flex; align-items: center; font: 400 20px/1 'Pixelify Sans', sans-serif; }
 .combat .hud.foe .hp span { justify-content: flex-end; }
 .combat .hud .hrow { display: flex; align-items: center; gap: 8px; height: 22px; }
 .combat .hud.foe .hrow { flex-direction: row-reverse; }
@@ -219,12 +222,12 @@
 .combat .hud .ultbar { flex: none; width: 50px; height: 50px; border-radius: 50% !important; border: 3px solid var(--ink); padding: 0; overflow: hidden; text-align: center;
   background: conic-gradient(#8a5cff var(--u), #1a0f24 0); box-shadow: 3px 3px 0 #000a; }
 .combat .hud .ultbar span { position: absolute; inset: 5px; border-radius: 50%; display: grid; place-items: center; background: #1a0f24; padding: 0;
-  font: 400 15px/1 'Jersey 10', sans-serif; color: #fff; text-shadow: none; }
+  font: 400 15px/1 'Pixelify Sans', sans-serif; color: #fff; text-shadow: none; }
 .combat .hud .ultbar.ready { background: conic-gradient(var(--gold) 100%, #0000 0); }
 .combat .hud .ultbar.ready span { background: #ff8a2a; color: var(--ink); font-size: 18px; }
-.combat .hud .ultbar.ready.mine { animation: pulse .35s steps(2) infinite alternate; }
+.combat .hud .ultbar.ready.mine { animation: pulse .9s ease-in-out infinite alternate; }
 .combat .hud .ultbar.armed span { background: var(--gold); }
-.combat .hud.low .hp { animation: pulse .3s steps(2) infinite alternate; }
+.combat .hud.low .hp { animation: pulse .9s ease-in-out infinite alternate; }
 
 /* Chrono au centre : un gros chiffre (secondes pour choisir) et une fine barre. */
 .combat .side-r { left: 640px; top: 6px; width: 200px; height: auto; translate: -50% 0; z-index: 31; align-items: center; gap: 2px; }
@@ -260,7 +263,7 @@
 .combat.drag-card .playzone { display: grid; width: 92px; height: 128px; background: #0b071680; }
 .combat .vs { font-size: 30px; color: var(--gold); }
 .combat .banner { z-index: 10; }
-.combat .slot.waiting .back { animation: bob .3s steps(2) infinite alternate; }
+.combat .slot.waiting .back { animation: bob .9s ease-in-out infinite alternate; }
 
 /* --------------------------------------------------------------- bas de l'écran
    À gauche : les trois symboles (le cœur du jeu), en grand. Au centre : la main. À droite : les pioches. */
@@ -272,7 +275,7 @@
 .combat .symcard kbd { font-size: 12px; }
 .combat .symcard:hover .face { translate: 0 -6px; }
 .combat .symcard.picked .face { translate: 0 -14px; scale: 1.06; }
-.combat.deciding:not(:has(.symcard.picked)) .symcard .face { animation: nudge .5s steps(2) infinite alternate; }
+.combat.deciding:not(:has(.symcard.picked)) .symcard .face { animation: nudge 1.1s ease-in-out infinite alternate; }
 @keyframes nudge { to { translate: 0 -5px; } }
 
 .combat .decks { left: auto; right: 14px; top: auto; bottom: 12px; width: auto; gap: 8px; z-index: 700; opacity: .8; }
@@ -283,9 +286,9 @@
 
 /* Consigne du moment, juste au-dessus de la main. */
 .combat .hint { position: absolute; left: 18px; bottom: 140px; z-index: 790; white-space: nowrap; pointer-events: none;
-  font: 400 18px/1 'Jersey 10', sans-serif; color: #fff; padding: 5px 12px; background: #0b0716cc; border: 2px solid #ffffff22; text-shadow: 2px 2px 0 var(--ink); }
+  font: 400 18px/1 'Pixelify Sans', sans-serif; color: #fff; padding: 5px 12px; background: #0b0716cc; border: 2px solid #ffffff22; text-shadow: 2px 2px 0 var(--ink); }
 .combat .hint:empty, .combat:not(.deciding) .hint { display: none; }
-.combat .hint.urgent { color: var(--gold); animation: pulse .4s steps(2) infinite alternate; }
+.combat .hint.urgent { color: var(--gold); animation: pulse 1s ease-in-out infinite alternate; }
 
 /* Main en éventail, à moitié sortie de l'écran ; la carte survolée se lève, grossit et montre son texte. */
 .combat .hand { left: 760px; top: 600px; width: 0; height: 0; z-index: 800; }
