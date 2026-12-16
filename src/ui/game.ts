@@ -13,7 +13,7 @@ import { cardName, cardText, diffName, fromEngine, hero as heroTxt, keywords, sy
 import type { OnlineLink } from '../net/match';
 import type { UiKey } from '../i18n/fr';
 import { heroPic } from './cosmetics';
-import { LOOK, hasSprite, spriteHTML } from './sprites';
+import { LOOK, SPRITES, hasSprite, spriteHTML } from './sprites';
 import { FRAMES } from './profile';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel)!;
@@ -141,6 +141,7 @@ export class GameView {
   ) {
     stage.innerHTML = this.layout();
     stage.classList.add('combat');
+    if (SPRITES['card-back']) stage.style.setProperty('--card-back', `url("${SPRITES['card-back']}")`);
     this.fx = new Fx($<HTMLCanvasElement>('#fx', stage), stage);
     this.bind();
     if (tuto) {
@@ -384,6 +385,7 @@ export class GameView {
 
   destroy() {
     this.stage.classList.remove('combat');
+    this.stage.style.removeProperty('--card-back');
     this.coach?.destroy();
     cancelAnimationFrame(this.raf);
     removeEventListener('keydown', this.keyHandler);

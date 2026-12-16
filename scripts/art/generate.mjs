@@ -53,6 +53,7 @@ for (const s of man.sprites) {
     raw = `${s.id}.gen.jpg`;
   } else if (existsSync(out) && statSync(out).mtimeMs >= statSync(`${root}art/raw/${raw}`).mtimeMs && !only.includes(s.id)) continue;
   const opts = s.kind === 'card' ? { keepBg: true, width: 72, h: 96 } : s.kind === 'background' ? { keepBg: true, width: 320, h: 180 } : { h: s.height };
+  if (raw.includes('.gen.')) opts.cropBottom = 0.06; // logo Pollinations en bas à droite
   const r = await pixelize(`${root}art/raw/${raw}`, out, opts.h, opts);
   console.log(`  ${s.id} → ${r.width}x${r.height}`);
   made++;

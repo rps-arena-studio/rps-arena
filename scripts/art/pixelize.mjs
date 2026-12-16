@@ -5,8 +5,12 @@ import sharp from 'sharp';
 
 const OUTLINE = [20, 16, 31];
 
-export async function pixelize(input, output, height, { keepBg = false, width } = {}) {
-  const { data, info } = await sharp(input).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+export async function pixelize(input, output, height, { keepBg = false, width, cropBottom = 0 } = {}) {
+  // cropBottom : part du bas de l'image à ignorer (logo du générateur gratuit dans le coin).
+  const meta = await sharp(input).metadata();
+  const cut = Math.round(meta.height * cropBottom);
+  const { data, info } = await sharp(input).extract({ left: 0, top: 0, width: meta.width, height: meta.height - cut })
+    .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const W = info.width, H = info.height;
   const a = new Uint8ClampedArray(data);
   if (!keepBg) removeBackground(a, W, H);

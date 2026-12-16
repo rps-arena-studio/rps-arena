@@ -316,3 +316,6 @@
 .vs-pic.spr { border: 0; background: none; border-radius: 0; padding: 0; box-shadow: none; display: grid; place-items: end center; }
 .vs-pic.spr img { height: 100%; image-rendering: pixelated; filter: drop-shadow(6px 6px 0 #000a); }
 .vs-side.foe .vs-pic.spr img { transform: scaleX(-1); }
+
+/* Dos de carte illustré (symbole caché de l'adversaire, sa main). */
+.combat .slot .back, .combat .backs i { background: var(--card-back, none) center / cover, #3a1a52 !important; image-rendering: pixelated; opacity: 1; }
