@@ -12,7 +12,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "build:server": "vite build --config vite.server.config.ts",
-    "test:db": "bash scripts/test-db.sh"
+    "test:db": "bash scripts/test-db.sh",
+    "art": "node scripts/art/generate.mjs"
   },
   "devDependencies": {
     "sharp": "^0.35.6",

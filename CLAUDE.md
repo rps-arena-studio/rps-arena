@@ -21,7 +21,8 @@ Le jeu doit rester original : ne recopier aucun jeu existant (noms, visuels, car
 - `src/server/` : arbitre des parties en ligne, pur et testé (`match.ts` : calendrier, `advance`, masquage des infos secrètes ; `rating.ts` : Glicko-2 via `src/engine/glicko2.ts`). Empaqueté par `npm run build:server` dans `supabase/functions/match/core.js` (fichier généré, la CI vérifie qu'il est à jour).
 - `src/net/` : côté navigateur du jeu en ligne (compte, RPC, présence, `NetMatch`). Config publique dans `config.ts`.
 - `supabase/` : migrations SQL (tables, RLS, fonctions : file d'attente, amis, défis, envoi des choix, classement), tests SQL (`npm run test:db`), fonction serveur `match`. Projet Supabase `fsbfzituogfsbsxgagru`. Détails et règles d'entretien : `docs/online.md`.
-- `src/ui/` : rendu DOM + CSS 3D sur une scène fixe 1280x720 mise à l'échelle, fond WebGL (`background.ts`), particules (`fx.ts`), sons synthétisés (`audio.ts`), icônes SVG maison (`icons.ts`). Pas d'assets externes.
+- `src/ui/` : rendu DOM + CSS 3D sur une scène fixe 1280x720 mise à l'échelle, fond WebGL (`background.ts`), particules (`fx.ts`), sons synthétisés (`audio.ts`), icônes SVG maison (`icons.ts`, en secours).
+- Graphismes : sprites pixel art dans `src/assets/sprites/` (`sprites.ts`), fabriqués par `scripts/art/` à partir de `art/sprites.json` ; combat et animations par code dans `src/combat.css`. Voir `docs/graphismes.md`.
 - `src/main.ts` : menus, sélection du héros, écran de fin.
 - `tests/` : Vitest. `engine.test.ts` = règles ; `balance.test.ts` = rapport d'équilibrage par simulation bot contre bot.
 
@@ -36,6 +37,7 @@ npm test -- balance   # seulement le rapport d'équilibrage
 npm run test:db       # tests de la base (Postgres local)
 npm run build:server  # régénère core.js de la fonction serveur
 npm run build:single  # un seul fichier HTML jouable (dist-single/)
+npm run art           # génère / convertit les sprites manquants (art/sprites.json)
 ```
 
 ## Règles de travail

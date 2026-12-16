@@ -1,0 +1,268 @@
+/* ============================================================================
+   Combat en pixel art : scène de profil (toi à gauche, l'adversaire à droite),
+   créatures devant chaque héros, en profondeur (pseudo-3D), interface épurée.
+   Les sprites viennent de src/assets/sprites (voir docs/graphismes.md) ; toutes
+   les animations (respiration, attaque, sort, coup, mort…) sont faites ici, en CSS.
+   ========================================================================== */
+
+/* --------------------------------------------------------------- cartes full art
+   L'illustration remplit la carte ; le texte n'apparaît qu'au survol. */
+.card .face { padding: 0; overflow: hidden; }
+.card .art { position: absolute; inset: 0; height: auto; margin: 0; padding: 0; border: 0; background: none; }
+.card.k-unit .art { background: radial-gradient(ellipse 60% 22% at 50% 80%, #0006, #0000 70%), linear-gradient(#ffffff14, #0000 60%); }
+.card .art .px { image-rendering: pixelated; display: block; }
+.card .art .px.scene { width: 100%; height: 100%; object-fit: cover; }
+.card .art .px.creature { position: absolute; left: 50%; bottom: 16%; height: 66%; max-width: 92%; object-fit: contain; object-position: bottom; translate: -50% 0;
+  filter: drop-shadow(0 3px 0 #0009); }
+.card .art .px.svg { position: absolute; left: 18%; right: 18%; top: 16%; height: 46%; }
+.card .cname { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 16px 4px 5px; line-height: 1;
+  background: linear-gradient(#0000, #0b0716d9 45%); }
+.card .ctag { position: absolute; right: 3px; top: 3px; z-index: 2; padding: 1px 4px; background: #0b0716b3; color: #fff9; font-size: 9px; text-transform: uppercase; }
+.card .ctext { position: absolute; left: 5px; right: 5px; bottom: 26px; z-index: 4; opacity: 0; translate: 0 6px; transition: opacity .15s, translate .15s; pointer-events: none; }
+.card:hover .ctext, .card.show-text .ctext, .card.zoomed .ctext { opacity: 1; translate: 0 0; }
+.card.mini .ctext { display: none; }
+.card.f-full .art { padding: 0; margin: 0; filter: none; }
+
+/* --------------------------------------------------------------- décor */
+#stage.combat { overflow: clip; }
+.combat .scene { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  translate: calc(var(--px, 0) * -10px) calc(var(--py, 0) * -4px); scale: 1.03; }
+.combat .scene .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.combat .sky { position: absolute; inset: 0;
+  background: linear-gradient(#120b2e 0 12%, #1d1242 12% 24%, #2c1752 24% 34%, #4a1d5e 34% 42%, #7a2a64 42% 48%, #b5465f 48% 52%, #e2745a 52% 55%, #f5a65b 55% 58%, #120b2e 58%); }
+/* Deux rangées de collines en escalier, effet de profondeur. */
+.combat .hills { position: absolute; left: -40px; right: -40px; top: 250px; height: 180px;
+  background: linear-gradient(#3a1a52, #241238);
+  clip-path: polygon(0 60%, 6% 46%, 11% 52%, 18% 30%, 24% 40%, 31% 22%, 38% 38%, 45% 34%, 52% 48%, 60% 26%, 67% 36%, 74% 18%, 81% 34%, 88% 28%, 94% 44%, 100% 36%, 100% 100%, 0 100%); }
+.combat .hills::after { content: ''; position: absolute; inset: 40px -20px 0; background: #170c26;
+  clip-path: polygon(0 70%, 8% 50%, 15% 62%, 23% 40%, 33% 58%, 42% 44%, 50% 60%, 58% 38%, 67% 56%, 76% 42%, 86% 60%, 94% 46%, 100% 58%, 100% 100%, 0 100%); }
+/* Sol en perspective : dalles de pierre qui fuient vers l'horizon. */
+.combat .floor { position: absolute; left: -45%; right: -45%; top: 372px; height: 560px; transform-origin: 50% 0;
+  transform: perspective(260px) rotateX(58deg);
+  background: repeating-conic-gradient(#3b2d4f 0 25%, #33263f 0 50%) 0 0 / 64px 64px;
+  box-shadow: inset 0 0 0 2000px #0000; image-rendering: pixelated;
+  -webkit-mask: linear-gradient(#0000, #000 22%); mask: linear-gradient(#0000, #000 22%); }
+.combat .scene.painted .floor { opacity: 0; }
+.combat .haze { position: absolute; inset: 0; background: radial-gradient(ellipse 70% 60% at 50% 62%, #0000 50%, #0b0716b0), linear-gradient(#0000 80%, #0b0716cc); }
+
+/* --------------------------------------------------------------- personnages */
+.combat .field { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.combat .fighter { position: absolute; width: 250px; height: 280px; pointer-events: auto; }
+.combat .fighter.me { left: 50px; top: 235px; z-index: 515; }
+.combat .fighter.foe { right: 50px; top: 235px; z-index: 515; cursor: var(--cur-aim); }
+.combat .fighter .reticle { inset: 10px 20px -6px; }
+.combat .fighter.ko { pointer-events: none; }
+
+.actor { position: absolute; left: 50%; bottom: 0; --dir: 1; --k: 1; transform: translateX(-50%) scale(var(--k)); transform-origin: 50% 100%; }
+.actor.foe { --dir: -1; }
+.actor .shadow { position: absolute; left: 50%; bottom: -10px; width: calc(var(--h) * .62); height: 22px; translate: -50% 0; border-radius: 50%;
+  background: radial-gradient(#000a, #0000 70%); }
+.actor .body { transform-origin: 50% 100%; }
+.actor .idle { transform-origin: 50% 100%; animation: breathe var(--br) steps(6, jump-none) var(--d) infinite alternate; }
+.actor.floaty .idle { animation: breathe var(--br) steps(6, jump-none) var(--d) infinite alternate, hover 2.4s ease-in-out var(--d) infinite alternate; }
+.actor.floaty .shadow { animation: shadowPulse 2.4s ease-in-out var(--d) infinite alternate; }
+.actor .spr { display: block; height: var(--h); width: auto; max-width: none; image-rendering: pixelated;
+  filter: drop-shadow(0 0 0 #0000); }
+.actor .spr.svg { width: calc(var(--h) * .8); }
+.actor.foe .spr { transform: scaleX(-1); }
+
+@keyframes breathe { from { scale: 1 1; } to { scale: 1.012 .976; } }
+@keyframes hover { from { translate: 0 0; } to { translate: 0 -12px; } }
+@keyframes shadowPulse { from { scale: 1; opacity: 1; } to { scale: .8; opacity: .6; } }
+
+/* Attaque : prise d'élan, bond vers l'adversaire, retour. */
+.actor.atk .body { animation: atk .5s cubic-bezier(.3, .7, .4, 1); }
+@keyframes atk {
+  0% { transform: none; }
+  22% { transform: translateX(calc(var(--dir) * -18px)) scale(.94, 1.05); }
+  45% { transform: translateX(calc(var(--dir) * 110px)) scale(1.1, .92); }
+  62% { transform: translateX(calc(var(--dir) * 96px)) scale(1, 1); }
+  100% { transform: none; }
+}
+/* Sort : on se grandit, une lueur, on relâche. */
+.actor.cast .body { animation: cast .55s ease-out; }
+.actor.cast .spr { animation: glow .55s ease-out; }
+@keyframes cast {
+  0% { transform: none; }
+  30% { transform: translateY(-16px) scale(1.06, .96); }
+  55% { transform: translateY(-20px) scale(.97, 1.05); }
+  100% { transform: none; }
+}
+@keyframes glow { 0%, 100% { filter: drop-shadow(0 0 0 #0000); } 40% { filter: drop-shadow(0 0 10px #c86bff) drop-shadow(0 0 4px #fff) brightness(1.25); } }
+/* Ultime : plus grand, plus doré. */
+.actor.ult .body { animation: cast .75s ease-out; }
+.actor.ult .spr { animation: ultGlow .75s ease-out; }
+@keyframes ultGlow { 0%, 100% { filter: none; } 35% { filter: drop-shadow(0 0 16px #ffd166) drop-shadow(0 0 6px #fff) brightness(1.5); } }
+/* Coup reçu : flash blanc, recul, tremblement, teinte rouge qui s'estompe. */
+.actor.hurt .body { animation: hurt .42s steps(8); }
+.actor.hurt .spr { animation: flash .42s steps(1); }
+@keyframes hurt {
+  0% { transform: none; }
+  15% { transform: translateX(calc(var(--dir) * -26px)) skewX(calc(var(--dir) * 6deg)); }
+  35% { transform: translateX(calc(var(--dir) * -12px)); }
+  50% { transform: translateX(calc(var(--dir) * -20px)); }
+  100% { transform: none; }
+}
+@keyframes flash {
+  0% { filter: brightness(0) invert(1); }
+  20% { filter: none; }
+  30% { filter: brightness(0) invert(1); }
+  45% { filter: sepia(1) saturate(6) hue-rotate(-50deg) brightness(.9); }
+  100% { filter: none; }
+}
+/* Soin : pulsation verte. */
+.actor.heal .spr { animation: healGlow .6s ease-out; }
+@keyframes healGlow { 0%, 100% { filter: none; } 40% { filter: drop-shadow(0 0 10px #41e08a) brightness(1.3); } }
+/* Apparition : chute depuis le ciel, écrasement à l'atterrissage, rebond. */
+.actor.summon .body { animation: summon .5s cubic-bezier(.5, 0, .7, 1); }
+@keyframes summon {
+  0% { transform: translateY(-300px) scale(.7, 1.3); opacity: 0; }
+  55% { transform: translateY(0) scale(.8, 1.2); opacity: 1; }
+  70% { transform: scale(1.25, .75); }
+  85% { transform: scale(.94, 1.06); }
+  100% { transform: none; }
+}
+/* Mort : flash, se cabre, tombe et se dissout. */
+.actor.dying .body { animation: die .7s steps(10) forwards; }
+.actor.dying .spr { animation: dieFx .7s steps(10) forwards; }
+.actor.dying .shadow { animation: fadeOut .7s forwards; }
+@keyframes die {
+  0% { transform: none; opacity: 1; }
+  20% { transform: translateY(-14px) rotate(calc(var(--dir) * -6deg)); }
+  60% { transform: translate(calc(var(--dir) * -20px), 10px) rotate(calc(var(--dir) * -70deg)); opacity: .8; }
+  100% { transform: translate(calc(var(--dir) * -30px), 20px) rotate(calc(var(--dir) * -88deg)); opacity: 0; }
+}
+@keyframes dieFx { 0% { filter: brightness(0) invert(1); } 15% { filter: none; } 100% { filter: grayscale(1) brightness(.5); } }
+.fighter.ko .actor.dying .body { animation-fill-mode: forwards; }
+.fighter.low .actor .spr { animation: lowHp 1s steps(2) infinite; }
+@keyframes lowHp { 50% { filter: drop-shadow(0 0 6px #ff4d6d); } }
+
+/* --------------------------------------------------------------- créatures */
+.combat .squad { position: absolute; inset: 0; pointer-events: none; }
+.combat .unit.spot { position: absolute; width: 150px; height: 150px; pointer-events: auto; border: 0; background: none; box-shadow: none; animation: none; }
+.combat .unit.spot .actor { --k: var(--depth, 1); }
+/* Emplacements en profondeur : devant (p0), au milieu (p1), au fond (p2). */
+.combat .squad.me .p0 { left: 360px; top: 405px; z-index: 560; --depth: 1; }
+.combat .squad.me .p1 { left: 452px; top: 322px; z-index: 470; --depth: .88; }
+.combat .squad.me .p2 { left: 300px; top: 268px; z-index: 420; --depth: .78; }
+.combat .squad.foe .p0 { right: 360px; top: 405px; z-index: 560; --depth: 1; }
+.combat .squad.foe .p1 { right: 452px; top: 322px; z-index: 470; --depth: .88; }
+.combat .squad.foe .p2 { right: 300px; top: 268px; z-index: 420; --depth: .78; }
+.combat .squad.foe .unit:not(.empty) { cursor: var(--cur-aim); }
+.combat .unit .rune { position: absolute; left: 50%; bottom: -6px; width: calc(130px * var(--depth)); height: calc(36px * var(--depth)); translate: -50% 0;
+  border: 3px dashed #ffffff30; border-radius: 50%; transition: border-color .2s, background .2s; }
+.combat .squad.foe .unit .rune { border-color: #ffffff14; }
+.combat.deciding .squad.me .unit.empty .rune { border-color: #ffffff59; }
+.combat.drag-unit .squad.me .unit.empty .rune { border-color: var(--gold); background: #ffd16622; animation: pulse .5s infinite alternate; }
+.combat #myUnits .unit.empty.over { background: none !important; scale: 1; }
+.combat #myUnits .unit.empty.over .rune { background: #ffd16666; border-style: solid; }
+.combat .unit.ghost { cursor: grab; }
+.combat .unit.ghost .actor { opacity: .6; filter: drop-shadow(0 0 6px var(--gold)); animation: none; }
+.combat .unit.ghost .actor .idle { animation: hover .5s steps(3) infinite alternate; }
+.combat .unit .utag { position: absolute; left: 50%; bottom: -30px; translate: -50% 0; display: flex; align-items: center; gap: 2px; z-index: 2; }
+.combat .unit .utag .res { position: static; display: grid; place-items: center; width: 26px; height: 26px; padding: 3px; background: var(--ink); border: 0; }
+.combat .unit .utag .res.guard { background: #9aa7ff; color: var(--ink); font: 400 15px 'Jersey 10', sans-serif; }
+.combat .unit .utag .uhp { position: relative; width: 32px; height: 32px; display: grid; place-items: center; filter: drop-shadow(2px 2px 0 #000); }
+.combat .unit .utag .uhp .heart { position: absolute; inset: 0; width: 100%; height: 100%; }
+.combat .unit .utag .uhp b { position: relative; margin-top: -4px; font: 400 17px 'Jersey 10', sans-serif; color: #fff; text-shadow: 0 2px 0 var(--ink), 1px 0 0 var(--ink), -1px 0 0 var(--ink); }
+.combat .unit.hurt .utag .uhp b { color: var(--gold); }
+.combat .unit .reticle { inset: 0 10px -8px; }
+.combat .unit.targeted .actor .spr { filter: drop-shadow(0 0 6px #ff4d6d); }
+
+/* --------------------------------------------------------------- bandeaux du haut (façon jeu de combat) */
+.combat .hud { position: absolute; top: 10px; width: 440px; z-index: 30; display: flex; flex-direction: column; gap: 5px;
+  padding: 8px 10px; background: linear-gradient(#0b0716e6, #0b071699); border: 3px solid var(--ink); box-shadow: 0 4px 0 #0008; }
+.combat .hud.me { left: 12px; }
+.combat .hud.foe { right: 12px; }
+.combat .hud .htop { display: flex; gap: 10px; align-items: center; }
+.combat .hud.foe .htop { flex-direction: row-reverse; }
+.combat .hud .portrait { width: 64px; height: 64px; padding: 0; overflow: visible; }
+.combat .hud .portrait .pic { width: 100%; height: 100%; overflow: hidden; }
+.combat .hud .portrait .pic img.face { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; scale: 1.7; transform-origin: 50% 0; image-rendering: pixelated; }
+.combat .hud.foe .portrait .pic img.face { transform: scaleX(-1); }
+.combat .hud .portrait .aff { width: 26px; height: 26px; right: -8px; bottom: -8px; }
+.combat .hud.foe .portrait .aff { right: auto; left: -8px; }
+.combat .hud .hinfo { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.combat .hud.foe .hinfo { align-items: stretch; text-align: right; }
+.combat .hud .hname { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.combat .hud .hp { height: 24px; }
+.combat .hud.foe .hp i { left: auto; right: 0; }
+.combat .hud.foe .hp span { justify-content: flex-end; }
+.combat .hud .hrow { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.combat .hud.foe .hrow { flex-direction: row-reverse; }
+.combat .hud .hist { gap: 3px; }
+.combat .hud .chip { width: 22px; height: 22px; padding: 2px; }
+.combat .hud .ultbar { height: 22px; }
+.combat .hud.foe .ultbar { text-align: right; }
+.combat .hud.foe .ultbar i { left: auto; right: 0; }
+.combat .hud .ptip { top: calc(100% + 10px); bottom: auto; }
+.combat .hud.foe .ptip { left: auto; right: -4px; }
+.combat .hud .pips { gap: 4px; }
+.combat .hud.foe .pips { justify-content: flex-end; }
+.combat .hud.low { animation: none; }
+.combat .hud.low .hp { box-shadow: 0 0 12px #ff4d6d; }
+
+/* Chrono au centre, entre les deux bandeaux. */
+.combat .side-r { left: 640px; top: 8px; width: 330px; height: auto; translate: -50% 0; z-index: 31; align-items: center; gap: 6px; }
+.combat .clock { width: 330px; padding: 4px 8px 6px; }
+.combat .clock .time { font-size: 40px; }
+.combat .clock .round { margin: 0 0 3px; }
+.combat .rt { width: 100%; }
+.combat .rt-head span { font-size: 18px; }
+.combat .rt-head b { font-size: 26px; }
+.combat .rt-seg i { height: 10px; }
+.combat .side-bar { gap: 6px; }
+.combat .side-btn { height: 30px; }
+
+/* --------------------------------------------------------------- centre : le duel de symboles */
+.combat .board { position: absolute; left: 0; right: 0; top: 176px; width: auto; height: 170px; z-index: 600; padding: 0;
+  background: none; border: 0; box-shadow: none; pointer-events: none; }
+.combat .board::after { display: none; }
+.combat .arena { height: 170px; gap: 12px; }
+.combat .arena > * { pointer-events: auto; }
+.combat .slot { width: 92px; height: 124px; }
+.combat .front .ico { height: 64px; }
+.combat .act { width: 100px; height: 160px; }
+.combat .card.mini { width: 92px; height: 128px; }
+.combat .playzone { width: 92px; height: 128px; background: #0b071680; }
+.combat .vs { font-size: 30px; color: var(--gold); }
+.combat .banner { z-index: 10; }
+
+/* --------------------------------------------------------------- bas de l'écran */
+.combat .syms { left: 16px; top: auto; bottom: 14px; translate: none; gap: 10px; z-index: 700; }
+.combat .symcard { width: 100px; height: 100px; }
+.combat .symcard .ico { height: 54px; }
+
+.combat .decks { left: auto; right: 16px; top: auto; bottom: 16px; width: auto; gap: 18px; z-index: 700; }
+.combat .pile { gap: 4px; }
+.combat .pile .stack { width: 62px; height: 86px; }
+.combat .pile .stack i, .combat .pile .stack b { width: 56px; height: 80px; }
+.combat .foe-hand { position: absolute; right: 22px; top: 150px; z-index: 30; display: flex; align-items: center; gap: 6px; cursor: help; }
+
+/* Main en éventail, au centre, à moitié sortie de l'écran ; la carte survolée se lève et s'agrandit. */
+.combat .hand { left: 640px; top: 588px; width: 0; height: 0; z-index: 800; }
+.combat .hand .card { --o: calc(var(--i) - (var(--n) - 1) / 2); position: absolute; width: 124px; height: 172px;
+  left: calc(var(--o) * 100px - 62px); top: calc(var(--o) * var(--o) * 5px); rotate: calc(var(--o) * 4deg); transform-origin: 50% 100%;
+  transition: translate .15s, scale .15s, rotate .15s; }
+.combat .hand .card .ctext { display: block; }
+.combat .hand .card:hover { z-index: 20; translate: 0 -120px; scale: 1.5; rotate: 0deg; }
+.combat .hand .card:hover .face { translate: 0 0; scale: 1; animation: none; }
+.combat .hand .card.picked { translate: 0 -34px; }
+.combat .hand .card.picked:hover { translate: 0 -120px; }
+.combat .hand.drag-ghost .card { left: 0; top: 0; rotate: 0deg; translate: none; scale: 1; }
+.combat .hand.drag-ghost .card .ctext { opacity: 0; }
+
+/* Aperçu (créature ou carte jouée survolée, choix du piège) : au-dessus de la main. */
+.combat .peek { position: absolute; left: 640px; bottom: 190px; translate: -50% 0; z-index: 900; pointer-events: none; display: block; }
+.combat .peek:empty { display: none; }
+.combat .peek .card.big { transform: scale(1.25); transform-origin: 50% 100%; }
+.combat .peek:has(.trap-pick) { pointer-events: auto; width: 360px; padding: 12px; background: #0b0716ee; border: 4px solid var(--ink); box-shadow: 0 6px 0 #000a; }
+
+.combat .toast { top: 520px; z-index: 950; }
+.combat #fx { z-index: 650; }
+.combat.pregame .syms, .combat.pregame .hand { opacity: 0; }
+
+/* Face-à-face d'avant-partie : le héros en pixel art, en pied. */
+.vs-pic.spr { border: 0; background: none; border-radius: 0; padding: 0; box-shadow: none; display: grid; place-items: end center; }
+.vs-pic.spr img { height: 100%; image-rendering: pixelated; filter: drop-shadow(6px 6px 0 #000a); }
+.vs-side.foe .vs-pic.spr img { transform: scaleX(-1); }

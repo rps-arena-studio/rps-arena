@@ -33,6 +33,38 @@ export class Fx {
     }
   }
 
+  /** Projectile de sort : une traînée de pixels qui file du lanceur vers la cible. */
+  beam(x1: number, y1: number, x2: number, y2: number, color: string) {
+    const frames = 16;
+    const vx = (x2 - x1) / frames, vy = (y2 - y1) / frames;
+    for (let i = 0; i < 26; i++) {
+      // Chaque grain part un peu plus tard (dans le passé) : ensemble ils forment une comète.
+      const lag = i * 0.45;
+      const max = frames + lag;
+      this.parts.push({ x: x1 - vx * lag + (Math.random() - 0.5) * 6, y: y1 - vy * lag + (Math.random() - 0.5) * 6, vx, vy, life: max, max,
+        size: 10 - i * 0.3, color: i % 4 === 0 ? '#ffffff' : color, g: 0, drag: 1 });
+    }
+  }
+
+  /** Étincelles qui montent doucement (soin, bonus). */
+  sparkle(x: number, y: number, color: string, n = 18) {
+    for (let i = 0; i < n; i++) {
+      const max = 40 + Math.random() * 30;
+      this.parts.push({ x: x + (Math.random() - 0.5) * 90, y: y + Math.random() * 60, vx: 0, vy: -1.2 - Math.random() * 1.5, life: max, max,
+        size: 4 + Math.random() * 4, color: i % 3 ? color : '#ffffff', g: 0, drag: 0.99 });
+    }
+  }
+
+  /** Nuage de poussière au sol (une créature qui atterrit). */
+  dust(x: number, y: number) {
+    for (let i = 0; i < 22; i++) {
+      const dir = i % 2 ? 1 : -1;
+      const max = 22 + Math.random() * 18;
+      this.parts.push({ x: x + dir * Math.random() * 20, y: y - Math.random() * 6, vx: dir * (1.5 + Math.random() * 3), vy: -0.6 - Math.random(), life: max, max,
+        size: 6 + Math.random() * 6, color: i % 3 ? '#c9b48f' : '#8d7a5c', g: 0.03, drag: 0.93 });
+    }
+  }
+
   /** Confettis : tombent lentement en voletant (couleurs tirées au hasard). */
   confetti(x: number, y: number, colors: string[], n = 40, spread = 9) {
     for (let i = 0; i < n; i++) {
