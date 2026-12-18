@@ -1207,9 +1207,13 @@ i.dot.menu { background: #41e08a; box-shadow: 0 0 10px #41e08a; }
 #stage.arena-view .symcard b { font-size: 12px; }
 #stage.arena-view .symcard kbd { left: 50%; top: -14px; translate: -50% 0; background: var(--ink); color: #fff; padding: 0 5px; }
 
-/* Ta main : en bas, du centre vers la droite. */
-#stage.arena-view .hand { left: 452px; top: 572px; width: 500px; height: 130px; z-index: 8; }
-#stage.arena-view .hand .card { left: calc(var(--i) * min(112px, 400px / max(1, var(--n) - 1))); }
+/* Ta main : un éventail serré, centré en bas, à moitié glissé sous l'écran. Les cartes se chevauchent :
+   on les reconnaît (couleur, image, coût) sans pouvoir toutes les lire. Seule la carte touchée se dévoile. */
+#stage.arena-view .hand { left: 640px; top: 604px; width: 0; height: 144px; z-index: 8; }
+#stage.arena-view .hand .card { --o: calc(var(--i) - (var(--n) - 1) / 2); /* position depuis le centre : -2, -1, 0, 1, 2 */
+  left: calc(var(--o) * 44px - 52px); transform: none; transform-origin: 50% 100%;
+  rotate: calc(var(--o) * 5deg); translate: 0 calc(var(--o) * var(--o) * 3px);
+  transition: rotate .16s ease-out, translate .16s ease-out; }
 
 /* Aperçu de la carte survolée : en bas à droite, net (pas d'agrandissement flou). */
 #stage.arena-view .peek { position: absolute; left: 640px; top: 300px; translate: -50% 0; width: 300px; display: grid; justify-items: center; pointer-events: none; z-index: 12; }
@@ -1234,12 +1238,14 @@ i.dot.menu { background: #41e08a; box-shadow: 0 0 10px #41e08a; }
 #stage.arena-view .card.tip .face { animation: none; }
 #stage.arena-view .card.tip .ctext { font-size: 13px; }
 
-/* Main : la carte touchée se relève et dévoile son texte. */
-#stage.arena-view .hand .card:hover { z-index: 10; }
-#stage.arena-view .hand .card:hover .face { position: absolute; left: -23px; bottom: 0; width: 150px; height: 210px; translate: 0 -40px; scale: 1; rotate: 0deg; }
+/* Main : la carte touchée se redresse, sort de l'éventail et dévoile son texte ; ses voisines s'écartent un peu. */
+#stage.arena-view .hand .card:hover { z-index: 10; rotate: 0deg; translate: 0 0; }
+#stage.arena-view .hand .card:hover ~ .card { translate: 30px calc(var(--o) * var(--o) * 3px + 6px); }
+#stage.arena-view .hand .card:has(~ .card:hover) { translate: -30px calc(var(--o) * var(--o) * 3px + 6px); }
+#stage.arena-view .hand .card:hover .face { position: absolute; left: -23px; bottom: 0; width: 150px; height: 210px; translate: 0 -82px; scale: 1; rotate: 0deg; }
 #stage.arena-view .hand .card:hover .ctext { display: block; font-size: 13px; }
 #stage.arena-view .hand .card:hover .art { height: 54px; }
-#stage.arena-view .hand .card.picked:hover .face { translate: 0 -50px; }
+#stage.arena-view .hand .card.picked:hover .face { translate: 0 -88px; }
 #stage.arena-view .camp:has(.creature:hover) { z-index: 20; }
 
 /* Perspective : l'unité la plus proche (en bas) est la plus grande. */
@@ -1283,5 +1289,14 @@ i.dot.menu { background: #41e08a; box-shadow: 0 0 10px #41e08a; }
 
 /* Glisser une carte : elle suit le pointeur, un peu réduite et transparente. */
 #stage.arena-view .hand.drag-ghost { left: 0; top: 0; width: 0; height: 0; z-index: 60; }
-#stage.arena-view .hand.drag-ghost .card { opacity: .8; }
+#stage.arena-view .hand.drag-ghost .card { opacity: .8; left: 0; rotate: 0deg; translate: none; }
 #stage.arena-view .hand.drag-ghost .card .face { scale: .72; }
+
+/* Affinage de l'interface Arena : contours et ombres plus fins sur les petits boutons, icônes moins « gros pixels ». */
+#stage.arena-view .gear-btn { width: 38px; height: 38px; border-width: 2px; box-shadow: 2px 2px 0 #000; }
+#stage.arena-view .gear-btn .ico { width: 26px; height: 26px; filter: drop-shadow(1px 1px 0 #000a); transition: transform .3s ease-out; }
+#stage.arena-view .gear-btn:hover { outline-width: 2px; }
+#stage.arena-view .gear-btn:hover .ico { transform: rotate(45deg); }
+#stage.arena-view .ult-orb { border-width: 3px; box-shadow: 3px 3px 0 #000; }
+#stage.arena-view .ult-orb .orb { border-width: 2px; }
+.dock-btn .ico.fine { filter: drop-shadow(2px 2px 0 #0009); }

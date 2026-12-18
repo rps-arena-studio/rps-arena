@@ -426,7 +426,7 @@ export const ICON_BOLT = CARD_ICON.eclair.replace('class="ico px ', 'class="ico 
 
 
 /** Haut-parleur actif (avec ondes) et coupé (avec croix), pour le bouton son du menu. */
-export const ICON_SOUND_ON = sprite([
+export const ICON_SOUND_ON = fine([
   '................',
   '.......kk.......',
   '......kek...k...',
@@ -444,7 +444,7 @@ export const ICON_SOUND_ON = sprite([
   '.......kk.......',
   '................',
 ]);
-export const ICON_SOUND_OFF = sprite([
+export const ICON_SOUND_OFF = fine([
   '................',
   '.......kk.......',
   '......kek.......',
@@ -557,7 +557,7 @@ export const RANK_ICON = Object.fromEntries(Object.entries(RANK_LAYERS).map(([id
 // ---- barre du menu principal
 
 /** Livre ouvert (tutoriel). */
-export const ICON_BOOK = sprite([
+export const ICON_BOOK = fine([
   '................',
   '................',
   '.kkkkkk..kkkkkk.',
@@ -577,7 +577,7 @@ export const ICON_BOOK = sprite([
 ]);
 
 /** Deux silhouettes (amis). */
-export const ICON_FRIENDS = sprite([
+export const ICON_FRIENDS = fine([
   '................',
   '................',
   '....kkk.........',
@@ -597,7 +597,7 @@ export const ICON_FRIENDS = sprite([
 ]);
 
 /** Coupe (classement). */
-export const ICON_TROPHY = sprite([
+export const ICON_TROPHY = fine([
   '................',
   '.kkkkkkkkkkkkkk.',
   'kkkwyyyyyyyyYkkk',
@@ -616,28 +616,11 @@ export const ICON_TROPHY = sprite([
   '................',
 ]);
 
-/** Engrenage (paramètres). */
-export const ICON_GEAR = sprite([
-  '................',
-  '......kkkk......',
-  '...kk.keek.kk...',
-  '..kEekkeekkeEk..',
-  '..kEeeeeeeeeEk..',
-  '...keeekkeeek...',
-  '.kkkeekDDkeekkk.',
-  '.keeeekDDkeeeek.',
-  '.kEEeekDDkeeEEk.',
-  '.kkkeekkkkeekkk.',
-  '...keeeeeeeek...',
-  '..kEeeeeeeeeEk..',
-  '..kEEkkEEkkEEk..',
-  '...kk.kEEk.kk...',
-  '......kkkk......',
-  '................',
-]);
+/** Engrenage (paramètres) : dessiné sur une grille fine de 32 px (8 dents, moyeu creux, ombrage). */
+export const ICON_GEAR = gearIcon();
 
 /** Porte et flèche (retour à l'écran titre). */
-export const ICON_EXIT = sprite([
+export const ICON_EXIT = fine([
   '................',
   '.kkkkkkkk.......',
   '.kNNNNNNk.......',
@@ -655,3 +638,73 @@ export const ICON_EXIT = sprite([
   '................',
   '................',
 ]);
+
+// ---- Icônes fines ----------------------------------------------------------------------------
+// Les icônes d'interface étaient dessinées sur 16 px : à l'écran, de gros pixels carrés.
+// `fine` double la grille avec l'algorithme Scale2x : les diagonales s'arrondissent, le style
+// pixel reste, mais le dessin paraît deux fois plus net.
+
+function svgGrid(rows: string[], cls: string, pal: Record<string, string>) {
+  let rects = '';
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length;) {
+      const c = row[x];
+      let n = 1;
+      while (row[x + n] === c) n++;
+      if (pal[c]) rects += `<rect x="${x}" y="${y}" width="${n}" height="1" fill="${pal[c]}"/>`;
+      x += n;
+    }
+  });
+  return `<svg class="ico px fine ${cls}" viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
+}
+
+/** Scale2x (EPX) : chaque pixel devient 4 pixels, en suivant les diagonales des voisins. */
+export function scale2x(rows: string[]): string[] {
+  const h = rows.length, w = rows[0].length;
+  const at = (x: number, y: number, d: string) => (x < 0 || y < 0 || x >= w || y >= h ? d : rows[y][x] ?? d);
+  const out: string[] = [];
+  for (let y = 0; y < h; y++) {
+    let top = '', bot = '';
+    for (let x = 0; x < w; x++) {
+      const P = at(x, y, '.'), A = at(x, y - 1, P), B = at(x + 1, y, P), C = at(x - 1, y, P), D = at(x, y + 1, P);
+      top += (C === A && C !== D && A !== B ? A : P) + (A === B && A !== C && B !== D ? B : P);
+      bot += (D === C && D !== B && C !== A ? C : P) + (B === D && B !== A && D !== C ? D : P);
+    }
+    out.push(top, bot);
+  }
+  return out;
+}
+
+function fine(rows: string[], cls = '', pal: Record<string, string> = PAL) {
+  return svgGrid(scale2x(rows.map(r => r.padEnd(16, '.'))), cls, pal);
+}
+
+/** Engrenage calculé (et non dessiné à la main) : contour d'un seul pixel sur une grille de 32. */
+function gearIcon() {
+  const N = 32, c = (N - 1) / 2, teeth = 8;
+  const fill: string[][] = [];
+  for (let y = 0; y < N; y++) {
+    fill.push([]);
+    for (let x = 0; x < N; x++) {
+      const dx = x - c, dy = y - c, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+      // Dent : secteur angulaire autour de chaque multiple de 45°, un peu plus étroit au bout.
+      const k = Math.abs(((a / (2 * Math.PI)) * teeth + 0.5 + teeth) % 1 - 0.5); // 0 = centre de la dent
+      const tooth = r <= 14.6 && k < (r > 12.5 ? 0.17 : 0.22);
+      const body = r <= 11.2, hole = r < 4.6;
+      let ch = '.';
+      if ((body || tooth) && !hole) {
+        const light = (-dx - dy) / Math.max(1, r); // éclairé en haut à gauche
+        ch = r > 9.6 && r <= 11.2 && !tooth ? 'E' : light > 0.45 ? 'w' : light < -0.35 ? 'E' : 'e';
+        if (r >= 5.6 && r < 7) ch = 'E'; // rainure autour du moyeu
+      }
+      fill[y].push(ch);
+    }
+  }
+  // Contour fin : tout pixel vide qui touche le dessin devient noir.
+  const rows = fill.map((row, y) => row.map((ch, x) => {
+    if (ch !== '.') return ch;
+    const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([u, v]) => fill[y + v]?.[x + u] && fill[y + v][x + u] !== '.');
+    return near ? 'k' : '.';
+  }).join(''));
+  return svgGrid(rows, 'gear', PAL);
+}
