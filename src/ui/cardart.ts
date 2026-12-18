@@ -1,4 +1,4 @@
-// Illustrations « full art » des cartes : pixel art 62x88 dessiné par scripts/card-art.py,
+// Illustrations « full art » des cartes : pixel art 128x192 fourni par l'équipe (une image par carte),
 // embarqué dans le code (aucun asset externe), affiché en grand et net (image-rendering: pixelated).
 const files = import.meta.glob<string>('../assets/cards/*.png', { eager: true, query: '?inline', import: 'default' });
 
