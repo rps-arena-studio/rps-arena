@@ -2,11 +2,7 @@
 // dessinée à la main, une lettre par pixel, rendue en SVG net (crispEdges).
 import type { RankId } from '../engine/ranks';
 import type { HeroId, Sym } from '../engine/types';
-import colosseFace from '../assets/heroes/colosse-face.png?inline';
-import assassinFace from '../assets/heroes/assassin-face.png?inline';
-import druideFace from '../assets/heroes/druide-face.png?inline';
 
-const face = (src: string) => `<img class="ico px img" src="${src}" alt="" draggable="false">`;
 
 /** Palette : peu de couleurs, saturées, avec un contour sombre unique. */
 const PAL: Record<string, string> = {
@@ -37,7 +33,7 @@ function sprite(rows: string[], cls = '', pal: Record<string, string> = PAL) {
       x += n;
     }
   });
-  return `<svg class="ico px ${cls}" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
+  return `<svg class="ico px ${cls}" viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
 }
 
 export const SYM_ICON: Record<Sym, string> = {
@@ -352,9 +348,87 @@ export const CARD_ICON: Record<string, string> = {
   ]),
 };
 
-/** Portraits des héros, tirés de leurs nouveaux sprites (scripts/hero-faces.py). */
+/** Portraits des héros (24x24) : versions simplifiées de leurs nouveaux modèles. */
+const HERO_PAL: Record<string, string> = { ...PAL, x: '#7a3012', q: '#0e4a2a', Z: '#2e2454', F: '#d89a6a' };
 export const HERO_ICON: Record<HeroId, string> = {
-  colosse: face(colosseFace), assassin: face(assassinFace), druide: face(druideFace),
+  colosse: sprite([
+    '........................',
+    '........kkkkkkkk........',
+    '......kkooooooookk......',
+    '.....koooRRRRRRoook.....',
+    '.....koRRRRRRRRRRok.....',
+    '..kkkkRRRRRRRRRRRrkkkk..',
+    '.kookkkkkkkkkkkkkkkkook.',
+    '.koRkkyyykkkkkkyyykkrok.',
+    '.kRRkkkkkkkkkkkkkkkkrrk.',
+    '.kRRRRRRRRRRRRRRRrrrrrk.',
+    '.kRRRRxRRRRRRRRRRxrrrrk.',
+    '..kRRRRRRkkkkkkRRrrrrk..',
+    '.kkkkkRRRRRRRRRRRrkkkkk.',
+    'koooRRkkRRRRRRRRkkrroook',
+    'kooRRRRRkkRRRRkkRrrrrook',
+    'koRRRRRRRRkkkkRxRrrrrrok',
+    'kRRRRRRrxRRRRRRRxrrrrrrk',
+    'kRRRRRRRrxRRRRRrRrrrrrrk',
+    'kRRRRRRRRkRRRRkRRrrrrrrk',
+    'kRRRRrRRRRkkkkRRRrrrrrrk',
+    'kRRRRRrRRRxRRRrrrrrrrrrk',
+    'kRRRRRRRRRRxRRrrrrrrrrrk',
+    'kRRRRRRRRRRRRRrrrrrrrrrk',
+    'kkkkkkkkkkkkkkkkkkkkkkkk',
+  ], '', HERO_PAL),
+  assassin: sprite([
+    '..........kkkk..........',
+    '.........kddddk.........',
+    '........kdDDDDdk........',
+    '.......kdDDDDDDdk.......',
+    '......kdDDDDDDDDdk......',
+    '.....kdDDDkkkkDDDdk.....',
+    '....kdDDkSSSSSSkDDdk....',
+    '....kdDkSSSkkSSSkDdk....',
+    '...kdDkSSkkkkkkSSkDdk...',
+    '...kdDkSkkmkkmkkSkDdk...',
+    '...kdDkSkkkkkkkkSkDdk...',
+    '...kdDkSkZZZZZZkSkDdk...',
+    '..kdDDkSkZZZZZZkSkDDdk..',
+    '..kdDDDkSkkkkkkSkDDDdk..',
+    '..kSDDDDkkDDDDkkDDDDdk..',
+    '.kSDDDDDDDDDDDDDDDDDDdk.',
+    '.kmDDDZZZDDuuDDZZZDDDdk.',
+    'kSDDDZZZZZDDuDZZZZZDDDdk',
+    'kdSDZZZsZZZDDZZZsZZZDDdk',
+    'kmDDZZZSZZZZZZZZSZZZDDdk',
+    'kdSDZZZsZZZZZZZZsZZZDDdk',
+    'kSDDDZZZZZZZZZZZZZZDDDdk',
+    'kdDDDDZZZZZZZZZZZZDDDDdk',
+    'kkkkkkkkkkkkkkkkkkkkkkkk',
+  ], '', HERO_PAL),
+  druide: sprite([
+    '.kN..................Nk.',
+    '.kNk..kN........Nk..kNk.',
+    '..kNkkNk........kNkkNk..',
+    '...kNNk..........kNNk...',
+    '....kNk.kkkkkkkk.kNk....',
+    '....kNkkPPPPPPPPkkNk....',
+    '.....kkPPPPPPPPPPkk.....',
+    '....kPPPkkkkkkkkPPPk....',
+    '....kPPkFffffffFkPPk....',
+    '...kPPkwwwffffwwwkPPk...',
+    '...kPPkFkwffffwkFkPPk...',
+    '...kPpkFffffffffFkpPk...',
+    '...kPpkfffFFFFfffkpPk...',
+    '..kgPpkwwwwwwwwwwkpPgk..',
+    '..kPgpkwwwkwwkwwwkpgPk..',
+    '.kgPPgkwwwwwwwwwwkgPPgk.',
+    '.kPgPPgkwwwwwwwwkgPPgPk.',
+    'kgPgPgPkwwwwwwwwkPgPgPgk',
+    'kPpPgPpPkwwwwwwkPpPgPpPk',
+    'kpPpPpPpPkkwwkkPpPpPpPpk',
+    'kppPpqpPppPkkPppPpqpPppk',
+    'kqppqppqpppyYpppqppqppqk',
+    'kqqqqqqqqqqYYqqqqqqqqqqk',
+    'kkkkkkkkkkkkkkkkkkkkkkkk',
+  ], '', HERO_PAL),
 };
 
 export const ICON_HEART = sprite([
