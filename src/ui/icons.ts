@@ -2,6 +2,9 @@
 // dessinée à la main, une lettre par pixel, rendue en SVG net (crispEdges).
 import type { RankId } from '../engine/ranks';
 import type { HeroId, Sym } from '../engine/types';
+import symRock from '../assets/symbols/rock.png?inline';
+import symPaper from '../assets/symbols/paper.png?inline';
+import symScissors from '../assets/symbols/scissors.png?inline';
 
 
 /** Palette : peu de couleurs, saturées, avec un contour sombre unique. */
@@ -36,61 +39,13 @@ function sprite(rows: string[], cls = '', pal: Record<string, string> = PAL) {
   return `<svg class="ico px ${cls}" viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
 }
 
+/** Symboles Pierre / Feuille / Ciseaux : images pixel art (src/assets/symbols), embarquées dans le code. */
+const symImg = (src: string, alt: string) =>
+  `<img class="ico sym-ico" src="${src}" alt="${alt}" draggable="false" aria-hidden="true">`;
 export const SYM_ICON: Record<Sym, string> = {
-  R: sprite([
-    '................',
-    '................',
-    '.....kkkkkk.....',
-    '...kkoooRRRkk...',
-    '..koowooRRRRRk..',
-    '..kowoRRRRRRrk..',
-    '.kooRRRRRRRRrrk.',
-    '.koRRRRkRRRRrrk.',
-    '.kRRRRRRkRRrrrk.',
-    '.kRRRRRRRRrrrrk.',
-    '.kRRRRRRRrrrrrk.',
-    '..krRRRrrrrrrk..',
-    '..krrrrrrrrrrk..',
-    '...kkrrrrrrkk...',
-    '.....kkkkkk.....',
-    '................',
-  ]),
-  P: sprite([
-    '................',
-    '...kkkkkkkk.....',
-    '...kggggggkkk...',
-    '...kgwwwwgkgkk..',
-    '...kgwggggkkkk..',
-    '...kgpppppggPk..',
-    '...kggggggggPk..',
-    '...kgpppppppPk..',
-    '...kggggggggPk..',
-    '...kgpppppggPk..',
-    '...kggggggggPk..',
-    '...kgpppppppPk..',
-    '...kggggggggPk..',
-    '...kPPPPPPPPPk..',
-    '...kkkkkkkkkkk..',
-    '................',
-  ]),
-  S: sprite([
-    '................',
-    '.kk..........kk.',
-    '.kwk........kek.',
-    '..kwk......kek..',
-    '...kwk....kek...',
-    '....kwk..kek....',
-    '.....kwkkek.....',
-    '......kwek......',
-    '.....kkkkkk.....',
-    '....kSSkkSSk....',
-    '...kSkkSSkkSk...',
-    '..kSk.kkkk.kSk..',
-    '..kSk.k..k.kSk..',
-    '..kmSk....kmSk..',
-    '...kk......kk...',
-    '................',
-  ]),
+  R: symImg(symRock, 'Pierre'),
+  P: symImg(symPaper, 'Feuille'),
+  S: symImg(symScissors, 'Ciseaux'),
 };
 
 export const CARD_ICON: Record<string, string> = {
