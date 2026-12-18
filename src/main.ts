@@ -19,6 +19,7 @@ import { addFinish, addPack, canBeFull, has as hasFinish, loadCollection, PACKS,
 import { playOpening } from './ui/opening';
 import { DEV_CASH_AMOUNT, devCashButton } from './ui/devcash'; // DEV_CASH
 import { RANK_IDS, RANKED, RANK_MIN, rankOf, type RankId } from './engine/ranks';
+import { cardArt } from './ui/cardart';
 import { CARD_ICON, HERO_ICON, ICON_BOOK, ICON_CASH, ICON_EXIT, ICON_FRIENDS, ICON_GEAR, ICON_TROPHY, RANK_ICON, ICON_SOUND_OFF, ICON_SOUND_ON, SYM_ICON } from './ui/icons';
 import { createProfile, initAccount, isOnline, myEmail, myId, myProfile, needsUsername, onAccountChange, pushCosmetics, signIn, signOut, signUp } from './net/account';
 import {
@@ -401,7 +402,7 @@ function builder() {
         <ul class="b-list">${unique.map(id => {
           const c = CARDS[id];
           return `<li class="k-${c.kind} ${c.unit?.sym ? 'sym-' + c.unit.sym : ''}" data-remove="${id}" draggable="true">
-            <span class="lc">${c.cost}</span><span class="li">${CARD_ICON[id] ?? ''}</span><span class="ln">${esc(cardName(id))}</span><span class="lx">×${copies(d.cards, id)}</span></li>`;
+            <span class="lc">${c.cost}</span><span class="li">${cardArt(id) || CARD_ICON[id] || ''}</span><span class="ln">${esc(cardName(id))}</span><span class="lx">×${copies(d.cards, id)}</span></li>`;
         }).join('') || `<li class="empty">${t('b.empty')}</li>`}</ul>
         <div class="b-stats">
           <div class="curve"><small>${t('b.energy')}</small>${curve.map((n, i) => `<div><i style="height:${(n / maxC) * 100}%"></i><b>${n}</b><span>${i + 1}${i === 4 ? '+' : ''}</span></div>`).join('')}</div>

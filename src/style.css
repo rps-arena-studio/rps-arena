@@ -575,11 +575,8 @@ button.hslot:hover .hbubble, button.hslot:focus-visible .hbubble { display: bloc
   animation: holo 3.2s linear infinite; }
 .card.f-holo:hover .face::before, .card.f-full:hover .face::before { animation: none; background-position: calc(var(--gx) * 2) calc(var(--gy) * 2); opacity: .75; }
 @keyframes holo { from { background-position: 0% 0%; } to { background-position: 100% 100%; } }
-.card.f-full .face { background: radial-gradient(circle at 50% 38%, #ffe15a66, #0000 60%), var(--dither), #241046 !important; }
-.card.f-full .art { flex: 1; height: auto; margin: -2px -3px 0; padding: 18px 10px; background: none; border: 0; filter: drop-shadow(4px 4px 0 #0009); }
-.card.f-full .ctag { display: none; }
-.card.f-full .ctext { position: absolute; left: 6px; right: 6px; bottom: 6px; z-index: 4; opacity: 0; transform: translateY(6px); transition: opacity .15s, transform .15s; }
-.card.f-full:hover .ctext { opacity: 1; transform: none; }
+/* Toutes les cartes sont désormais en grande illustration : la finition Full art se distingue par un cadre doré. */
+.card.f-full .face { border-color: var(--gold) !important; }
 .price { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; }
 .price .ico { width: 30px; height: 30px; }
 .offer { display: flex; flex-direction: column; align-items: center; gap: 10px; }
@@ -1081,3 +1078,30 @@ i.dot.menu { background: #41e08a; box-shadow: 0 0 10px #41e08a; }
 .fin-pick button.fin-stripe:not(:disabled):not(.on) { color: #a8f5c0; }
 .fin-pick button.fin-holo:not(:disabled):not(.on) { color: #dcbcff; }
 .fin-pick button.fin-full:not(:disabled):not(.on) { color: var(--gold); }
+
+/* ---- Toutes les cartes en full art : l'illustration remplit la carte, le texte apparaît au survol ---- */
+.ico.img { object-fit: contain; image-rendering: pixelated; }
+.card .face { padding: 0 !important; }
+.card .face, .card.tint-R .face, .card.tint-P .face, .card.tint-S .face, .card.k-unit.tint-neutral .face { background: #14101f; }
+.card .art { position: absolute; inset: 0; height: auto !important; margin: 0 !important; padding: 0 !important; border: 0 !important;
+  background: none !important; overflow: hidden; }
+.card .art .cart { width: 100%; height: 100%; display: block; image-rendering: pixelated; pointer-events: none; }
+.card .art::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#0000 62%, #14101fd9 92%); }
+.card .cname { position: absolute; left: 4px; right: 4px; bottom: 7px; z-index: 4; }
+.card .ctag { position: absolute; right: 4px; top: 4px; z-index: 4; padding: 0 4px; background: #14101fb3; color: #e6e0ff; }
+.card .ctext { position: absolute; left: 5px; right: 5px; bottom: 5px; z-index: 5; flex: none; opacity: 0; transform: translateY(6px);
+  transition: opacity .15s, transform .15s; pointer-events: none; }
+.card:hover .ctext, .card.zoomed .ctext { opacity: 1; transform: none; }
+.hand .card .ctext { display: none; } /* en main, le texte s'affiche sur la grande carte d'aperçu */
+.card.mini .ctext, .card.mini .ctag, .hand .card .ctag { display: none; }
+.card .chp { z-index: 6; }
+.li .cart { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; image-rendering: pixelated; border: 2px solid var(--ink); }
+/* Unités sur le plateau : la créature remplit le cadre, nom en haut, effet en bas. */
+.unit .face { position: relative; overflow: hidden; justify-content: space-between; }
+.unit .uart { position: absolute; inset: 0; width: auto; height: auto; }
+.unit .uart .cart { width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; image-rendering: pixelated; display: block; }
+.unit .uname, .unit .ueff { position: relative; z-index: 1; }
+.unit .uname { background: #14101fb3; padding: 0 5px; }
+.unit .ueff { opacity: 0; transition: opacity .15s; }
+.unit:hover .ueff { opacity: 1; }
+.peek .card .ctext { opacity: 1; transform: none; }

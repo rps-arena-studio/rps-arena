@@ -2,6 +2,11 @@
 // dessinée à la main, une lettre par pixel, rendue en SVG net (crispEdges).
 import type { RankId } from '../engine/ranks';
 import type { HeroId, Sym } from '../engine/types';
+import colosseFace from '../assets/heroes/colosse-face.png?inline';
+import assassinFace from '../assets/heroes/assassin-face.png?inline';
+import druideFace from '../assets/heroes/druide-face.png?inline';
+
+const face = (src: string) => `<img class="ico px img" src="${src}" alt="" draggable="false">`;
 
 /** Palette : peu de couleurs, saturées, avec un contour sombre unique. */
 const PAL: Record<string, string> = {
@@ -347,61 +352,9 @@ export const CARD_ICON: Record<string, string> = {
   ]),
 };
 
+/** Portraits des héros, tirés de leurs nouveaux sprites (scripts/hero-faces.py). */
 export const HERO_ICON: Record<HeroId, string> = {
-  colosse: sprite([
-    '................',
-    '....kkkkkkkk....',
-    '...kRRRRRRRRk...',
-    '..kRoooRRRRRrk..',
-    '..kRoRRRRRRRrk..',
-    '..kkkkkkkkkkkk..',
-    '..kkyykkkkyykk..',
-    '..kRkkkkkkkkrk..',
-    '..kRRRRRRRRRrk..',
-    '..kRrkkkkkkrrk..',
-    '..kRRRRRRRRrrk..',
-    '.kkkRRRRRRrrkkk.',
-    'kRRRkkkkkkkkrrrk',
-    'kRoRRRRRRRRRrrrk',
-    'kRRRRRRRRRRrrrrk',
-    'kkkkkkkkkkkkkkkk',
-  ]),
-  assassin: sprite([
-    '................',
-    '.......kk.......',
-    '......kddk......',
-    '.....kdDDdk.....',
-    '....kdDDDDdk....',
-    '...kdDDkkDDdk...',
-    '...kdDkkkkDdk...',
-    '..kdDkmkkmkDdk..',
-    '..kdDkSkkSkDdk..',
-    '..kdDkkkkkkDdk..',
-    '..kdDDkSSkDDdk..',
-    '.kdDDDDkkDDDDdk.',
-    '.kdDDSSSSSSDDdk.',
-    'kdDDDDSSSSDDDDdk',
-    'kDDDDDDDDDDDDDDk',
-    'kkkkkkkkkkkkkkkk',
-  ]),
-  druide: sprite([
-    '.kP..........Pk.',
-    '.kPk........kPk.',
-    '..kPk.kkkk.kPk..',
-    '...kkkNNNNkkk...',
-    '...kNNnnnnNNk...',
-    '..kNnnnnnnnnNk..',
-    '..kNnkkkkkknNk..',
-    '..kNkffffffkNk..',
-    '..kNkfkffkfkNk..',
-    '..kNkffffffkNk..',
-    '..kNkfwwwwfkNk..',
-    '..kNNkwwwwkNNk..',
-    '.kNNnnkwwknnNNk.',
-    'kNNnnnnkknnnnNNk',
-    'kNnnnPPPPPPnnnNk',
-    'kkkkkkkkkkkkkkkk',
-  ]),
+  colosse: face(colosseFace), assassin: face(assassinFace), druide: face(druideFace),
 };
 
 export const ICON_HEART = sprite([
