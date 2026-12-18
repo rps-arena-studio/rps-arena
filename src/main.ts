@@ -1,4 +1,5 @@
 import './style.css';
+import { getView, setView, type ViewMode } from './ui/view';
 import './shop.css';
 import type { Difficulty } from './engine/ai';
 import { deckProblems } from './engine/engine';
@@ -690,6 +691,9 @@ function settings() {
     ${slider('vol-music', t('set.music'), musicPct)}
     <div class="set-row"><span>${t('set.lang')}</span>
       <div class="langs">${LANGS.map(l => `<button class="fchip ${l === getLang() ? 'on' : ''}" data-lang="${l}" lang="${l}">${langName(l)}</button>`).join('')}</div></div>
+    <div class="set-row"><span>${t('set.view')}</span>
+      <div class="langs">${(['arcade', 'arena'] as const).map(v => `<button class="fchip ${v === getView() ? 'on' : ''}" data-view="${v}">${t(`set.view.${v}`)}</button>`).join('')}</div></div>
+    <p class="hint">${t('set.view.hint')}</p>
     <p class="hint">${t('set.saved')}</p>
     <button class="btn play" data-back>${t('ok')}</button></div>`);
 }
@@ -1412,6 +1416,7 @@ overlay.addEventListener('click', e => {
   else if (q('[data-title]')) { profile.title = q('[data-title]')!.dataset.title!; saveProfile(profile); syncCosmetics(); sfx.select(); profileScreen(); }
   else if (q('[data-frame]')) { profile.frame = q('[data-frame]')!.dataset.frame!; saveProfile(profile); syncCosmetics(); sfx.select(); profileScreen(); }
   else if (q('[data-lang]')) { setLang(q('[data-lang]')!.dataset.lang as Lang); sfx.click(); if (screen === 'game') { overlay.hidden = true; gameSettings(); } else settings(); }
+  else if (q('[data-view]')) { setView(q('[data-view]')!.dataset.view as ViewMode); sfx.click(); settings(); }
   else if (q('#mute')) { applyMute(!isMuted()); sfx.click(); menu(); }
   else if (q('#again')) { sfx.lock(); launch(); }
   else if (q('[data-back]') || q('[data-menu]')) { sfx.click(); menu(); }

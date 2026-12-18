@@ -210,6 +210,7 @@ export const ui = {
   'col.finishes': 'Finitions : {got} / {total}', 'col.equip': 'Finition affichée en partie', 'col.locked': 'À trouver dans les paquets',
   // paramètres
   'set.title': 'Paramètres', 'set.sfx': 'Effets sonores', 'set.music': 'Musique', 'set.lang': 'Langue',
+  'set.view': 'Combat', 'set.view.arcade': 'Arcade', 'set.view.arena': 'Arena', 'set.view.hint': 'Arcade : le plateau classique. Arena : ton héros à gauche, l’adversaire à droite.',
   'set.saved': 'Réglages enregistrés sur cet appareil.',
   'set.inGame': 'Le chrono continue pendant ce temps.', 'set.resume': 'Reprendre',
   // fin de partie

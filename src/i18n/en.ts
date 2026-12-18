@@ -193,6 +193,7 @@ export const en: Dict = {
     'pk.done': 'Done', 'pk.toCollection': 'See collection',
     'col.finishes': 'Finishes: {got} / {total}', 'col.equip': 'Finish shown in matches', 'col.locked': 'Find it in packs',
     'set.title': 'Settings', 'set.sfx': 'Sound effects', 'set.music': 'Music', 'set.lang': 'Language',
+    'set.view': 'Battle', 'set.view.arcade': 'Arcade', 'set.view.arena': 'Arena', 'set.view.hint': 'Arcade: the classic board. Arena: your hero on the left, the opponent on the right.',
     'set.saved': 'Settings are saved on this device.',
     'set.inGame': 'The clock keeps running in the meantime.', 'set.resume': 'Resume',
     'end.cash': '+{n} cash', 'end.cashCap': 'Daily limit of {max} reached: come back tomorrow.',
