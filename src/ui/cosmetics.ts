@@ -49,5 +49,5 @@ export function heroPic(hero: HeroId, skin?: string) {
   if (!k) return HERO_ICON[hero];
   if (SKIN_FACE[k.id]) return SKIN_FACE[k.id];
   const svg = SKIN_ICON[k.id] ?? HERO_ICON[hero];
-  return k.filter ? svg.replace('<svg ', `<svg style="filter:${k.filter}" `) : svg;
+  return k.filter ? svg.replace(/^<(svg|img) /, `<$1 style="filter:${k.filter}" `) : svg;
 }

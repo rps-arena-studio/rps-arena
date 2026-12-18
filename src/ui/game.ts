@@ -7,6 +7,7 @@ import {
 } from '../engine/types';
 import { announce, loadVoices, playVoice, sfx, warmVoices, type VoiceLine } from './audio';
 import { Fx } from './fx';
+import { cardArt } from './cardart';
 import { CARD_ICON, HERO_ICON, ICON_BOLT, ICON_GEAR, ICON_HEART, ICON_SOUND_ON, SYM_ICON } from './icons';
 import { getView } from './view';
 import { Coach, type TutoCtx, type TutoScript } from './tutorial';
@@ -69,7 +70,7 @@ export function cardHTML(id: string, extra = '', attrs = '') {
   const tint = d.hero ? `tint-${HEROES[d.hero].sym}` : d.unit ? 'tint-neutral' : '';
   return `<div class="card tilt k-${d.kind} ${sym ? 'sym-' + sym : ''} ${tint} ${extra}" ${attrs}>
     <div class="face"><div class="cost" title="${t('g.energy')}">${ICON_BOLT}<b>${d.cost}</b></div>
-    <div class="art">${CARD_ICON[id] ?? ''}</div>
+    <div class="art">${cardArt(id) || CARD_ICON[id] || ''}</div>
     <div class="cname">${esc(cardName(id))}</div>
     <div class="ctext">${kwText(cardText(id))}</div>
     <div class="ctag">${kind}</div>${d.unit ? `<div class="chp">${ICON_HEART}<b>${d.unit.hp}</b></div>` : ''}</div></div>`;
@@ -744,7 +745,7 @@ export class GameView {
       return `<div class="unit ${u.sym ? 'sym-' + u.sym : 'neutral'} ${targeted ? 'targeted' : ''} ${u.hp < u.maxHp ? 'hurt' : ''}" data-uid="${u.uid}" data-card="${u.defId}">
       <div class="face">
         <div class="uname">${esc(cardName(u.defId))}</div>
-        <div class="uart">${CARD_ICON[u.defId]}</div>
+        <div class="uart">${cardArt(u.defId) || CARD_ICON[u.defId]}</div>
         <div class="ueff">${t(`g.unit.${u.ability}`)}</div>
       </div>
       ${u.sym ? `<div class="res" title="${t('g.resonance', { sym: symName(u.sym) })}">${SYM_ICON[u.sym]}</div>` : `<div class="res guard" title="${t('g.guard')}">${t('g.guardLetter')}</div>`}
