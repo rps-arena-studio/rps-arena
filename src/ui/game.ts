@@ -1046,6 +1046,7 @@ export class GameView {
             this.fx.burst(c.x, c.y, ev.side === this.me ? '#ff4d6d' : '#ffd166', 10 + ev.amount * 3, 4 + ev.amount * 0.6);
             this.fx.shake(Math.min(26, 4 + ev.amount * 2));
             el.classList.remove('hit'); void (el as HTMLElement).offsetWidth; el.classList.add('hit');
+            setTimeout(() => el.classList.remove('hit'), 400); // sinon la planche de dégâts resterait affichée
           }
           sfx.hit(ev.amount >= 7);
           if (ev.side === this.foe) this.stats.dealt += ev.amount;

@@ -1144,6 +1144,18 @@ i.dot.menu { background: #41e08a; box-shadow: 0 0 10px #41e08a; }
 .body-px { display: block; image-rendering: pixelated; transform: translateX(-50%) scale(3); transform-origin: 50% 100%; }
 .fighter.foe .body-px { transform: translateX(-50%) scale(-3, 3); }
 @keyframes breathe { 0%, 100% { translate: 0 0; } 50% { translate: 0 -3px; } }
+/* Héros animés par planches : la planche respire déjà, donc pas de « breathe » en plus. */
+.fighter .sprite:has(.body-anim) { animation: none; }
+.fighter.low .sprite:has(.body-anim) { animation: lowhp .5s steps(2) infinite; }
+.body-anim { translate: -50% 0; background: var(--idle) 0 0 / 600% 100% no-repeat; image-rendering: pixelated; animation: hero-idle .75s steps(6) infinite; }
+.fighter.foe .body-anim { scale: -1 1; }
+.fighter.foe .sprite:has(.body-anim) { animation-delay: 0s; }
+.fighter.foe .body-anim { animation-delay: -.375s; }
+@keyframes hero-idle { from { background-position-x: 0; } to { background-position-x: 120%; } }
+.fighter.hit:has(.body-anim) { animation: none; }
+.fighter.hit .body-anim { background-image: var(--hit); background-size: 400% 100%; animation: hero-hit .36s steps(4) 1; }
+@keyframes hero-hit { from { background-position-x: 0; } to { background-position-x: 133.334%; } }
+.fighter.ko .body-anim { animation: none; }
 .fighter.targeted .sprite { filter: drop-shadow(3px 0 0 var(--red)) drop-shadow(-3px 0 0 var(--red)) drop-shadow(0 3px 0 var(--red)) drop-shadow(0 -3px 0 var(--red)); }
 .fighter.targeted::after { content: ''; position: absolute; left: 50%; bottom: 0; width: 200px; height: 40px; translate: -50% 0; border-radius: 50%;
   border: 4px dotted var(--red); animation: aim .7s ease-in-out infinite alternate; }
