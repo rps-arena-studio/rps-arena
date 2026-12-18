@@ -1,4 +1,5 @@
 import { HERO_ICON, SKIN_ICON } from './icons';
+import { SKIN_FACE } from './sprites';
 // Cosmétiques (maquette de la boutique) : finitions de cartes et skins de héros.
 // Purement visuel : rien ici ne change les règles du combat.
 import type { HeroId } from '../engine/types';
@@ -29,12 +30,14 @@ export function rollFinish(rng: () => number, isUnit: boolean): Finish {
 }
 
 /** Skins de héros : recoloration du sprite et décor de la vignette. */
-export type SkinId = 'magma' | 'tortue' | 'neon' | 'givre';
+export type SkinId = 'magma' | 'tortue' | 'neon' | 'givre' | 'agent';
 export const SKINS: { id: SkinId; hero: HeroId; filter: string; bg: string; price: number }[] = [
   { id: 'magma', hero: 'colosse', filter: 'hue-rotate(-25deg) saturate(1.8) brightness(1.05)', bg: '#3a0a06', price: 800 },
   { id: 'tortue', hero: 'colosse', filter: '', bg: '#0a2a1a', price: 800 },
   { id: 'neon', hero: 'assassin', filter: 'hue-rotate(160deg) saturate(1.6) brightness(1.15)', bg: '#06203a', price: 800 },
   { id: 'givre', hero: 'druide', filter: 'hue-rotate(70deg) saturate(.7) brightness(1.3)', bg: '#0e2a3e', price: 800 },
+  // Bêta : exemple de futur personnage (sprite détaillé), en skin de l'Assassin pour le tester en combat.
+  { id: 'agent', hero: 'assassin', filter: '', bg: '#1a1426', price: 800 },
 ];
 
 /** Filtre CSS du skin choisi pour ce héros (chaîne vide = apparence de base). */
@@ -44,6 +47,7 @@ export const skinFilter = (hero: HeroId, skin?: string) => SKINS.find(k => k.id 
 export function heroPic(hero: HeroId, skin?: string) {
   const k = SKINS.find(x => x.id === skin && x.hero === hero);
   if (!k) return HERO_ICON[hero];
+  if (SKIN_FACE[k.id]) return SKIN_FACE[k.id];
   const svg = SKIN_ICON[k.id] ?? HERO_ICON[hero];
   return k.filter ? svg.replace('<svg ', `<svg style="filter:${k.filter}" `) : svg;
 }

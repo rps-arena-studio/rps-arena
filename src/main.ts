@@ -1,4 +1,5 @@
 import './style.css';
+import { getView, setView, type ViewMode } from './ui/view';
 import './shop.css';
 import type { Difficulty } from './engine/ai';
 import { deckProblems } from './engine/engine';
@@ -238,7 +239,7 @@ function launch() {
   const foe = Math.random() < 0.25 ? d.hero : others[Math.floor(Math.random() * others.length)];
   setPresence('game');
   view = new GameView(stage, d.hero, foe, diff, h => bg.setHeat(h), end, d.cards, undefined, heroPic(d.hero, d.skin),
-    { pic: heroPic(profile.avatar.hero, profile.avatar.skin), name: myName(), title: myTitle(), frame: shownFrame(profile) || 'none' });
+    { pic: heroPic(profile.avatar.hero, profile.avatar.skin), name: myName(), title: myTitle(), frame: shownFrame(profile) || 'none' }, undefined, d.skin);
   void view.start();
 }
 
@@ -690,6 +691,9 @@ function settings() {
     ${slider('vol-music', t('set.music'), musicPct)}
     <div class="set-row"><span>${t('set.lang')}</span>
       <div class="langs">${LANGS.map(l => `<button class="fchip ${l === getLang() ? 'on' : ''}" data-lang="${l}" lang="${l}">${langName(l)}</button>`).join('')}</div></div>
+    <div class="set-row"><span>${t('set.view')}</span>
+      <div class="langs">${(['arcade', 'arena'] as const).map(v => `<button class="fchip ${v === getView() ? 'on' : ''}" data-view="${v}">${t(`set.view.${v}`)}</button>`).join('')}</div></div>
+    <p class="hint">${t('set.view.hint')}</p>
     <p class="hint">${t('set.saved')}</p>
     <button class="btn play" data-back>${t('ok')}</button></div>`);
 }
@@ -920,7 +924,7 @@ async function openOnline(matchId: string) {
   overlay.hidden = true;
   overlay.innerHTML = '';
   view = new GameView(stage, myHero, foeHero, diff, h => bg.setHeat(h), r => void onlineEnd(r, m), undefined, undefined, pic,
-    { pic: heroPic(profile.avatar.hero, profile.avatar.skin), name: myName(), title: myTitle(), frame: shownFrame(profile) || 'none' }, m);
+    { pic: heroPic(profile.avatar.hero, profile.avatar.skin), name: myName(), title: myTitle(), frame: shownFrame(profile) || 'none' }, m, d && d.hero === myHero ? d.skin : undefined);
   void view.start();
 }
 
@@ -1291,8 +1295,22 @@ function gameSettings() {
     <h2>${t('set.title')}</h2>
     ${volSlider('vol-sfx', t('set.sfx'), sfxPct)}
     ${volSlider('vol-music', t('set.music'), musicPct)}
+    <div class="set-row"><span>${t('set.lang')}</span>
+      <div class="langs">${LANGS.map(l => `<button class="fchip ${l === getLang() ? 'on' : ''}" data-lang="${l}" lang="${l}">${langName(l)}</button>`).join('')}</div></div>
     <p class="hint">${t('set.inGame')}</p>
-    <button class="btn play" id="setClose">${t('set.resume')}</button></div>`;
+    <div class="row set-actions"><button class="btn danger" id="setForfeit" ${tutoMode ? '' : 'disabled'}>${tutoMode ? t('g.quitTuto') : `${t('g.forfeit')} <b class="ffn">2</b>`}</button>
+    <button class="btn play" id="setClose">${t('set.resume')}</button></div></div>`;
+  if (tutoMode) return;
+  // Comme avant : le bouton Abandonner ne s'arme qu'après un petit compte à rebours.
+  let n = 2;
+  clearInterval(ffTimer);
+  ffTimer = window.setInterval(() => {
+    const b = overlay.querySelector<HTMLButtonElement>('#setForfeit');
+    if (!b) { clearInterval(ffTimer); return; }
+    n--;
+    if (n > 0) { b.querySelector('.ffn')!.textContent = String(n); sfx.tick(); }
+    else { clearInterval(ffTimer); b.disabled = false; b.textContent = t('ff.yesArmed'); b.classList.add('armed'); sfx.trap(); }
+  }, 1000);
 }
 
 // ------------------------------------------------------------ entrées
@@ -1349,6 +1367,12 @@ overlay.addEventListener('click', e => {
   if (q('[data-packhero]')) { packHero = q('[data-packhero]')!.dataset.packhero as HeroId; sfx.click(); shop(); return; }
   if (q('[data-buyfin]')) { const [id, f] = q('[data-buyfin]')!.dataset.buyfin!.split(':'); buyFinish(id, f as Finish); return; }
   if (q('#ffNo') || q('#setClose')) { sfx.click(); closeForfeit(); return; }
+  if (q('#setForfeit')) {
+    if ((q('#setForfeit') as HTMLButtonElement).disabled) return;
+    closeForfeit();
+    if (tutoMode) menu(); else view?.forfeit();
+    return;
+  }
   if (q('#ffYes')) { if (!(q('#ffYes') as HTMLButtonElement).disabled) { closeForfeit(); view?.forfeit(); } return; }
   const rtab = q('[data-rtab]');
   if (rtab) { sfx.click(); if (rtab.dataset.rtab === 'board') loadBoard(); ranked(rtab.dataset.rtab as 'board' | 'ladder'); return; }
@@ -1391,7 +1415,8 @@ overlay.addEventListener('click', e => {
   else if (q('[data-avatar]')) { const [hero, skin] = q('[data-avatar]')!.dataset.avatar!.split(':'); profile.avatar = { hero: hero as HeroId, skin: skin || undefined }; saveProfile(profile); syncCosmetics(); sfx.select(); profileScreen(); }
   else if (q('[data-title]')) { profile.title = q('[data-title]')!.dataset.title!; saveProfile(profile); syncCosmetics(); sfx.select(); profileScreen(); }
   else if (q('[data-frame]')) { profile.frame = q('[data-frame]')!.dataset.frame!; saveProfile(profile); syncCosmetics(); sfx.select(); profileScreen(); }
-  else if (q('[data-lang]')) { setLang(q('[data-lang]')!.dataset.lang as Lang); sfx.click(); settings(); }
+  else if (q('[data-lang]')) { setLang(q('[data-lang]')!.dataset.lang as Lang); sfx.click(); if (screen === 'game') { overlay.hidden = true; gameSettings(); } else settings(); }
+  else if (q('[data-view]')) { setView(q('[data-view]')!.dataset.view as ViewMode); sfx.click(); settings(); }
   else if (q('#mute')) { applyMute(!isMuted()); sfx.click(); menu(); }
   else if (q('#again')) { sfx.lock(); launch(); }
   else if (q('[data-back]') || q('[data-menu]')) { sfx.click(); menu(); }

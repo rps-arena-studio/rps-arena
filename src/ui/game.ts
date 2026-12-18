@@ -7,13 +7,16 @@ import {
 } from '../engine/types';
 import { announce, loadVoices, playVoice, sfx, warmVoices, type VoiceLine } from './audio';
 import { Fx } from './fx';
-import { CARD_ICON, HERO_ICON, ICON_BOLT, ICON_HEART, ICON_SOUND_ON, SYM_ICON } from './icons';
+import { CARD_ICON, HERO_ICON, ICON_BOLT, ICON_GEAR, ICON_HEART, ICON_SOUND_ON, SYM_ICON } from './icons';
+import { getView } from './view';
 import { Coach, type TutoCtx, type TutoScript } from './tutorial';
 import { cardName, cardText, diffName, fromEngine, hero as heroTxt, keywords, symName, t } from '../i18n';
 import type { OnlineLink } from '../net/match';
 import type { UiKey } from '../i18n/fr';
 import { heroPic } from './cosmetics';
 import { FRAMES } from './profile';
+import { heroBody } from './sprites';
+import { skinFilter } from './cosmetics';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<T>(sel)!;
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -94,6 +97,8 @@ export class GameView {
   private me: Side = 0;
   private foe: Side = 1;
   private sel: Selection = { target: { type: 'hero' }, ult: false };
+  /** Vue « arena » (héros en pied) ou « arcade » (plateau classique). */
+  private readonly arena = getView() === 'arena';
   private phase: 'intro' | 'decide' | 'resolve' | 'over' = 'intro';
   /** Instant (performance.now) où la manche en cours a commencé. */
   private roundStart = 0;
@@ -131,13 +136,18 @@ export class GameView {
     private ident?: { pic: string; name: string; title: string; frame: string },
     /** Partie en ligne : le serveur arbitre, l'adversaire est un joueur. */
     private net?: OnlineLink,
+    /** Skin du héros joué (sprite en pied dans l'arène). */
+    private mySkin?: string,
   ) {
-    stage.innerHTML = this.layout();
+    // Format choisi dans les paramètres : plateau « arcade » ou héros en pied « arena ».
+    stage.classList.toggle('arena-view', this.arena);
+    stage.innerHTML = this.arena ? this.layout() : this.layoutArcade();
     this.fx = new Fx($<HTMLCanvasElement>('#fx', stage), stage);
     this.bind();
     if (tuto) {
       this.coach = new Coach(stage, () => this.tutoCtx());
-      $('#forfeitBtn', stage).textContent = t('g.quitTuto');
+      const ff = stage.querySelector('#forfeitBtn');
+      if (ff) ff.textContent = t('g.quitTuto');
     }
   }
 
@@ -384,7 +394,8 @@ export class GameView {
 
   // ---------------------------------------------------------------- layout
 
-  private layout() {
+  /** Vue « arcade » : le plateau classique, sans les héros en pied. */
+  private layoutArcade() {
     const slot = (id: string) => `<div class="slot" id="${id}"><div class="flip"><div class="back"></div><div class="front"></div></div></div>`;
     return `
     <canvas id="fx"></canvas>
@@ -428,6 +439,44 @@ export class GameView {
     <div class="mull" id="mull" hidden></div>
     <div class="count" id="count" hidden></div>`;
   }
+  private layout() {
+    const slot = (id: string) => `<div class="slot" id="${id}"><div class="flip"><div class="back"></div><div class="front"></div></div></div>`;
+    // Vue arène : les deux héros face à face, leurs unités en arc devant eux, le duel au centre.
+    return `
+    <canvas id="fx"></canvas>
+    <div class="field" aria-hidden="true"><i class="ring"></i><i class="mid"></i></div>
+    <div class="fighter me" id="myBody"></div>
+    <div class="fighter foe" id="foeBody"></div>
+    <section class="hpanel me" id="myHero"></section>
+    <section class="hpanel foe" id="foeHero"></section>
+    <div class="camp foe" id="foeUnits"></div>
+    <div class="camp me" id="myUnits"></div>
+    <div class="duel">${slot('mySlot')}<div class="vs">VS</div>${slot('foeSlot')}</div>
+    <div class="act me" id="myPlay"></div>
+    <div class="act foe" id="foePlay"></div>
+    <div class="banner" id="banner"></div>
+    <div class="rt-big" id="rtBig"></div>
+    <section class="clock" id="clock">
+      <div class="time" id="time">3:00</div>
+      <div class="round" id="roundNo"></div>
+      <div class="rt" id="rt">
+        <div class="rt-head"><span id="rtLabel">${t('g.choose')}</span><b id="rtNum">9</b></div>
+        <div class="rt-seg" id="rtSeg">${Array.from({ length: TIMING.choose + TIMING.reveal }, (_, i) => `<i class="${i < TIMING.choose ? 'c' : 'r'}"></i>`).join('')}</div>
+      </div>
+      <div class="sd" id="sd"></div>
+      <button class="gear-btn" id="gameSetBtn" title="${t('set.title')}">${ICON_GEAR}</button>
+    </section>
+    <button class="ult-orb" id="ultBtn"></button>
+    <div class="foe-hand" id="foeHand"></div>
+    <section class="decks" id="decks"></section>
+    <section class="syms" id="syms"></section>
+    <section class="hand" id="hand"></section>
+    <div class="peek" id="preview"></div>
+    <div class="toast" id="toast"></div>
+    <div class="intro" id="intro" hidden></div>
+    <div class="mull" id="mull" hidden></div>
+    <div class="count" id="count" hidden></div>`;
+  }
 
   private bind() {
     const st = this.stage;
@@ -437,7 +486,7 @@ export class GameView {
       const symBtn = el.closest<HTMLElement>('[data-sym]');
       const cardEl = el.closest<HTMLElement>('[data-hand]');
       const staged = el.closest<HTMLElement>('[data-staged]');
-      const foeT = el.closest<HTMLElement>('#foeHero, #foeUnits [data-uid]');
+      const foeT = el.closest<HTMLElement>('#foeHero, #foeBody, #foeUnits [data-uid]');
       const trapBtn = el.closest<HTMLElement>('[data-trap]');
       if (trapBtn) {
         this.sel.trapSym = trapBtn.dataset.trap as Sym;
@@ -659,11 +708,16 @@ export class GameView {
     const h = HEROES[p.hero], ht = heroTxt(p.hero);
     const pct = Math.max(0, p.hp / p.maxHp) * 100;
     const isMe = side === this.me;
-    const ready = p.ult >= RULES.ultMax;
     const targeted = !isMe && this.phase === 'decide' && this.sel.target.type === 'hero';
     el.classList.toggle('targeted', targeted);
     el.classList.toggle('low', p.hp <= p.maxHp * 0.3);
-    const hist = p.history.slice(-6);
+    const hist = p.history.slice(this.arena ? -3 : -6);
+    const ready = p.ult >= RULES.ultMax;
+    // En arcade, l'ultime est une barre sous le héros ; en arena, c'est le rond près de la main.
+    const ultbar = this.arena ? '' : `<button class="ultbar ${ready ? 'ready' : ''} ${isMe && this.sel.ult ? 'armed' : ''} ${isMe ? 'mine' : ''}" ${isMe ? 'id="ultBtn"' : 'tabindex="-1"'} title="${esc(ht.ultText)}">
+        <i style="width:${(p.ult / RULES.ultMax) * 100}%"></i>
+        <span><b>${esc(ht.ultName)}</b>${ready ? (isMe ? (this.sel.ult ? t('g.ult.armed') : t('g.ult.readyKey')) : t('g.ult.ready')) : ` · ${p.ult} %`}</span>
+      </button>`;
     const extras = this.extras(p, isMe);
     el.innerHTML = `
       <div class="htop">
@@ -676,18 +730,18 @@ export class GameView {
             ${p.hero === 'assassin' && p.streak > 0 ? `<span class="tagx">${t('g.momentum', { n: Math.min(3, p.streak) })}</span>` : ''}</div>
         </div>
       </div>
-      <button class="ultbar ${ready ? 'ready' : ''} ${isMe && this.sel.ult ? 'armed' : ''} ${isMe ? 'mine' : ''}" ${isMe ? 'id="ultBtn"' : 'tabindex="-1"'} title="${esc(ht.ultText)}">
-        <i style="width:${(p.ult / RULES.ultMax) * 100}%"></i>
-        <span><b>${esc(ht.ultName)}</b>${ready ? (isMe ? (this.sel.ult ? t('g.ult.armed') : t('g.ult.readyKey')) : t('g.ult.ready')) : ` · ${p.ult} %`}</span>
-      </button>
+      ${ultbar}
       ${extras ? `<div class="pips">${extras}</div>` : ''}
-      <div class="hist"><small>${t('g.lastMoves')}</small>${hist.map(s => `<span class="chip sym-${s}" title="${symName(s)}">${SYM_ICON[s]}</span>`).join('') || `<em>${t('g.none')}</em>`}</div>
+      ${this.arena
+        ? `<div class="hist" title="${t('g.lastMoves')}">${hist.map(s => `<span class="chip sym-${s}" title="${symName(s)}">${SYM_ICON[s]}</span>`).join('') || `<em>${t('g.none')}</em>`}</div>`
+        : `<div class="hist"><small>${t('g.lastMoves')}</small>${hist.map(s => `<span class="chip sym-${s}" title="${symName(s)}">${SYM_ICON[s]}</span>`).join('') || `<em>${t('g.none')}</em>`}</div>`}
       ${targeted ? '<div class="reticle"></div>' : ''}`;
   }
 
   private unitHTML(u: Unit, side: Side) {
     const targeted = side === this.foe && this.phase === 'decide' && this.sel.target.type === 'unit' && this.sel.target.uid === u.uid;
-    return `<div class="unit ${u.sym ? 'sym-' + u.sym : 'neutral'} ${targeted ? 'targeted' : ''} ${u.hp < u.maxHp ? 'hurt' : ''}" data-uid="${u.uid}" data-card="${u.defId}">
+    if (!this.arena) {
+      return `<div class="unit ${u.sym ? 'sym-' + u.sym : 'neutral'} ${targeted ? 'targeted' : ''} ${u.hp < u.maxHp ? 'hurt' : ''}" data-uid="${u.uid}" data-card="${u.defId}">
       <div class="face">
         <div class="uname">${esc(cardName(u.defId))}</div>
         <div class="uart">${CARD_ICON[u.defId]}</div>
@@ -696,6 +750,41 @@ export class GameView {
       ${u.sym ? `<div class="res" title="${t('g.resonance', { sym: symName(u.sym) })}">${SYM_ICON[u.sym]}</div>` : `<div class="res guard" title="${t('g.guard')}">${t('g.guardLetter')}</div>`}
       <div class="uhp">${ICON_HEART}<b>${Math.max(0, u.hp)}</b></div>
       ${targeted ? '<div class="reticle"></div>' : ''}</div>`;
+    }
+    // Mini-créature posée dans l'arène : l'effet se lit dans l'infobulle et dans l'aperçu au survol.
+    return `<div class="unit creature ${u.sym ? 'sym-' + u.sym : 'neutral'} ${targeted ? 'targeted' : ''} ${u.hp < u.maxHp ? 'hurt' : ''}" data-uid="${u.uid}" data-card="${u.defId}"
+>
+      <div class="pedestal"></div>
+      <div class="uart">${CARD_ICON[u.defId]}</div>
+      <div class="uname">${esc(cardName(u.defId))}</div>
+      <div class="utip">${cardHTML(u.defId, 'tip')}</div>
+      <div class="uhp">${ICON_HEART}<b>${Math.max(0, u.hp)}</b></div>
+      ${targeted ? '<div class="reticle"></div>' : ''}</div>`;
+  }
+
+  /** Ultime : un rond qui se remplit, qui brille quand il est prêt, et qu'on touche pour l'activer. */
+  private renderUlt(p: PlayerState) {
+    const ht = heroTxt(p.hero), pct = Math.round((p.ult / RULES.ultMax) * 100), ready = p.ult >= RULES.ultMax;
+    const b = $('#ultBtn', this.stage);
+    b.className = `ult-orb ${ready ? 'ready' : ''} ${ready && this.sel.ult ? 'armed' : ''}`;
+    b.style.setProperty('--p', String(Math.min(100, pct)));
+    b.title = `${ht.ultName}${t('colon')}${ht.ultText}`;
+    b.innerHTML = `<span class="orb"><b>${esc(ht.ultName)}</b><em>${ready ? (this.sel.ult ? '✓' : 'U') : `${pct} %`}</em></span>`;
+  }
+
+  /** Le héros en pied dans l'arène (cible cliquable du côté adverse). */
+  private renderBody(el: HTMLElement, p: PlayerState, side: Side) {
+    const isMe = side === this.me;
+    const skin = isMe ? this.mySkin : undefined;
+    const key = `${p.hero}:${skin ?? ''}`;
+    if (el.dataset.key !== key) {
+      el.dataset.key = key;
+      el.innerHTML = `<div class="shadow"></div><div class="sprite">${heroBody(p.hero, skin, skinFilter(p.hero, skin))}</div>`;
+    }
+    const targeted = !isMe && this.phase === 'decide' && this.sel.target.type === 'hero';
+    el.classList.toggle('targeted', targeted);
+    el.classList.toggle('low', p.hp <= p.maxHp * 0.3);
+    el.classList.toggle('ko', p.hp <= 0);
   }
 
   /** Reliques et piège : petites pastilles, le détail est dans l'infobulle. */
@@ -709,6 +798,11 @@ export class GameView {
     const st = this.stage;
     this.renderHero($('#myHero', st), players[this.me], this.me);
     this.renderHero($('#foeHero', st), players[this.foe], this.foe);
+    if (this.arena) {
+      this.renderBody($('#myBody', st), players[this.me], this.me);
+      this.renderBody($('#foeBody', st), players[this.foe], this.foe);
+      this.renderUlt(players[this.me]);
+    }
     // Plateau : toujours 3 emplacements par joueur, les vides en pointillés.
     const units = (side: Side) => {
       const us: string[] = Array.from({ length: RULES.maxUnits }, (_, i) => `<div class="unit empty" data-slot="${i}"></div>`);
@@ -717,7 +811,8 @@ export class GameView {
       const sel = this.sel;
       if (side === this.me && this.phase === 'decide' && players === this.g.players && sel.unit !== undefined && sel.slot !== undefined && sel.slot >= 0) {
         const id = players[side].hand[sel.unit];
-        if (id) us[sel.slot] = `<div class="unit ghost" data-staged="unit" data-card="${id}" title="${t('g.ghostTip')}">${cardHTML(id, 'mini')}</div>`;
+        if (id && !this.arena) us[sel.slot] = `<div class="unit ghost" data-staged="unit" data-card="${id}" title="${t('g.ghostTip')}">${cardHTML(id, 'mini')}</div>`;
+        else if (id) us[sel.slot] = `<div class="unit creature ghost ${CARDS[id].unit?.sym ? 'sym-' + CARDS[id].unit!.sym : 'neutral'}" data-staged="unit" data-card="${id}" title="${t('g.ghostTip')}"><div class="pedestal"></div><div class="uart">${CARD_ICON[id] ?? ''}</div><div class="uname">${esc(cardName(id))}</div></div>`;
       }
       return us.join('');
     };
@@ -735,11 +830,10 @@ export class GameView {
     fh.innerHTML = `<div class="backs">${fp.hand.map(() => '<i></i>').join('')}</div><b>${fp.hand.length}</b>`;
   }
 
-  /** Grand aperçu lisible de la carte survolée (main, unité, carte jouée), dans la colonne de droite. */
+  /** Choix du symbole d'un piège, au centre (le texte des cartes se lit dans la main et dans les bulles des unités). */
   private showPreview(id: string | null) {
     const el = $('#preview', this.stage);
     const sel = this.phase === 'decide' && this.sel.card !== undefined ? this.g.players[this.me].hand[this.sel.card] : null;
-    const show = id ?? sel;
     // Carte qui demande un symbole (piège) : le choix se fait en grand ici, tant qu'on ne lit pas une autre carte.
     if (sel && CARDS[sel].needsSym && (!id || id === sel)) {
       el.innerHTML = `<div class="trap-pick" id="trapPick">
@@ -749,7 +843,9 @@ export class GameView {
         <p class="tp-txt">${kwText(cardText(sel))}</p></div>`;
       return;
     }
-    el.innerHTML = show ? cardHTML(show, 'big') : `<p class="phint">${t('g.hover')}</p>`;
+    // Arcade : grand aperçu de la carte survolée dans la colonne de droite. Arena : rien (texte dans la main).
+    const show = id ?? sel;
+    el.innerHTML = this.arena ? '' : show ? cardHTML(show, 'big') : `<p class="phint">${t('g.hover')}</p>`;
   }
 
   private renderDecision() {
@@ -952,9 +1048,14 @@ export class GameView {
 
   private pause(ms: number) { return wait(ms * this.speed); }
 
+  /** Élément qui représente le héros : le corps en pied (arena) ou le cadre (arcade). */
+  private heroSel(isMe: boolean) {
+    return this.arena ? (isMe ? '#myBody' : '#foeBody') : (isMe ? '#myHero' : '#foeHero');
+  }
+
   private targetEl(side: Side, t: Target): Element | null {
     const isMe = side === this.me;
-    if (t.type === 'hero') return $(isMe ? '#myHero' : '#foeHero', this.stage);
+    if (t.type === 'hero') return $(this.heroSel(isMe), this.stage);
     return this.stage.querySelector(`${isMe ? '#myUnits' : '#foeUnits'} [data-uid="${t.uid}"]`);
   }
 
@@ -993,7 +1094,7 @@ export class GameView {
           this.banner(heroTxt(ev.hero).ultName, `ult ${ev.side === this.me ? 'me' : 'foe'}`, 900);
           sfx.ult();
           this.fx.shake(18);
-          const c = this.fx.center($(ev.side === this.me ? '#myHero' : '#foeHero', this.stage));
+          const c = this.fx.center($(this.heroSel(ev.side === this.me), this.stage));
           this.fx.burst(c.x, c.y, SYM_COLOR[h.sym], 60, 10);
           await this.pause(d);
           break;
@@ -1029,6 +1130,7 @@ export class GameView {
             this.fx.burst(c.x, c.y, ev.side === this.me ? '#ff4d6d' : '#ffd166', 10 + ev.amount * 3, 4 + ev.amount * 0.6);
             this.fx.shake(Math.min(26, 4 + ev.amount * 2));
             el.classList.remove('hit'); void (el as HTMLElement).offsetWidth; el.classList.add('hit');
+            setTimeout(() => el.classList.remove('hit'), 400); // sinon la planche de dégâts resterait affichée
           }
           sfx.hit(ev.amount >= 7);
           if (ev.side === this.foe) this.stats.dealt += ev.amount;
@@ -1088,7 +1190,7 @@ export class GameView {
     const loser = hp[0] === hp[1] ? null : hp[0] < hp[1] ? 0 : 1;
     if (loser === null) { this.banner(t('g.tie'), 'tie', 1200); sfx.tie(); }
     else {
-      const el = $(loser === this.me ? '#myHero' : '#foeHero', this.stage);
+      const el = $(this.heroSel(loser === this.me), this.stage);
       const c = this.fx.center(el);
       this.fx.burst(c.x, c.y, '#ffffff', 60, 10);
       this.fx.shake(20);
