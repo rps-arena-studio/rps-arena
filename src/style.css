@@ -629,6 +629,7 @@ button.hslot:hover .hbubble, button.hslot:focus-visible .hbubble { display: bloc
 }
 html, body { font: 400 16px/1.2 'Jersey 10', system-ui, sans-serif; font-size-adjust: .62; letter-spacing: .5px; -webkit-font-smoothing: none; background: #0a0612; }
 .ico.px { image-rendering: pixelated; }
+.ico.sym-ico { object-fit: contain; pointer-events: none; user-select: none; }
 .crt { background:
     repeating-linear-gradient(0deg, #0000 0 2px, #00000040 2px 3px),
     repeating-linear-gradient(90deg, #ff000008 0 1px, #00ff0006 1px 2px, #0000ff08 2px 3px),
