@@ -1097,11 +1097,214 @@ i.dot.menu { background: #41e08a; box-shadow: 0 0 10px #41e08a; }
 .card .chp { z-index: 6; }
 .li .cart { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; image-rendering: pixelated; border: 2px solid var(--ink); }
 /* Unités sur le plateau : la créature remplit le cadre, nom en haut, effet en bas. */
-.unit .face { position: relative; overflow: hidden; justify-content: space-between; }
-.unit .uart { position: absolute; inset: 0; width: auto; height: auto; }
+.unit:not(.creature) .face { position: relative; overflow: hidden; justify-content: space-between; }
+.unit:not(.creature) .uart { position: absolute; inset: 0; width: auto; height: auto; }
 .unit .uart .cart { width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; image-rendering: pixelated; display: block; }
-.unit .uname, .unit .ueff { position: relative; z-index: 1; }
-.unit .uname { background: #14101fb3; padding: 0 5px; }
+.unit:not(.creature) .uname, .unit .ueff { position: relative; z-index: 1; }
+.unit:not(.creature) .uname { background: #14101fb3; padding: 0 5px; }
 .unit .ueff { opacity: 0; transition: opacity .15s; }
 .unit:hover .ueff { opacity: 1; }
 .peek .card .ctext { opacity: 1; transform: none; }
+/* ============================================================ VUE ARÈNE (seulement en mode « Arena » : #stage.arena-view)
+   Les deux héros face à face (toi à gauche, l'adversaire à droite), leurs unités en arc devant eux,
+   le duel des symboles au centre, le chrono en haut. Seules les infos utiles restent à l'écran :
+   les détails (effets, passifs) se lisent au survol. */
+#stage.arena-view .field { position: absolute; inset: 0; pointer-events: none; }
+#stage.arena-view .field::before { content: ''; position: absolute; left: 0; right: 0; top: 330px; bottom: 0;
+  background: repeating-linear-gradient(0deg, #0000 0 22px, #ffffff08 22px 24px), var(--dither), linear-gradient(#2a1846, #160c28 60%, #0e0820);
+  border-top: 4px solid var(--ink); box-shadow: 0 -4px 0 #6a4ab0, inset 0 6px 0 #3a2466; }
+#stage.arena-view .field .mid { position: absolute; left: 638px; top: 336px; bottom: 0; width: 4px;
+  background: repeating-linear-gradient(#ffffff1c 0 10px, #0000 10px 20px); }
+#stage.arena-view .field .ring { position: absolute; left: 640px; top: 470px; width: 280px; height: 120px; translate: -50% -50%; border-radius: 50%;
+  border: 4px solid #ffffff1c; box-shadow: 0 0 0 4px #0002, inset 0 0 0 10px #ffffff07; background: #ffffff05; }
+
+/* Cadres des héros : en haut, de chaque côté. */
+#stage.arena-view .hpanel { width: 490px; top: 12px; bottom: auto; padding: 8px 10px; gap: 6px; z-index: 6; }
+#stage.arena-view .hpanel.me { left: 14px; }
+#stage.arena-view .hpanel.foe { left: auto; right: 14px; }
+#stage.arena-view .hpanel.foe .htop { flex-direction: row-reverse; }
+#stage.arena-view .hpanel.foe .hinfo { align-items: flex-end; text-align: right; }
+#stage.arena-view .hpanel.foe .hp { width: 100%; }
+#stage.arena-view .hpanel.foe .hp i { inset: 0 0 0 auto; }
+#stage.arena-view .hpanel.foe .hp span { justify-content: flex-end; }
+#stage.arena-view .hpanel .portrait { width: 64px; height: 64px; }
+#stage.arena-view .hpanel .hist { justify-content: flex-start; min-height: 22px; }
+#stage.arena-view .hpanel.foe .hist { justify-content: flex-end; }
+#stage.arena-view .hpanel .chip { width: 22px; height: 22px; padding: 2px; }
+#stage.arena-view .hpanel .ultbar { height: 22px; }
+#stage.arena-view .hpanel .ultbar span { font-size: 12px; line-height: 16px; }
+#stage.arena-view .hpanel.foe .ptip { left: auto; right: -4px; }
+.portrait .ico.img, #stage.arena-view .ico.img { object-fit: contain; image-rendering: pixelated; }
+
+/* Chrono au centre, boutons à côté. */
+#stage.arena-view .clock { position: absolute; left: 640px; top: 10px; translate: -50% 0; width: 250px; padding: 4px 8px 6px; z-index: 6; }
+#stage.arena-view .clock .time { font-size: 40px; line-height: 1; }
+#stage.arena-view .clock .round { margin: 0 0 2px; font-size: 12px; }
+#stage.arena-view .clock .rt { width: 226px; }
+#stage.arena-view .clock .rt-head span { font-size: 18px; } #stage.arena-view .clock .rt-head b { font-size: 26px; }
+#stage.arena-view .clock .rt-seg i { height: 12px; }
+#stage.arena-view .clock .sd { min-height: 0; }
+#stage.arena-view .side-bar { position: absolute; left: 360px; top: 14px; flex-direction: column; align-items: stretch; gap: 6px; z-index: 6; }
+#stage.arena-view .foe-hand { position: absolute; left: 1110px; translate: -50% 0; top: 534px; flex: none; z-index: 6; }
+#stage.arena-view .foe-hand .backs { height: 30px; } #stage.arena-view .foe-hand .backs i { width: 21px; height: 30px; }
+#stage.arena-view .decks { inset: 0; width: auto; pointer-events: none; z-index: 6; }
+#stage.arena-view .decks .pile { position: absolute; flex-direction: row; gap: 6px; pointer-events: auto; }
+#stage.arena-view .decks .pile .stack { width: 76px; height: 106px; }
+#stage.arena-view .decks .pile .stack i { width: 68px; height: 98px; left: calc(var(--k) * 2px); top: calc(var(--k) * -2px); }
+#stage.arena-view .decks .pile .stack b { width: 68px; height: 98px; font-size: 44px; translate: calc(var(--top, 3) * 2px) calc(var(--top, 3) * -2px); }
+#stage.arena-view .decks .pile span { display: none; }
+/* Les deux paquets, collés en bas à droite : rose = adversaire, bleu = toi. */
+#stage.arena-view .decks .pile.foe { right: 106px; bottom: 14px; }
+#stage.arena-view .decks .pile.me { right: 22px; bottom: 16px; }
+
+/* Les héros en pied. */
+#stage.arena-view .fighter { position: absolute; top: 176px; width: 240px; height: 350px; z-index: 3; }
+#stage.arena-view .fighter.me { left: 50px; }
+#stage.arena-view .fighter.foe { left: 990px; cursor: var(--cur-aim); }
+#stage.arena-view .fighter .shadow { position: absolute; left: 50%; bottom: 4px; width: 170px; height: 26px; translate: -50% 0; border-radius: 50%; background: #0008; }
+#stage.arena-view .fighter .sprite { position: absolute; left: 50%; bottom: 16px; animation: breathe 2.4s steps(2, jump-none) infinite; }
+#stage.arena-view .fighter.foe .sprite { animation-delay: -1.2s; }
+#stage.arena-view .body-px { display: block; image-rendering: pixelated; transform: translateX(-50%) scale(3); transform-origin: 50% 100%; }
+#stage.arena-view .fighter.foe .body-px { transform: translateX(-50%) scale(-3, 3); }
+@keyframes breathe { 0%, 100% { translate: 0 0; } 50% { translate: 0 -3px; } }
+/* Héros animés par planches : la planche respire déjà, donc pas de « breathe » en plus. */
+#stage.arena-view .fighter .sprite:has(.body-anim) { animation: none; }
+#stage.arena-view .fighter.low .sprite:has(.body-anim) { animation: lowhp .5s steps(2) infinite; }
+#stage.arena-view .body-anim { translate: -50% 0; background: var(--idle) 0 0 / 600% 100% no-repeat; image-rendering: pixelated; animation: hero-idle .75s steps(6) infinite; }
+#stage.arena-view .fighter.foe .body-anim { scale: -1 1; }
+#stage.arena-view .fighter.foe .sprite:has(.body-anim) { animation-delay: 0s; }
+#stage.arena-view .fighter.foe .body-anim { animation-delay: -.375s; }
+@keyframes hero-idle { from { background-position-x: 0; } to { background-position-x: 120%; } }
+#stage.arena-view .fighter.hit:has(.body-anim) { animation: none; }
+#stage.arena-view .fighter.hit .body-anim { background-image: var(--hit); background-size: 400% 100%; animation: hero-hit .36s steps(4) 1; }
+@keyframes hero-hit { from { background-position-x: 0; } to { background-position-x: 133.334%; } }
+#stage.arena-view .fighter.ko .body-anim { animation: none; }
+#stage.arena-view .fighter.targeted .sprite { filter: drop-shadow(3px 0 0 var(--red)) drop-shadow(-3px 0 0 var(--red)) drop-shadow(0 3px 0 var(--red)) drop-shadow(0 -3px 0 var(--red)); }
+#stage.arena-view .fighter.targeted::after { content: ''; position: absolute; left: 50%; bottom: 0; width: 200px; height: 40px; translate: -50% 0; border-radius: 50%;
+  border: 4px dotted var(--red); animation: aim .7s ease-in-out infinite alternate; }
+#stage.arena-view .fighter.low .sprite { animation: breathe 2.4s steps(2, jump-none) infinite, lowhp .5s steps(2) infinite; }
+@keyframes lowhp { 50% { filter: brightness(1.5) sepia(1) hue-rotate(-50deg) saturate(3); } }
+#stage.arena-view .fighter.ko .sprite { animation: none; rotate: -90deg; translate: 0 -40px; opacity: .5; transition: rotate .4s, opacity .4s; }
+#stage.arena-view .fighter.foe.ko .sprite { rotate: 90deg; }
+
+/* Le duel : vos deux symboles, en haut au centre. */
+#stage.arena-view .duel { position: absolute; left: 640px; top: 156px; translate: -50% 0; display: flex; align-items: center; gap: 12px; z-index: 4; }
+#stage.arena-view .duel .slot { width: 96px; height: 130px; }
+#stage.arena-view .duel .front .ico { height: 70px; }
+#stage.arena-view .act { position: absolute; top: 334px; width: 120px; height: 170px; z-index: 5; }
+#stage.arena-view .act.me { left: 512px; } #stage.arena-view .act.foe { left: 648px; }
+
+/* Unités : des mini-créatures sur socle, en arc devant leur héros. */
+#stage.arena-view .camp { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+#stage.arena-view .camp .unit { position: absolute; width: 112px; height: 124px; pointer-events: auto; border: 0; background: none; border-radius: 0; }
+#stage.arena-view .camp.me .unit:nth-child(1) { left: 396px; top: 286px; } #stage.arena-view .camp.me .unit:nth-child(2) { left: 328px; top: 380px; } #stage.arena-view .camp.me .unit:nth-child(3) { left: 260px; top: 474px; }
+#stage.arena-view .camp.foe .unit:nth-child(1) { left: 772px; top: 286px; } #stage.arena-view .camp.foe .unit:nth-child(2) { left: 840px; top: 380px; } #stage.arena-view .camp.foe .unit:nth-child(3) { left: 908px; top: 474px; }
+#stage.arena-view .camp.foe .unit.creature { cursor: var(--cur-aim); }
+#stage.arena-view .camp .unit.empty::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 8px; height: 26px; border-radius: 50%;
+  border: 3px dashed #ffffff26; background: #0002; }
+#stage.arena-view.drag-unit #myUnits .unit.empty::after { border-color: var(--gold); background: #ffcc3318; animation: pulse .5s infinite alternate; }
+#stage.arena-view #myUnits .unit.empty.over::after { background: #ffcc3355; scale: 1.1; }
+#stage.arena-view .creature .pedestal { position: absolute; left: 8px; right: 8px; bottom: 6px; height: 28px; border-radius: 50%; border: 4px solid var(--ink);
+  background: var(--dither), #4a3a7a; box-shadow: 0 4px 0 #0008; }
+#stage.arena-view .creature.sym-R .pedestal { background: var(--dither), #c45a1a; } #stage.arena-view .creature.sym-P .pedestal { background: var(--dither), #168a4e; }
+#stage.arena-view .creature.sym-S .pedestal { background: var(--dither), #b8166a; }
+#stage.arena-view .creature .uart { position: absolute; left: 16px; top: 2px; width: 80px; height: 80px; filter: drop-shadow(0 4px 0 #0006);
+  animation: hover 1.6s steps(2, jump-none) infinite; }
+#stage.arena-view .camp .unit:nth-child(2) .uart { animation-delay: -.5s; } #stage.arena-view .camp .unit:nth-child(3) .uart { animation-delay: -1.1s; }
+#stage.arena-view .camp.foe .creature .uart { scale: -1 1; }
+@keyframes hover { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
+#stage.arena-view .creature .uname { position: absolute; left: 50%; bottom: -14px; translate: -50% 0; white-space: nowrap; font-size: 13px; line-height: 1;
+  padding: 2px 5px; background: var(--ink); color: var(--txt); text-transform: uppercase; }
+#stage.arena-view .creature .res { left: -2px; top: 2px; width: 28px; height: 28px; padding: 3px; }
+#stage.arena-view .creature .uhp { right: -4px; bottom: 6px; width: 36px; height: 36px; }
+#stage.arena-view .creature .uhp b { font-size: 16px; }
+#stage.arena-view .creature.targeted .uart { filter: drop-shadow(3px 0 0 var(--red)) drop-shadow(-3px 0 0 var(--red)) drop-shadow(0 3px 0 var(--red)) drop-shadow(0 -3px 0 var(--red)); }
+#stage.arena-view .unit.creature.ghost { display: block; border: 0; background: none; opacity: .65; animation: none; }
+#stage.arena-view .unit.creature.ghost .pedestal { border-style: dashed; border-color: var(--gold); }
+
+/* Pierre, Feuille, Ciseaux : trois jetons ronds en bas à gauche. */
+#stage.arena-view .syms { left: 44px; top: 612px; translate: none; gap: 12px; z-index: 7; }
+#stage.arena-view .symcard { width: 96px; height: 96px; }
+#stage.arena-view .symcard .face { border-radius: 50% !important; padding: 10px 6px 4px; justify-content: center; }
+#stage.arena-view .symcard .ico { height: 48px; }
+#stage.arena-view .symcard b { font-size: 12px; }
+#stage.arena-view .symcard kbd { left: 50%; top: -14px; translate: -50% 0; background: var(--ink); color: #fff; padding: 0 5px; }
+
+/* Ta main : en bas, du centre vers la droite. */
+#stage.arena-view .hand { left: 452px; top: 572px; width: 500px; height: 130px; z-index: 8; }
+#stage.arena-view .hand .card { left: calc(var(--i) * min(112px, 400px / max(1, var(--n) - 1))); }
+
+/* Aperçu de la carte survolée : en bas à droite, net (pas d'agrandissement flou). */
+#stage.arena-view .peek { position: absolute; left: 640px; top: 300px; translate: -50% 0; width: 300px; display: grid; justify-items: center; pointer-events: none; z-index: 12; }
+#stage.arena-view .peek:has(.trap-pick) { pointer-events: auto; }
+#stage.arena-view .card.big { width: 200px; height: 280px; transform: none; }
+#stage.arena-view .card.big .art { height: 84px; }
+#stage.arena-view .card.big .cname { font-size: 20px; }
+#stage.arena-view .card.big .ctext { font-size: 16px; line-height: 1.15; padding: 4px 6px; }
+#stage.arena-view .card.big .ctag { font-size: 14px; }
+
+#stage.arena-view .toast { top: 548px; }
+#stage.arena-view.pregame .fighter, #stage.arena-view.pregame .camp { opacity: .9; }
+
+/* Unités : bulle avec leur carte au survol, à côté (vers le centre). */
+#stage.arena-view .creature .res { display: none; }
+#stage.arena-view .creature .utip { display: none; position: absolute; top: -40px; z-index: 30; pointer-events: none; }
+#stage.arena-view .camp.me .creature .utip { left: calc(100% + 6px); }
+#stage.arena-view .camp.foe .creature .utip { right: calc(100% + 6px); }
+#stage.arena-view .camp .creature:hover .utip { display: block; }
+#stage.arena-view .camp .creature:hover { z-index: 25; }
+#stage.arena-view .card.tip { width: 150px; height: 210px; }
+#stage.arena-view .card.tip .face { animation: none; }
+#stage.arena-view .card.tip .ctext { font-size: 13px; }
+
+/* Main : la carte touchée se relève et dévoile son texte. */
+#stage.arena-view .hand .card:hover { z-index: 10; }
+#stage.arena-view .hand .card:hover .face { position: absolute; left: -23px; bottom: 0; width: 150px; height: 210px; translate: 0 -40px; scale: 1; rotate: 0deg; }
+#stage.arena-view .hand .card:hover .ctext { display: block; font-size: 13px; }
+#stage.arena-view .hand .card:hover .art { height: 54px; }
+#stage.arena-view .hand .card.picked:hover .face { translate: 0 -50px; }
+#stage.arena-view .camp:has(.creature:hover) { z-index: 20; }
+
+/* Perspective : l'unité la plus proche (en bas) est la plus grande. */
+#stage.arena-view .camp .unit:nth-child(1) { scale: .82; } #stage.arena-view .camp .unit:nth-child(3) { scale: 1.16; }
+
+/* Zone de sort plus grande. */
+#stage.arena-view .act .playzone { width: 116px; height: 158px; }
+/* Héros : plus de cadre, juste le contenu (épuré). Le passif se lit au survol du portrait. */
+#stage.arena-view .hpanel, #stage.arena-view .hpanel.foe, #stage.arena-view .hpanel.targeted { background: none; border: 0; box-shadow: none; }
+#stage.arena-view .hpanel .portrait .aff { display: none; }
+#stage.arena-view .hpanel .hname, #stage.arena-view .hpanel .ultbar span, #stage.arena-view .hpanel .hist em { text-shadow: 2px 2px 0 var(--ink), -1px -1px 0 var(--ink); }
+#stage.arena-view .hpanel .portrait { box-shadow: 3px 3px 0 #000; }
+#stage.arena-view .hpanel .reticle { display: none; }
+
+/* Engrenage calé dans le coin haut droit du chrono : ouvre les paramètres (son, langue, abandon). */
+#stage.arena-view .gear-btn { position: absolute; right: 5px; top: 5px; width: 40px; height: 40px; padding: 0; z-index: 2; display: grid; place-items: center;
+  background: var(--dither), #5a3fa0; border: 3px solid var(--ink); box-shadow: 3px 3px 0 #000; color: var(--txt); cursor: var(--cur-hot); }
+#stage.arena-view .gear-btn .ico { width: 28px; height: 28px; filter: drop-shadow(2px 2px 0 #0009); }
+#stage.arena-view .gear-btn:hover { outline: 3px solid var(--gold); }
+#stage.arena-view .gear-btn:hover .ico { transform: rotate(-6deg); }
+#stage.arena-view.pregame .gear-btn { visibility: hidden; }
+#stage.arena-view .hpanel.foe .pips { justify-content: flex-end; }
+
+/* Ultime : rond entre la main et les paquets. */
+#stage.arena-view .ult-orb { position: absolute; left: 968px; top: 600px; width: 104px; height: 104px; padding: 0; border: 4px solid var(--ink); border-radius: 50%;
+  z-index: 9; cursor: var(--cur); box-shadow: 4px 4px 0 #000;
+  background: conic-gradient(#8a5cff calc(var(--p, 0) * 1%), #1a1430 0); }
+#stage.arena-view .ult-orb .orb { position: absolute; inset: 9px; border-radius: 50%; border: 3px solid var(--ink); background: var(--dither), #2a1e4e;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+#stage.arena-view .ult-orb b { font: 400 13px/1 'Jersey 10', sans-serif; color: var(--dim); text-transform: uppercase; text-align: center; padding: 0 4px; }
+#stage.arena-view .ult-orb em { font: 400 24px/1 'Jersey 10', sans-serif; font-style: normal; color: #fff; text-shadow: 2px 2px 0 var(--ink); }
+#stage.arena-view .ult-orb.ready { cursor: var(--cur-hot); background: conic-gradient(#ffcc33 0 100%); animation: ultglow .6s steps(2) infinite alternate; }
+#stage.arena-view .ult-orb.ready .orb { background: var(--dither), #ff8a2a; }
+#stage.arena-view .ult-orb.ready b, #stage.arena-view .ult-orb.ready em { color: var(--ink); text-shadow: none; }
+#stage.arena-view .ult-orb.ready:hover { scale: 1.06; }
+#stage.arena-view .ult-orb.armed { animation: none; box-shadow: 4px 4px 0 #000, 0 0 0 4px #fff, 0 0 34px 8px var(--gold); }
+@keyframes ultglow { from { box-shadow: 4px 4px 0 #000, 0 0 10px 2px #ffcc3388; } to { box-shadow: 4px 4px 0 #000, 0 0 30px 10px #ffcc33; } }
+#stage.arena-view.pregame .ult-orb { opacity: 0; }
+#setForfeit { background: var(--red); color: #fff; }
+.set-actions { justify-content: center; align-items: stretch; } .set-actions .btn { min-width: 240px; height: 56px; font-size: 20px; }
+
+/* Glisser une carte : elle suit le pointeur, un peu réduite et transparente. */
+#stage.arena-view .hand.drag-ghost { left: 0; top: 0; width: 0; height: 0; z-index: 60; }
+#stage.arena-view .hand.drag-ghost .card { opacity: .8; }
+#stage.arena-view .hand.drag-ghost .card .face { scale: .72; }
