@@ -74,7 +74,7 @@ export const TUTORIAL: TutoScript = {
       ],
     },
     {
-      setup: g => { g.players[0].energy = 4; },
+      setup: g => { g.players[0].energy = 3; },
       bot: () => ({ sym: 'P', target: { type: 'hero' } }),
       steps: [
         { text: 'tuto.2.1', at: ['#foeHero'] },

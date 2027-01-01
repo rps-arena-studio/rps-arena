@@ -29,7 +29,9 @@ src/
     types.ts     Types, constantes de règles (dégâts, énergie, timings)
     data.ts      Héros et cartes : c'est ici qu'on équilibre
     engine.ts    newGame / startRound / resolveRound (déterministe, renvoie les étapes à animer)
-    ai.ts        Bot : prédit l'adversaire à partir de l'historique public
+    ai.ts        Bot : simule ses coups, joue un mélange difficile à lire, 3 niveaux (réglages dans LEVELS)
+    ai-read.ts   Bot : repère les habitudes de l'adversaire à partir des symboles révélés
+    ai-value.ts  Bot : chances de victoire d'une position (poids appris, ai-weights.ts)
     rng.ts       Aléatoire à graine (replays, tests, arbitrage serveur)
     glicko2.ts   Cote Glicko-2 (parties rapides et classées)
   server/        Arbitre des parties en ligne (pur, testé ; empaqueté pour Supabase)
@@ -46,6 +48,7 @@ Principe : le moteur ne connaît pas l'affichage. En ligne, le serveur (Supabase
 ## Équilibrage
 
 `npm test -- balance` simule des milliers de parties bot contre bot et affiche les taux de victoire par héros et par niveau de bot.
+`npx vite-node scripts/train-bot.mjs` réentraîne le bot : à relancer après un changement de règles ou de chiffres.
 Les valeurs à modifier sont dans `src/engine/data.ts` (cartes, PV des héros) et `RULES` dans `src/engine/types.ts`.
 
 ## Feuille de route

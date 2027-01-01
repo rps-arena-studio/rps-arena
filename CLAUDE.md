@@ -17,7 +17,7 @@ Le jeu doit rester original : ne recopier aucun jeu existant (noms, visuels, car
   - `types.ts` : types et constantes (`RULES`, `TIMING`).
   - `data.ts` : héros et cartes. Équilibrage ici.
   - `engine.ts` : `newGame`, `startRound`, `resolveRound(state, choices, elapsed)` qui mute l'état et renvoie des `Step` (événement + instantané) que l'UI anime.
-  - `ai.ts` : bot (prédiction à partir de l'historique public).
+  - `ai.ts` : bot (simulation de ses coups + équilibre de Nash + lecture des habitudes dans `ai-read.ts`), sans accès aux infos cachées. Poids appris dans `ai-weights.ts` : `npx vite-node scripts/train-bot.mjs` après un changement de règles ou de chiffres.
 - `src/server/` : arbitre des parties en ligne, pur et testé (`match.ts` : calendrier, `advance`, masquage des infos secrètes ; `rating.ts` : Glicko-2 via `src/engine/glicko2.ts`). Empaqueté par `npm run build:server` dans `supabase/functions/match/core.js` (fichier généré, la CI vérifie qu'il est à jour).
 - `src/net/` : côté navigateur du jeu en ligne (compte, RPC, présence, `NetMatch`). Config publique dans `config.ts`.
 - `supabase/` : migrations SQL (tables, RLS, fonctions : file d'attente, amis, défis, envoi des choix, classement), tests SQL (`npm run test:db`), fonction serveur `match`. Projet Supabase `fsbfzituogfsbsxgagru`. Détails et règles d'entretien : `docs/online.md`.

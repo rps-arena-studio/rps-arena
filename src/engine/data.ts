@@ -5,9 +5,9 @@ import type { CardDef, HeroDef, HeroId } from './types';
 export const CARDS: Record<string, CardDef> = {
   // --- Universelles ---
   golem: {
-    id: 'golem', name: 'Golem', kind: 'unit', cost: 3,
+    id: 'golem', name: 'Golem', kind: 'unit', cost: 2,
     text: 'Résonance Pierre : +2 dégâts quand tu gagnes avec Pierre.',
-    unit: { sym: 'R', hp: 6, ability: 'golem' },
+    unit: { sym: 'R', hp: 5, ability: 'golem' },
   },
   dryade: {
     id: 'dryade', name: 'Dryade', kind: 'unit', cost: 2,
@@ -15,8 +15,8 @@ export const CARDS: Record<string, CardDef> = {
     unit: { sym: 'P', hp: 4, ability: 'dryade' },
   },
   faucheur: {
-    id: 'faucheur', name: 'Faucheur', kind: 'unit', cost: 3,
-    text: "Résonance Ciseaux : 2 dégâts à l'unité adverse la plus faible.",
+    id: 'faucheur', name: 'Faucheur', kind: 'unit', cost: 2,
+    text: "Résonance Ciseaux : 3 dégâts à l'unité adverse la plus faible.",
     unit: { sym: 'S', hp: 4, ability: 'faucheur' },
   },
   sentinelle: {
@@ -42,7 +42,7 @@ export const CARDS: Record<string, CardDef> = {
   },
   // --- Colosse ---
   charge: {
-    id: 'charge', name: 'Charge brutale', kind: 'spell', cost: 2, hero: 'colosse',
+    id: 'charge', name: 'Charge brutale', kind: 'spell', cost: 1, hero: 'colosse',
     text: '+4 dégâts si tu gagnes ce duel.',
   },
   carapace: {
@@ -52,10 +52,10 @@ export const CARDS: Record<string, CardDef> = {
   // --- Assassin ---
   dague: {
     id: 'dague', name: 'Dague', kind: 'spell', cost: 1, hero: 'assassin', needsUnitTarget: true,
-    text: '3 dégâts à l’unité adverse ciblée.',
+    text: '4 dégâts à l’unité adverse ciblée.',
   },
   jumelles: {
-    id: 'jumelles', name: 'Lames jumelles', kind: 'relic', cost: 2, hero: 'assassin',
+    id: 'jumelles', name: 'Lames jumelles', kind: 'relic', cost: 1, hero: 'assassin',
     text: 'Relique : quand tu gagnes en visant une unité, 1 dégât au héros adverse aussi.',
   },
   // --- Druide ---
@@ -80,17 +80,17 @@ export const HEROES: Record<HeroId, HeroDef> = {
     deck: [...UNIVERSAL, 'charge', 'charge', 'carapace', 'golem'],
   },
   assassin: {
-    id: 'assassin', name: "L'Assassin", sym: 'S', hp: 22,
+    id: 'assassin', name: "L'Assassin", sym: 'S', hp: 23,
     passive: 'Lame : +2 dégâts avec Ciseaux. Élan : +1 dégât par victoire consécutive (max +3).',
     ultName: 'Exécution',
     ultText: 'Si tu gagnes ce duel : dégâts ×2, ignore Garde et Bouclier.',
     deck: [...UNIVERSAL, 'dague', 'dague', 'jumelles', 'faucheur'],
   },
   druide: {
-    id: 'druide', name: 'Le Druide', sym: 'P', hp: 22,
+    id: 'druide', name: 'Le Druide', sym: 'P', hp: 21,
     passive: 'Sève : +2 dégâts avec Feuille. Une égalité te soigne de 1 et donne +1 énergie.',
     ultName: 'Floraison',
-    ultText: 'Soigne 8 PV et invoque une Dryade gratuite.',
+    ultText: 'Soigne 5 PV et invoque une Dryade gratuite.',
     deck: [...UNIVERSAL, 'ronces', 'ronces', 'bosquet', 'dryade'],
   },
 };
