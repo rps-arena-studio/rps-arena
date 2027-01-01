@@ -149,12 +149,15 @@ export function timeLeft(round: number, into = 0): number {
 /**
  * Résout une manche. La mort subite et la fin du chrono dépendent seulement de `g.round`.
  * Mute l'état et renvoie la liste des étapes à animer.
+ * `record: false` : n'enregistre pas les étapes (beaucoup plus rapide, pour les simulations du bot).
  */
-export function resolveRound(g: GameState, rawChoices: [Choice, Choice]): Step[] {
+export function resolveRound(g: GameState, rawChoices: [Choice, Choice], record = true): Step[] {
   const steps: Step[] = [];
   const P = g.players;
   const choices: [Choice, Choice] = [sanitizeChoice(g, 0, rawChoices[0]), sanitizeChoice(g, 1, rawChoices[1])];
-  const emit = (ev: GameEvent) => steps.push({ ev, snap: structuredClone(P) as [PlayerState, PlayerState] });
+  const emit = (ev: GameEvent) => {
+    if (record) steps.push({ ev, snap: structuredClone(P) as [PlayerState, PlayerState] });
+  };
 
   const sudden = isSuddenDeath(g.round);
   const dmgMult = sudden ? 1.5 + 0.1 * g.sdRounds : 1;
@@ -370,16 +373,4 @@ export function resolveRound(g: GameState, rawChoices: [Choice, Choice]): Step[]
   }
   if (g.winner !== null) emit({ t: 'info', side: null, text: 'Fin de partie' });
   return steps;
-}
-
-/** Dégâts qu'infligerait `side` en gagnant avec `sym` contre le héros (estimation, sans cartes). */
-export function estimateWinDamage(g: GameState, side: Side, sym: 'R' | 'P' | 'S'): number {
-  const p = g.players[side];
-  let d = RULES.baseDamage;
-  if (HEROES[p.hero].sym === sym) d += RULES.affinityBonus;
-  if (sym === 'R') d += 2 * p.units.filter(u => u.ability === 'golem').length;
-  if (p.hero === 'assassin') d += Math.min(3, p.streak);
-  if (sym === 'P') d += 3 * p.units.filter(u => u.ability === 'dryade').length; // soin ≈ valeur
-  if (sym === 'S') d += 2 * p.units.filter(u => u.ability === 'faucheur').length;
-  return d;
 }

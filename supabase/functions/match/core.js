@@ -406,15 +406,18 @@ function isSuddenDeath(round) {
 /**
 * Résout une manche. La mort subite et la fin du chrono dépendent seulement de `g.round`.
 * Mute l'état et renvoie la liste des étapes à animer.
+* `record: false` : n'enregistre pas les étapes (beaucoup plus rapide, pour les simulations du bot).
 */
-function resolveRound(g, rawChoices) {
+function resolveRound(g, rawChoices, record = true) {
 	const steps = [];
 	const P = g.players;
 	const choices = [sanitizeChoice(g, 0, rawChoices[0]), sanitizeChoice(g, 1, rawChoices[1])];
-	const emit = (ev) => steps.push({
-		ev,
-		snap: structuredClone(P)
-	});
+	const emit = (ev) => {
+		if (record) steps.push({
+			ev,
+			snap: structuredClone(P)
+		});
+	};
 	const sudden = isSuddenDeath(g.round);
 	const dmgMult = sudden ? 1.5 + .1 * g.sdRounds : 1;
 	const healMult = sudden ? .5 : 1;

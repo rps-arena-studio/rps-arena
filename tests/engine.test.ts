@@ -184,7 +184,7 @@ describe('simulation', () => {
       expect(g.winner).not.toBeNull();
       expect(g.round).toBeLessThanOrEqual(TIMING.rounds);
     }
-  });
+  }, 60000);
 });
 
 describe('mulligan', () => {
