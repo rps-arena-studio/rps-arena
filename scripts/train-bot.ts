@@ -9,7 +9,7 @@ import { type HeroId } from '../src/engine/types';
 
 const heroes: HeroId[] = ['colosse', 'assassin', 'druide'];
 // Un peu d'instinct pour visiter des positions variées.
-const level = { ...LEVELS.difficile, worlds: 1, instinct: 0.15, blur: 0.05 };
+const level = { ...LEVELS.difficile, worlds: 1, instinct: 0.3, blur: 0.15 };
 const w = WEIGHTS as number[]; // modifiés sur place : le bot du tour suivant les utilise
 
 const rows: number[][] = [], results: number[] = [], biases: number[] = [];

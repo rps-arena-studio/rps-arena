@@ -263,7 +263,7 @@ export function resolveRound(g: GameState, rawChoices: [Choice, Choice], record 
         hit(other(s), { type: 'hero' }, 3, 'Embuscade');
       } else P[s].trap = sym;
     } else if (id === 'eclair') hit(other(s), c.target, 2, 'Éclair');
-    else if (id === 'dague') hit(other(s), c.target, 3, 'Dague');
+    else if (id === 'dague') hit(other(s), c.target, 4, 'Dague');
     else if (id === 'bouclier') flags[s].shield += 3;
     else if (id === 'feinte') flags[s].feint = true;
     else if (id === 'charge') flags[s].charge += 4;
@@ -280,7 +280,7 @@ export function resolveRound(g: GameState, rawChoices: [Choice, Choice], record 
       hit(other(s), { type: 'hero' }, 2, 'Séisme');
     } else if (hero === 'assassin') flags[s].exec = true;
     else if (hero === 'druide') {
-      heal(s, 8, 'Floraison');
+      heal(s, 5, 'Floraison');
       summon(s, 'dryade');
     }
   }
@@ -338,7 +338,7 @@ export function resolveRound(g: GameState, rawChoices: [Choice, Choice], record 
       if (u.ability === 'dryade') heal(w, 3, 'Dryade');
       if (u.ability === 'faucheur') {
         const foes = P[l].units.filter(x => x.hp > 0).sort((x, y) => x.hp - y.hp);
-        hit(l, foes[0] ? { type: 'unit', uid: foes[0].uid } : { type: 'hero' }, 2, 'Faucheur');
+        hit(l, foes[0] ? { type: 'unit', uid: foes[0].uid } : { type: 'hero' }, 3, 'Faucheur');
       }
     }
 

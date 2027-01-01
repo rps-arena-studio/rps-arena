@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { deckProblems, isSuddenDeath, mulligan, newGame, resolveRound, startRound, timeLeft } from '../src/engine/engine';
+import { deckProblems, isSuddenDeath, mulligan, newGame, resolveRound, sanitizeChoice, startRound, timeLeft } from '../src/engine/engine';
 import { RANK_IDS, RANK_MIN, RANKED, rankOf } from '../src/engine/ranks';
 import { aiChoose } from '../src/engine/ai';
 import { HEROES } from '../src/engine/data';
+import { TUTORIAL } from '../src/ui/tutorial';
 import { ROUND_SECONDS, TIMING, type GameState, type Side } from '../src/engine/types';
 
 const hero = { type: 'hero' } as const;
@@ -19,7 +20,7 @@ describe('duel', () => {
   it('Pierre bat Ciseaux, avec affinité du Colosse', () => {
     const g = game();
     resolveRound(g, [{ sym: 'R', target: hero }, { sym: 'S', target: hero }]);
-    expect(g.players[1].hp).toBe(22 - 7);
+    expect(g.players[1].hp).toBe(23 - 7);
     expect(g.players[0].hp).toBe(22);
     expect(g.players[0].ult).toBe(20);
     expect(g.players[1].ult).toBe(10);
@@ -29,7 +30,7 @@ describe('duel', () => {
     const g = game();
     resolveRound(g, [{ sym: 'P', target: hero }, { sym: 'P', target: hero }]);
     expect(g.players[0].hp).toBe(22);
-    expect(g.players[1].hp).toBe(22);
+    expect(g.players[1].hp).toBe(23);
     expect(g.players[0].ult).toBe(15);
   });
 
@@ -46,7 +47,7 @@ describe('duel', () => {
     resolveRound(g, [{ sym: 'P', target: hero }, { sym: 'P', target: hero, card: 0 }]);
     startRound(g);
     resolveRound(g, [{ sym: 'S', target: hero }, { sym: 'P', target: hero }]);
-    expect(g.players[1].hp).toBe(22);
+    expect(g.players[1].hp).toBe(23);
     expect(g.players[1].units.length).toBe(0); // 5 PV, 5 dégâts
   });
 
@@ -57,7 +58,7 @@ describe('duel', () => {
     startRound(g);
     g.players[0].hand = ['eclair'];
     resolveRound(g, [{ sym: 'P', target: hero, card: 0 }, { sym: 'P', target: hero }]);
-    expect(g.players[1].hp).toBe(22 - 2);
+    expect(g.players[1].hp).toBe(23 - 2);
   });
 
   it('Écrasement : le surplus d\'une victoire Pierre du Colosse passe au héros', () => {
@@ -68,7 +69,7 @@ describe('duel', () => {
     // 7 dégâts (5 + affinité) sur la Sentinelle à 5 PV : 2 de surplus au héros.
     resolveRound(g, [{ sym: 'R', target: hero }, { sym: 'S', target: hero }]);
     expect(g.players[1].units.length).toBe(0);
-    expect(g.players[1].hp).toBe(22 - 2);
+    expect(g.players[1].hp).toBe(23 - 2);
   });
 
   it('Écrasement : pas de surplus sans Pierre ni pour un autre héros', () => {
@@ -90,7 +91,7 @@ describe('duel', () => {
     expect(g.players[0].trap).toBe('P');
     startRound(g);
     resolveRound(g, [{ sym: 'P', target: hero }, { sym: 'P', target: hero }]);
-    expect(g.players[1].hp).toBe(22 - 3);
+    expect(g.players[1].hp).toBe(23 - 3);
     expect(g.players[0].trap).toBeNull();
   });
 
@@ -98,14 +99,14 @@ describe('duel', () => {
     const g = game();
     g.round = 13;
     resolveRound(g, [{ sym: 'R', target: hero }, { sym: 'S', target: hero }]);
-    expect(g.players[1].hp).toBe(22 - 11);
+    expect(g.players[1].hp).toBe(23 - 11);
   });
 
   it('pas de mort subite avant la manche 13', () => {
     const g = game();
     g.round = 12;
     resolveRound(g, [{ sym: 'R', target: hero }, { sym: 'S', target: hero }]);
-    expect(g.players[1].hp).toBe(22 - 7);
+    expect(g.players[1].hp).toBe(23 - 7);
   });
 
   it('fin du chrono : le héros avec le moins de PV perd', () => {
@@ -132,6 +133,7 @@ describe('duel', () => {
   it('fin du chrono à PV égaux : match nul', () => {
     const g = game();
     g.round = 15;
+    g.players[0].hp = g.players[1].hp = 10;
     resolveRound(g, [{ sym: 'P', target: hero }, { sym: 'P', target: hero }]);
     expect(g.winner).toBe('draw');
   });
@@ -167,6 +169,59 @@ describe('duel', () => {
     resolveRound(g, [{ sym: 'R', target: hero, card: 0 }, { sym: 'R', target: hero }]);
     expect(g.players[0].units.length).toBe(0);
     expect(g.players[0].hand).toEqual(['golem']);
+  });
+});
+
+describe('effets chiffrés des cartes', () => {
+  const unit = (uid: number, hp: number) =>
+    ({ uid, defId: 'golem', name: 'Golem', sym: 'R' as const, hp, maxHp: hp, ability: 'golem' as const, slot: uid });
+
+  it('la Dague inflige 4 dégâts à l’unité ciblée', () => {
+    const g = game();
+    g.players[1].hand = ['dague'];
+    g.players[0].units = [unit(1, 5)];
+    resolveRound(g, [{ sym: 'P', target: hero }, { sym: 'P', target: { type: 'unit', uid: 1 }, card: 0 }]);
+    expect(g.players[0].units[0].hp).toBe(1);
+  });
+
+  it('le Faucheur inflige 3 dégâts à l’unité la plus faible quand on gagne avec Ciseaux', () => {
+    const g = game();
+    g.players[1].units = [{ ...unit(0, 4), defId: 'faucheur', sym: 'S', ability: 'faucheur' }];
+    g.players[0].units = [unit(1, 5), unit(2, 4)];
+    resolveRound(g, [{ sym: 'P', target: hero }, { sym: 'S', target: hero }]);
+    expect(g.players[0].units.map(u => u.hp)).toEqual([5, 1]);
+  });
+
+  it('Floraison soigne 5 PV et invoque une Dryade', () => {
+    const g = newGame(['druide', 'colosse'], 42);
+    g.players[0].hp = 10;
+    g.players[0].ult = 100;
+    resolveRound(g, [{ sym: 'P', target: hero, ult: true }, { sym: 'S', target: hero }]);
+    expect(g.players[0].hp).toBe(10 + 5 - 5);
+    expect(g.players[0].units.map(u => u.defId)).toEqual(['dryade']);
+  });
+});
+
+describe('tutoriel', () => {
+  it('les coups demandés sont jouables et mènent au KO à la 4e manche', () => {
+    const g = newGame([TUTORIAL.hero, TUTORIAL.foe], 1);
+    for (const s of [0, 1] as Side[]) { g.players[s].hand = [...TUTORIAL.hands[s]]; g.players[s].deck = [...TUTORIAL.decks[s]]; }
+    const hand = (id: string) => g.players[0].hand.indexOf(id);
+    const me = [
+      () => ({ sym: 'R' as const, target: hero, unit: hand('sentinelle') }),
+      () => ({ sym: 'R' as const, target: { type: 'unit' as const, uid: g.players[1].units[0].uid }, unit: hand('golem'), card: hand('eclair') }),
+      () => ({ sym: 'R' as const, target: hero, card: hand('embuscade'), trapSym: 'S' as const }),
+      () => ({ sym: 'R' as const, target: hero, ult: true }),
+    ];
+    TUTORIAL.rounds.forEach((r, i) => {
+      expect(g.winner).toBeNull();
+      r.setup?.(g);
+      const c = me[i](), ok = sanitizeChoice(g, 0, c);
+      expect([ok.unit, ok.card]).toEqual(['unit' in c ? c.unit : undefined, 'card' in c ? c.card : undefined]);
+      resolveRound(g, [c, r.bot(g)]);
+      if (g.winner === null) startRound(g);
+    });
+    expect(g.winner).toBe(0);
   });
 });
 
@@ -253,9 +308,9 @@ describe('une unité et une autre carte par manche', () => {
     g.players[0].hand = ['golem', 'eclair'];
     resolveRound(g, [{ sym: 'P', target: hero, unit: 0, slot: 2, card: 1 }, { sym: 'P', target: hero }]);
     expect(g.players[0].units.map(u => [u.defId, u.slot])).toEqual([['golem', 2]]);
-    expect(g.players[1].hp).toBe(22 - 2);
+    expect(g.players[1].hp).toBe(23 - 2);
     expect(g.players[0].hand).toEqual([]);
-    expect(g.players[0].energy).toBe(5 - 3 - 1 + 0);
+    expect(g.players[0].energy).toBe(5 - 2 - 1);
   });
 
   it('refuse une deuxième unité passée comme « autre carte »', () => {
@@ -269,11 +324,11 @@ describe('une unité et une autre carte par manche', () => {
 
   it('ignore l’autre carte si l’énergie ne suffit pas pour les deux', () => {
     const g = game();
-    g.players[0].energy = 3;
+    g.players[0].energy = 2;
     g.players[0].hand = ['golem', 'eclair'];
     resolveRound(g, [{ sym: 'P', target: hero, unit: 0, card: 1 }, { sym: 'P', target: hero }]);
     expect(g.players[0].units.length).toBe(1);
-    expect(g.players[1].hp).toBe(22);
+    expect(g.players[1].hp).toBe(23);
     expect(g.players[0].hand).toEqual(['eclair']);
   });
 

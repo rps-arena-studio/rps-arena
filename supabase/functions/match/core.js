@@ -5,11 +5,11 @@ var CARDS = {
 		id: "golem",
 		name: "Golem",
 		kind: "unit",
-		cost: 3,
+		cost: 2,
 		text: "Résonance Pierre : +2 dégâts quand tu gagnes avec Pierre.",
 		unit: {
 			sym: "R",
-			hp: 6,
+			hp: 5,
 			ability: "golem"
 		}
 	},
@@ -29,8 +29,8 @@ var CARDS = {
 		id: "faucheur",
 		name: "Faucheur",
 		kind: "unit",
-		cost: 3,
-		text: "Résonance Ciseaux : 2 dégâts à l'unité adverse la plus faible.",
+		cost: 2,
+		text: "Résonance Ciseaux : 3 dégâts à l'unité adverse la plus faible.",
 		unit: {
 			sym: "S",
 			hp: 4,
@@ -82,7 +82,7 @@ var CARDS = {
 		id: "charge",
 		name: "Charge brutale",
 		kind: "spell",
-		cost: 2,
+		cost: 1,
 		hero: "colosse",
 		text: "+4 dégâts si tu gagnes ce duel."
 	},
@@ -101,13 +101,13 @@ var CARDS = {
 		cost: 1,
 		hero: "assassin",
 		needsUnitTarget: true,
-		text: "3 dégâts à l’unité adverse ciblée."
+		text: "4 dégâts à l’unité adverse ciblée."
 	},
 	jumelles: {
 		id: "jumelles",
 		name: "Lames jumelles",
 		kind: "relic",
-		cost: 2,
+		cost: 1,
 		hero: "assassin",
 		text: "Relique : quand tu gagnes en visant une unité, 1 dégât au héros adverse aussi."
 	},
@@ -159,7 +159,7 @@ var HEROES = {
 		id: "assassin",
 		name: "L'Assassin",
 		sym: "S",
-		hp: 22,
+		hp: 23,
 		passive: "Lame : +2 dégâts avec Ciseaux. Élan : +1 dégât par victoire consécutive (max +3).",
 		ultName: "Exécution",
 		ultText: "Si tu gagnes ce duel : dégâts ×2, ignore Garde et Bouclier.",
@@ -175,10 +175,10 @@ var HEROES = {
 		id: "druide",
 		name: "Le Druide",
 		sym: "P",
-		hp: 22,
+		hp: 21,
 		passive: "Sève : +2 dégâts avec Feuille. Une égalité te soigne de 1 et donne +1 énergie.",
 		ultName: "Floraison",
-		ultText: "Soigne 8 PV et invoque une Dryade gratuite.",
+		ultText: "Soigne 5 PV et invoque une Dryade gratuite.",
 		deck: [
 			...UNIVERSAL,
 			"ronces",
@@ -557,7 +557,7 @@ function resolveRound(g, rawChoices, record = true) {
 				hit(other(s), { type: "hero" }, 3, "Embuscade");
 			} else P[s].trap = sym;
 		} else if (id === "eclair") hit(other(s), c.target, 2, "Éclair");
-		else if (id === "dague") hit(other(s), c.target, 3, "Dague");
+		else if (id === "dague") hit(other(s), c.target, 4, "Dague");
 		else if (id === "bouclier") flags[s].shield += 3;
 		else if (id === "feinte") flags[s].feint = true;
 		else if (id === "charge") flags[s].charge += 4;
@@ -579,7 +579,7 @@ function resolveRound(g, rawChoices, record = true) {
 			hit(other(s), { type: "hero" }, 2, "Séisme");
 		} else if (hero === "assassin") flags[s].exec = true;
 		else if (hero === "druide") {
-			heal(s, 8, "Floraison");
+			heal(s, 5, "Floraison");
 			summon(s, "dryade");
 		}
 	}
@@ -641,7 +641,7 @@ function resolveRound(g, rawChoices, record = true) {
 				hit(l, foes[0] ? {
 					type: "unit",
 					uid: foes[0].uid
-				} : { type: "hero" }, 2, "Faucheur");
+				} : { type: "hero" }, 3, "Faucheur");
 			}
 		}
 		if (flags[l].ronces) hit(w, { type: "hero" }, 2, "Ronces");

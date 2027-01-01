@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { aiChoose, type Difficulty } from '../src/engine/ai';
 import { readOpponent } from '../src/engine/ai-read';
 import { newGame, resolveRound, sanitizeChoice, startRound } from '../src/engine/engine';
-import type { GameState, Sym, Unit } from '../src/engine/types';
+import type { GameState, HeroId, Sym, Unit } from '../src/engine/types';
 
 const LEVELS: Difficulty[] = ['facile', 'normal', 'difficile'];
 
@@ -10,8 +10,8 @@ const unit = (uid: number, hp: number, sym: Sym = 'R'): Unit =>
   ({ uid, defId: 'golem', name: 'Golem', sym, hp, maxHp: 6, ability: 'golem', slot: uid % 3 });
 
 /** Une partie avancée de quelques manches, avec des cartes en main des deux côtés. */
-function midGame(seed: number): GameState {
-  const g = newGame(['colosse', 'druide'], seed);
+function midGame(seed: number, bot: HeroId = 'druide'): GameState {
+  const g = newGame(['colosse', bot], seed);
   const rng = { seed };
   for (let i = 0; i < 4 && g.winner === null; i++) {
     resolveRound(g, [aiChoose(g, 0, 'normal', rng), aiChoose(g, 1, 'normal', rng)]);
@@ -52,10 +52,11 @@ describe('bot', () => {
     }
   });
 
-  it('vise régulièrement les unités, mais le héros quand il peut l\'achever', () => {
+  // L'Assassin est le héros qui chasse les unités (Dague, Lames jumelles).
+  it('vise régulièrement les unités avec l\'Assassin, mais le héros quand il peut l\'achever', () => {
     let aimed = 0, seen = 0;
     for (let seed = 1; seed <= 60; seed++) {
-      const g = midGame(seed);
+      const g = midGame(seed, 'assassin');
       if (g.winner !== null || g.players[0].units.length === 0) continue;
       seen++;
       if (aiChoose(g, 1, 'difficile', { seed }).target.type === 'unit') aimed++;
